@@ -13,6 +13,7 @@ import { clearDraft, readDraft, saveDraft } from "../utils/formDraft";
 import Seme from "../components/game/Seme";
 import { Footer } from "../components/common";
 import { INCHIOSTRO_SEME } from "../utils";
+import { LEGALE } from "../config/legale";
 
 const MIN_USERNAME_LENGTH = 3;
 const MIN_PASSWORD_LENGTH = 8;
@@ -34,6 +35,10 @@ function HomePage() {
   const [accepted, setAccepted] = useState(draft.accepted);
   const [termsError, setTermsError] = useState(false);
   const termsBox = useRef(null);
+  // The registration also carries the declaration that the player is an adult
+  const [adult, setAdult] = useState(draft.adult);
+  const [adultError, setAdultError] = useState(false);
+  const adultBox = useRef(null);
 
   // The message is shown in the form, once: server errors arrive already in Italian
   const message = formError ?? error;
@@ -45,13 +50,14 @@ function HomePage() {
 
   // Opening a text leaves the page: keep what was typed for when the player comes back
   const openLegal = (screen) => {
-    saveDraft({ isRegistering, username, password, email, accepted });
+    saveDraft({ isRegistering, username, password, email, accepted, adult });
     dispatch(showLegal(screen));
   };
 
   const handleToggleMode = () => {
     setIsRegistering((value) => !value);
     setTermsError(false);
+    setAdultError(false);
     clearMessage();
   };
 
@@ -82,6 +88,13 @@ function HomePage() {
       setFormError(null);
       setTermsError(true);
       termsBox.current?.focus();
+      return;
+    }
+
+    if (isRegistering && !adult) {
+      setFormError(null);
+      setAdultError(true);
+      adultBox.current?.focus();
       return;
     }
 
@@ -238,6 +251,34 @@ function HomePage() {
               {termsError && (
                 <p id="terms-error" role="alert" className="text-sm font-bold text-coppe">
                   Per registrarti devi accettare l&apos;informativa e i termini d&apos;uso
+                </p>
+              )}
+            </div>
+          )}
+
+          {isRegistering && (
+            <div>
+              <label className="flex min-h-[44px] cursor-pointer items-start gap-3 text-testo">
+                <input
+                  ref={adultBox}
+                  type="checkbox"
+                  checked={adult}
+                  onChange={(e) => {
+                    setAdult(e.target.checked);
+                    setAdultError(false);
+                  }}
+                  aria-invalid={adultError ? true : undefined}
+                  aria-describedby={adultError ? "adult-error" : undefined}
+                  className="mt-1 h-5 w-5 shrink-0"
+                  disabled={isLoading}
+                />
+                <span className="min-w-0 [overflow-wrap:anywhere] text-sm font-bold">
+                  Dichiaro di avere almeno {LEGALE.etaMinima} anni
+                </span>
+              </label>
+              {adultError && (
+                <p id="adult-error" role="alert" className="text-sm font-bold text-coppe">
+                  Per registrarti devi dichiarare di avere almeno {LEGALE.etaMinima} anni
                 </p>
               )}
             </div>

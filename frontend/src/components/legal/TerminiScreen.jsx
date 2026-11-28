@@ -43,16 +43,34 @@ function TerminiScreen() {
         </p>
       </Sezione>
 
-      <Sezione titolo="Licenza e responsabilità">
+      <Sezione titolo="Il software">
         <p>
-          ComboCard è un software con una licenza per uso personale ed educativo, senza scopi commerciali (il testo è nel file
-          LICENSE del{" "}
+          Il codice di ComboCard è pubblicato nel{" "}
           <a href={CONTATTI.repository} className="font-bold text-testo underline decoration-2 underline-offset-4">
             repository
-          </a>
-          ). Il gioco è offerto «così com&apos;è», senza garanzie: nei limiti consentiti dalla legge, il titolare non risponde di
-          interruzioni del servizio né della perdita di crediti di gioco o di dati.
+          </a>{" "}
+          con una licenza per uso personale ed educativo, senza scopi commerciali (il testo è nel file LICENSE). Questa licenza
+          riguarda il codice: non riguarda il tuo uso del gioco, che è regolato da questi termini.
         </p>
+      </Sezione>
+
+      <Sezione titolo="Responsabilità">
+        <p>
+          Il gioco è gratuito e offerto «così com&apos;è», senza garanzie. Nei limiti consentiti dalla legge, il titolare non
+          risponde di interruzioni lievi o temporanee del servizio né della perdita di crediti di gioco o di dati. Questo non esclude
+          la responsabilità per dolo o colpa grave, né i diritti che la legge ti riconosce come consumatore.
+        </p>
+      </Sezione>
+
+      <Sezione titolo="Legge applicabile e foro">
+        <p>
+          Questi termini sono regolati dalla legge italiana. Se sei un consumatore, per ogni controversia è competente il giudice
+          del luogo in cui risiedi o hai eletto domicilio, e restano ferme le tutele che la legge ti riconosce. Negli altri casi
+          valgono le regole ordinarie di competenza.
+        </p>
+      </Sezione>
+
+      <Sezione titolo="Modifiche ai termini">
         <p>
           Se i termini cambiano in modo importante ti chiederemo di accettarli di nuovo. Come trattiamo i tuoi dati è spiegato
           nell&apos;<LinkTesto a="informativa">informativa sulla privacy</LinkTesto>.

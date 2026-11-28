@@ -34,7 +34,7 @@ const isValid = (schema, body) => !schema.validate(body).error;
 describe('registerSchema', () => {
   const password = 'long enough';
   const email = 'anna@example.com';
-  const terms = { acceptTerms: true, termsVersion: '2026-2' };
+  const terms = { acceptTerms: true, termsVersion: '2026-2', confirmAdult: true };
 
   test('trims the username', () => {
     expect(registerSchema.validate({ username: '  Anna ', password, email, ...terms }).value.username).toBe('Anna');
@@ -56,6 +56,14 @@ describe('registerSchema', () => {
       expect(isValid(registerSchema, { username: 'Anna', password, email: bad, ...terms })).toBe(false);
     },
   );
+
+  test.each([
+    ['without confirmAdult', { username: 'Anna', password, email, acceptTerms: true, termsVersion: '2026-2' }],
+    ['with confirmAdult false', { username: 'Anna', password, email, acceptTerms: true, termsVersion: '2026-2', confirmAdult: false }],
+    ['with confirmAdult as text', { username: 'Anna', password, email, acceptTerms: true, termsVersion: '2026-2', confirmAdult: 'true' }],
+  ])('rejects a registration %s: the player must declare to be an adult', (_label, body) => {
+    expect(isValid(registerSchema, body)).toBe(false);
+  });
 
   test.each([
     ['without acceptTerms', { username: 'Anna', password, email, termsVersion: '2026-2' }],
@@ -262,12 +270,12 @@ describe('startJollySchema', () => {
 
 describe('validate middleware', () => {
   test('replaces the body with the validated value, without unknown fields', () => {
-    const req = { body: { username: ' Anna ', password: 'long enough', email: ' Anna@Example.com ', acceptTerms: true, termsVersion: '2026-2', admin: true } };
+    const req = { body: { username: ' Anna ', password: 'long enough', email: ' Anna@Example.com ', acceptTerms: true, termsVersion: '2026-2', confirmAdult: true, admin: true } };
     const next = jest.fn();
 
     validate(registerSchema)(req, {}, next);
 
-    expect(req.body).toEqual({ username: 'Anna', password: 'long enough', email: 'anna@example.com', acceptTerms: true, termsVersion: '2026-2' });
+    expect(req.body).toEqual({ username: 'Anna', password: 'long enough', email: 'anna@example.com', acceptTerms: true, termsVersion: '2026-2', confirmAdult: true });
     expect(next).toHaveBeenCalledWith();
   });
 

@@ -10,6 +10,7 @@ import React, { useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Modal, Button, Input } from "../common";
 import { adminService } from "../../services";
+import { HINT_MOTIVO } from "../../config/motivo";
 
 const MAX_AMOUNT = 1000000;
 
@@ -136,7 +137,7 @@ function CreditsDialog({ user, isSelf = false, onClose, onDone }) {
             setReason(e.target.value);
             setErrors((current) => ({ ...current, reason: undefined }));
           }}
-          hint="Resta nel registro delle azioni."
+          hint={HINT_MOTIVO}
           error={errors.reason}
         />
 

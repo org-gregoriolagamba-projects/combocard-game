@@ -19,19 +19,21 @@ export const PASSWORD = 'test-password-123';
  * shows. The test passes only if that version is the one of the server (that is the check that the
  * two constants are aligned).
  */
-export const TERMS = { acceptTerms: true, termsVersion: FRONTEND_TERMS_VERSION };
+export const TERMS = { acceptTerms: true, termsVersion: FRONTEND_TERMS_VERSION, confirmAdult: true };
 
 export const TERMS_LABEL = "Ho letto l'informativa sulla privacy e accetto i termini d'uso";
+export const ADULT_LABEL = 'Dichiaro di avere almeno 18 anni';
 
 /**
  * Fill what the registration asks besides the name and the password, an e-mail (a new one each time) and the
- * box of the terms. Called before pressing "Registrati".
+ * two boxes: the terms and the declaration of age. Called before pressing "Registrati".
  * @param {Page} page - Playwright page, on the registration form
  */
 export const acceptTermsOnForm = async (page) => {
   const email = uniqueEmail('ui');
   await page.getByLabel(/e-mail/i).fill(email);
   await page.getByLabel(TERMS_LABEL).check();
+  await page.getByLabel(ADULT_LABEL).check();
   return email;
 };
 

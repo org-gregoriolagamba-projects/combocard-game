@@ -7,7 +7,7 @@
  */
 
 import { test, expect } from '@playwright/test';
-import { PASSWORD, TERMS_LABEL, uniqueEmail, uniqueUsername } from '../helpers/auth.js';
+import { ADULT_LABEL, PASSWORD, TERMS_LABEL, uniqueEmail, uniqueUsername } from '../helpers/auth.js';
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
@@ -25,6 +25,7 @@ test.describe('Terms of use on screen @terms', () => {
     await expect(page.getByLabel(TERMS_LABEL)).toBeFocused();
 
     await page.getByLabel(TERMS_LABEL).check();
+    await page.getByLabel(ADULT_LABEL).check();
     await page.getByRole('button', { name: /registrati/i }).click();
 
     await expect(page.getByRole('heading', { name: 'Prima di giocare: le regole' })).toBeVisible({ timeout: 10000 });
@@ -38,7 +39,7 @@ test.describe('Terms of use on screen @terms', () => {
 
     await page.getByRole('button', { name: "Termini d'uso" }).click();
     await expect(page.getByRole('heading', { level: 1, name: "Termini d'uso" })).toBeVisible();
-    await expect(page.getByText(/almeno 14 anni/)).toBeVisible();
+    await expect(page.getByText(/almeno 18 anni/)).toBeVisible();
 
     await page.getByRole('button', { name: /indietro/i }).click();
     await expect(page.getByRole('heading', { name: /combocard/i })).toBeVisible();

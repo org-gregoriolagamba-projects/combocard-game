@@ -33,6 +33,8 @@ export const registerSchema = Joi.object({
   username: username.required(),
   password: Joi.string().min(8).max(128).required(),
   email: email.required(),
+  // The player declares to be an adult: the service is for people of 18 or more
+  confirmAdult: Joi.boolean().strict().valid(true).required(),
   acceptTerms: Joi.boolean().strict().valid(true).required(),
   termsVersion: Joi.string().valid(TERMS_VERSION).required(),
 });
