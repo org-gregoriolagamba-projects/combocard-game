@@ -81,6 +81,9 @@ All the routes except `/api/auth` and `/api/health` need `Authorization: Bearer 
 - `POST /api/auth/refresh` - New access token from the refresh cookie
 - `POST /api/auth/logout` - End the session on this device
 - `POST /api/auth/password` - Change the password
+- `PUT /api/auth/email` - Set or change the e-mail address
+- `POST /api/auth/email/code` - Send another code to verify it
+- `POST /api/auth/email/verify` - Verify it with the code
 - `DELETE /api/auth/account` - Delete your own account
 
 ### Players

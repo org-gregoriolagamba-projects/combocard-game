@@ -31,6 +31,18 @@ Si elimina un account per le richieste di cancellazione dei dati, gli abusi o gl
 - **Schermata:** nella scheda Utenti, in «Accesso», «Elimina l'account» apre una finestra che dice che l'azione non si annulla, chiede il motivo e il nome utente scritto a mano (il pulsante resta spento finché non coincide). L'utente connesso torna al login con l'avviso «Il tuo account è stato eliminato»; l'errore per un utente in partita o per l'ultimo admin è spiegato nella finestra. Nel Registro compare come «ha eliminato un account: «motivo»», senza il nome.
 - **Limite noto:** una richiesta già in corso che aggiunge crediti (per esempio la Cassa) nel momento esatto della cancellazione potrebbe lasciare un saldo sulla riga anonima; il caso richiede due richieste dello stesso utente in contemporanea con la cancellazione.
 
+### E-mail dell'account
+
+Ogni account ha un'e-mail, obbligatoria alla registrazione. Serve a verificare l'account e, con il recupero della password (#44), a recuperare l'accesso: un codice di recupero partirà **solo verso un'e-mail verificata**. Chi ha l'indirizzo non ancora verificato **gioca lo stesso**: in hall vede una barra che lo invita a verificarlo. Gli account di prima non hanno l'e-mail e la aggiungono dalla hall («Aggiungi e-mail»).
+
+- **Indirizzo:** si salva tagliato e in minuscolo. L'unicità vale solo tra gli indirizzi **verificati**: chi si registra con l'indirizzo di un altro non lo occupa, lo ottiene chi lo verifica per primo (l'altro riceve `409` alla verifica).
+- **Codice:** 6 cifre da `crypto.randomInt`, salvate solo come HMAC-SHA256 (con una chiave derivata da `JWT_SECRET`, il giocatore e lo scopo) e confrontate a tempo costante. Vale 10 minuti, ha 5 tentativi (anche uno sbagliato conta, con richieste in parallelo), un codice nuovo sostituisce il vecchio e tra due invii allo stesso account passano almeno 60 secondi. Cambiare l'indirizzo cancella il codice in attesa. Il codice si cancella quando si usa o con l'account; quelli scaduti da più di un giorno si cancellano a ogni invio e all'avvio del server.
+- **Invio:** `backend/src/services/mail.service.js` con tre trasporti scelti da `MAIL_PROVIDER`: `resend` (chiamata HTTPS, timeout di 5 secondi), `console` (sviluppo) e `memory` (solo per le prove end-to-end, che leggono il codice da `GET /api/test/outbox?to=`; la route esiste solo con questo trasporto). In produzione il server non parte senza `resend` con la chiave e il mittente, e `console` e `memory` vogliono `MAIL_ALLOW_CONSOLE` e `MAIL_ALLOW_MEMORY` impostati a `true`: mai `memory` su un server vero, mostra i codici a chiunque.
+- **Cosa non esce mai:** né il codice né l'indirizzo compaiono nei log, nel registro (`email_verified` e `email_changed` dicono solo che è successo, e se c'era un indirizzo e se era verificato), negli errori o negli eventi in tempo reale. Le risposte che portano l'indirizzo o riguardano un codice hanno `Cache-Control: no-store`. L'admin vede l'indirizzo **mascherato** (`a***@gmail.com`) e se è verificato.
+- **Risposta del giocatore:** le sessioni (registrazione, accesso, rinnovo, cambio password) e le route sopra hanno `email: { address, verified, codeSent? } | null`, accanto al ruolo; è l'indirizzo di chi chiede.
+- **Eliminazione dell'account:** cancella l'indirizzo con l'account e i codici nella stessa transazione.
+- **Limite noto:** la registrazione con un indirizzo già verificato da un altro account risponde `409`, quindi rivela che quell'indirizzo ha un account (lo limita `strictLimiter`). Il recupero della password risponderà invece in modo identico per indirizzi che esistono e non esistono.
+
 ### Password provvisoria
 
 Quando un admin reimposta una password (`POST /api/admin/users/:playerId/password/reset`, con motivo) il server genera una password provvisoria casuale (tre gruppi di quattro caratteri senza lettere ambigue, circa 59 bit, con un generatore sicuro) e la risponde **una sola volta** all'admin, con `Cache-Control: no-store`. Non finisce mai nel registro, nei log né in nessuna risposta successiva: del registro resta chi, per chi e perché (`password_reset`); del cambio resta chi e quando (`password_changed`), mai la password né l'hash. Un admin non può reimpostare la propria password (`409`).
@@ -59,16 +71,20 @@ Se arriva un token già sostituito da più di 10 secondi, forse è stato rubato:
 
 | Route | Accesso | Descrizione |
 |---|---|---|
-| `POST /api/auth/register` | Pubblico | `{ username, password, acceptTerms, termsVersion }`. `acceptTerms` deve essere `true` e `termsVersion` la versione corrente dei termini (altrimenti `400`): vedi «Accettazione dei termini». Risponde `409` se il nome è già in uso |
+| `POST /api/auth/register` | Pubblico | `{ username, password, email, acceptTerms, termsVersion }`. `email` è obbligatoria (vedi «E-mail dell'account»); `acceptTerms` deve essere `true` e `termsVersion` la versione corrente dei termini (altrimenti `400`): vedi «Accettazione dei termini». Risponde `409` se il nome è già in uso o se un altro account ha già **verificato** quell'indirizzo (`Email already in use`). L'account si crea anche se il codice non può essere mandato: la risposta ha `email.codeSent: false` |
 | `POST /api/auth/login` | Pubblico | `{ username, password }`. Stesso `401` per password errata e utente inesistente |
 | `POST /api/auth/refresh` | Cookie | Nuovo access token. Senza cookie risponde `200` con valori `null` |
 | `POST /api/auth/logout` | Cookie | Chiude la sessione su questo dispositivo |
 | `DELETE /api/auth/account` | Token | `{ password }`: l'utente elimina il **proprio** account (vedi "Eliminazione di un account"). Ricontrolla la password (`400` se è sbagliata), `409` se sta giocando una partita in attesa o in corso o se è l'ultimo admin attivo. Chiude le sessioni di tutti i dispositivi (`sessionEnded` `reason: "deleted"`) e toglie il cookie: per questo sta sotto `/api/auth`, dove il cookie viaggia. Un account con password provvisoria non può (`403`). Limite di tentativi come il login |
 | `POST /api/auth/password` | Token (anche con password provvisoria) | `{ currentPassword, newPassword }` (8–128 caratteri, diversa dalla attuale). Controlla di nuovo la password attuale (`400` se è sbagliata: non `401`, che il frontend prenderebbe per una sessione scaduta), chiude **tutte** le sessioni e ne apre una nuova per questo dispositivo: risponde come il login. Limite di tentativi come il login |
 
+| `PUT /api/auth/email` | Token | `{ email, password }`: imposta o cambia l'indirizzo (ricontrolla la password: `400` se è sbagliata; `400` se è lo stesso; `409` se un altro account l'ha già verificato). L'indirizzo nuovo è **non verificato** e riceve un codice; il cambio vale anche se il messaggio non parte (`codeSent: false`) |
+| `POST /api/auth/email/code` | Token | Manda un altro codice. `409` se non c'è un indirizzo o è già verificato; `429` con `retryAfter` (secondi, e intestazione `Retry-After`) se l'ultimo invio è di meno di 60 secondi fa; `503` se il messaggio non parte |
+| `POST /api/auth/email/verify` | Token | `{ code }` (esattamente 6 cifre). Codice sbagliato, scaduto, già usato, oltre i 5 tentativi o mai chiesto: lo **stesso** `400` «Invalid or expired code». `409` se un altro account ha verificato l'indirizzo prima |
+
 - **Nome utente:** da 3 a 30 caratteri tra lettere, numeri, spazi e `_ . -`. Maiuscole e minuscole contano come lo stesso nome.
 - **Password:** da 8 a 128 caratteri, salvata con argon2id.
-- **Tentativi:** al massimo 10 registrazioni e 10 login falliti al minuto per indirizzo IP.
+- **Tentativi:** al massimo 10 registrazioni e 10 login falliti al minuto per indirizzo IP. Le route dell'e-mail contano **per giocatore**: 10 invii all'ora (`PUT /email` e `/email/code`) e 10 verifiche al minuto (`/email/verify`), oltre a quanto sotto.
 
 Tutte le route di `/api/games` e `/api/players` richiedono il token. In particolare:
 
@@ -197,5 +213,4 @@ Senza `DATABASE_URL` anche gli account stanno in memoria e si perdono al riavvio
 
 ## Limiti noti
 
-- La sospensione di un utente, la chiusura delle sue sessioni, la reimpostazione della password e la gestione delle partite sono ancora da fare (#71, #72).
-- Non esistono ancora il recupero della password e la verifica dell'email.
+- Manca il recupero della password con il codice (#44, seconda parte): chi la dimentica dipende ancora dall'amministrazione (password provvisoria).

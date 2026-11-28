@@ -51,6 +51,7 @@ combocard-game/
 - **Parametri di gioco.** Intervalli (nel servizio e nei `CHECK` del database), modifica con motivo e riga di audit, solo l'admin, copia nella partita, attesa tra le estrazioni imposta dal server (`429`) con la pausa del Jolly.
 - **Visibilità.** Nessuna risposta o evento contiene il mazzo o la cartella di un altro giocatore.
 - **Account e area admin.** Registrazione, sessioni, cambio e reimpostazione della password, sospensione, eliminazione, ruoli, registro delle azioni.
+- **E-mail dell'account.** Registrazione con e-mail, codice di 6 cifre (hash, durata, 5 tentativi anche in parallelo, attesa di 60 secondi, un codice per account), cambio dell'indirizzo, indirizzo verificato da un altro account, indirizzo mascherato per l'admin, e-mail mai nelle partite né nei log, eliminazione dell'account, configurazione della posta in produzione. Le prove end-to-end leggono il codice dalla cassetta di prova (`MAIL_PROVIDER=memory`).
 - **Storico e statistiche personali.** `GET /api/me/movements` e `GET /api/me/stats`.
 - **Interfaccia.** Schermate strette (320, 360 e 390 px), zoom delle carte, suoni, contrasto dei colori, segni di avanzamento.
 

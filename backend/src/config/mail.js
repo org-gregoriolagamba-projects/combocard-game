@@ -32,7 +32,17 @@ export function loadMailConfig(env = process.env, nodeEnv = config.nodeEnv) {
   };
 }
 
-const mailConfig = loadMailConfig();
+// The variables are named here, one by one, so that it is clear what the server reads from the environment
+const mailConfig = loadMailConfig({
+  MAIL_PROVIDER: process.env.MAIL_PROVIDER,
+  RESEND_API_KEY: process.env.RESEND_API_KEY,
+  MAIL_FROM: process.env.MAIL_FROM,
+  MAIL_ALLOW_CONSOLE: process.env.MAIL_ALLOW_CONSOLE,
+  MAIL_ALLOW_MEMORY: process.env.MAIL_ALLOW_MEMORY,
+  EMAIL_CODE_TTL_MINUTES: process.env.EMAIL_CODE_TTL_MINUTES,
+  EMAIL_CODE_MAX_ATTEMPTS: process.env.EMAIL_CODE_MAX_ATTEMPTS,
+  EMAIL_CODE_RESEND_SECONDS: process.env.EMAIL_CODE_RESEND_SECONDS,
+});
 
 /**
  * Check the mail settings. In production the server must not start with a provider that would lose the
