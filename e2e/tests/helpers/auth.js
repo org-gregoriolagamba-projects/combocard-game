@@ -29,8 +29,10 @@ export const TERMS_LABEL = "Ho letto l'informativa sulla privacy e accetto i ter
  * @param {Page} page - Playwright page, on the registration form
  */
 export const acceptTermsOnForm = async (page) => {
-  await page.getByLabel(/e-mail/i).fill(uniqueEmail('ui'));
+  const email = uniqueEmail('ui');
+  await page.getByLabel(/e-mail/i).fill(email);
   await page.getByLabel(TERMS_LABEL).check();
+  return email;
 };
 
 let counter = 0;
@@ -67,8 +69,9 @@ export function uniqueEmail(base = 'player') {
  * @returns {Promise<Object>} Player, with `token` and ready-to-use `headers`
  */
 export async function registerPlayer(request, apiUrl, base, { acceptRules = true } = {}) {
+  const email = uniqueEmail(base);
   const response = await request.post(`${apiUrl}/api/auth/register`, {
-    data: { username: uniqueUsername(base), password: PASSWORD, email: uniqueEmail(base), ...TERMS },
+    data: { username: uniqueUsername(base), password: PASSWORD, email, ...TERMS },
   });
   if (!response.ok()) {
     throw new Error(`Registration failed: ${response.status()} ${await response.text()}`);
@@ -76,6 +79,7 @@ export async function registerPlayer(request, apiUrl, base, { acceptRules = true
 
   const { accessToken, player } = (await response.json()).data;
   const headers = { Authorization: `Bearer ${accessToken}` };
+  // The address the registration used: a test that verifies it needs to know it
 
   if (acceptRules) {
     const accepted = await request.post(`${apiUrl}/api/players/${player.id}/accept-rules`, { headers });
@@ -84,5 +88,22 @@ export async function registerPlayer(request, apiUrl, base, { acceptRules = true
     }
   }
 
-  return { ...player, token: accessToken, headers };
+  return { ...player, token: accessToken, headers, email };
+}
+
+/**
+ * The code of the last message sent to an address. The server keeps the mail in memory while the end-to-end
+ * tests run (MAIL_PROVIDER=memory) and shows it at /api/test/outbox.
+ * @param {APIRequestContext} request - Playwright request context
+ * @param {string} apiUrl - Backend URL
+ * @param {string} address - E-mail address the message was sent to
+ * @returns {Promise<string|undefined>} The 6 digits, or undefined if no message arrived
+ */
+export async function latestCode(request, apiUrl, address) {
+  const response = await request.get(`${apiUrl}/api/test/outbox`, { params: { to: address } });
+  if (!response.ok()) {
+    throw new Error(`The outbox is not available: ${response.status()} (is the server running with MAIL_PROVIDER=memory?)`);
+  }
+  const { messages } = await response.json();
+  return messages.at(-1)?.text.match(/\b(\d{6})\b/)?.[1];
 }

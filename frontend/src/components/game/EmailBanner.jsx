@@ -18,7 +18,7 @@ function EmailBanner({ onOpen }) {
   const hasAddress = Boolean(email);
 
   return (
-    <div role="status" className="superficie flex flex-wrap items-center justify-between gap-3 border-2 border-oro p-4">
+    <div role="status" className="superficie flex flex-wrap items-center justify-between gap-3 border-2 border-oro p-3 sm:p-4">
       <p className="min-w-0 flex-1 font-bold text-testo [overflow-wrap:anywhere]">
         {hasAddress
           ? "Verifica la tua e-mail: senza, non puoi recuperare la password"
@@ -28,7 +28,7 @@ function EmailBanner({ onOpen }) {
       <button
         type="button"
         onClick={() => onOpen(hasAddress ? "verify" : "change")}
-        className="min-h-[44px] shrink-0 rounded-xl bg-oro px-4 font-bold text-inchiostro-900 hover:bg-oro-dark"
+        className="min-h-[44px] w-full rounded-xl bg-oro px-3 font-bold text-inchiostro-900 [overflow-wrap:anywhere] hover:bg-oro-dark sm:w-auto sm:shrink-0 sm:px-4"
       >
         {hasAddress ? "Verifica e-mail" : "Aggiungi e-mail"}
       </button>
