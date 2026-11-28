@@ -89,8 +89,9 @@ npm --prefix frontend run test:run -- src/__tests__/components/Cartella.test.jsx
 I test e2e **non avviano i server da soli**: servono backend e frontend già in esecuzione.
 
 ```bash
-# terminale 1: backend senza limite di richieste (i test fanno molte chiamate)
-RATE_LIMIT_DISABLED=true npm run dev:backend
+# terminale 1: backend senza limite di richieste (i test fanno molte chiamate) e con la posta in memoria
+# (i test leggono i codici di verifica da /api/test/outbox: mai su un server vero)
+RATE_LIMIT_DISABLED=true MAIL_PROVIDER=memory npm run dev:backend
 # terminale 2: frontend
 npm run dev:frontend
 # terminale 3: test
