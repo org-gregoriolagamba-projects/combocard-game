@@ -22,6 +22,7 @@ combocard-game/
 │   ├── db/            # store (memoria e PostgreSQL), migrazioni, storico e statistiche, script admin
 │   ├── middleware/    # autenticazione, limiti di richieste
 │   ├── routes/        # route admin e auth
+│   ├── rules/         # la regola dei crediti di gioco (nessun pagamento, nessun valore reale)
 │   ├── services/      # regole di gioco, jolly, premi, giocatori, area admin, sessioni
 │   ├── utils/         # carte e cartelle, errori, risposte, CORS
 │   └── validation/    # schemi Joi

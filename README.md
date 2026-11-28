@@ -290,6 +290,7 @@ npm run lint:fix
 - [Game Design](docs/GAME_DESIGN.md)
 - [Authentication and admin area](docs/AUTH.md)
 - [Database](docs/DATABASE.md)
+- [Game credits rule](docs/CREDITI_DI_GIOCO.md)
 - [Test suite](TEST_SUITE.md)
 - [Contributing](CONTRIBUTING.md)
 

@@ -30,6 +30,10 @@ Un client riceve solo ciò che il suo giocatore può vedere: nessuna risposta o 
 
 Ogni route che riceve un corpo lo valida con uno schema di `backend/src/validation/schemas.js`, applicato dal middleware `validate`.
 
+## Crediti di gioco
+
+I crediti sono moneta di gioco senza valore reale: non si vendono, non si convertono in denaro o beni, non si rimborsano in denaro e nessun premio ha valore reale. Non aggiungere pagamenti, prelievi, premi reali né simboli o parole di denaro (€, euro). Un test (`backend/__tests__/rules/credits-rule.test.js`) lo controlla: se fallisce, leggi la pagina prima di cambiarlo. Dettagli in `docs/CREDITI_DI_GIOCO.md`.
+
 ## Requisiti
 
 - Node.js 20.19 o superiore.
