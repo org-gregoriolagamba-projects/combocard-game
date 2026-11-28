@@ -27,6 +27,7 @@ describe('authService: the role of whoever is logged in', () => {
       username: 'Anna',
       password: 'password1',
       email: 'anna@example.com',
+      confirmAdult: true,
       acceptTerms: true,
       termsVersion: '2026-2',
     });

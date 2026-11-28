@@ -30,6 +30,7 @@ const fill = (username, password, email = 'anna@example.com') => {
 };
 
 const termsBox = () => screen.getByLabelText("Ho letto l'informativa sulla privacy e accetto i termini d'uso");
+const adultBox = () => screen.getByLabelText('Dichiaro di avere almeno 18 anni');
 
 describe('HomePage', () => {
   let errorSpy;
@@ -78,10 +79,51 @@ describe('HomePage', () => {
     fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
     fill('Anna', 'long enough');
     fireEvent.click(termsBox());
+    fireEvent.click(adultBox());
     fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
 
     await waitFor(() => expect(store.getState().ui.currentScreen).toBe('hall'));
     expect(global.fetch.mock.calls[0][0]).toMatch(/\/auth\/register$/);
+  });
+
+  describe('the declaration of age at the registration', () => {
+    test('is only in the registration, not in the login', () => {
+      renderWithProviders(<HomePage />);
+      expect(screen.queryByLabelText(/almeno 18 anni/)).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
+
+      expect(adultBox()).not.toBeChecked();
+    });
+
+    test('the registration does not go on without it, and says why', () => {
+      renderWithProviders(<HomePage />);
+      fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
+      fill('Anna', 'password1');
+      fireEvent.click(termsBox());
+
+      fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
+
+      expect(screen.getByRole('alert')).toHaveTextContent('Per registrarti devi dichiarare di avere almeno 18 anni');
+      expect(adultBox()).toHaveFocus();
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    test('ticking it takes the error away, and the registration carries the declaration', async () => {
+      global.fetch.mockResolvedValue(jsonResponse(201, session));
+      renderWithProviders(<HomePage />);
+      fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
+      fill('Anna', 'password1');
+      fireEvent.click(termsBox());
+      fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
+
+      fireEvent.click(adultBox());
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
+
+      await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
+      expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toMatchObject({ confirmAdult: true, acceptTerms: true });
+    });
   });
 
   describe('the e-mail at the registration', () => {
@@ -116,6 +158,7 @@ describe('HomePage', () => {
       fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
       fill('Anna', 'password1', ' Anna@Example.com ');
       fireEvent.click(termsBox());
+      fireEvent.click(adultBox());
 
       fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
 
@@ -130,6 +173,7 @@ describe('HomePage', () => {
       fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
       fill('Anna', 'password1');
       fireEvent.click(termsBox());
+      fireEvent.click(adultBox());
 
       fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
 
@@ -167,6 +211,7 @@ describe('HomePage', () => {
       fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
 
       fireEvent.click(termsBox());
+      fireEvent.click(adultBox());
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
 
@@ -175,6 +220,7 @@ describe('HomePage', () => {
         username: 'Anna',
         password: 'long enough',
         email: 'anna@example.com',
+        confirmAdult: true,
         acceptTerms: true,
         termsVersion: '2026-2',
       });
@@ -202,6 +248,7 @@ describe('HomePage', () => {
       fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
       fill('Anna', 'long enough');
       fireEvent.click(termsBox());
+      fireEvent.click(adultBox());
       fireEvent.click(screen.getByRole('button', { name: "Termini d'uso" }));
       fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
       await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
@@ -242,6 +289,7 @@ describe('HomePage', () => {
     fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
     fill('Anna', 'long enough');
     fireEvent.click(termsBox());
+    fireEvent.click(adultBox());
     fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
 
     expect(await screen.findByText('Questo nome utente è già in uso')).toBeInTheDocument();

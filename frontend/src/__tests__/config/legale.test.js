@@ -3,7 +3,7 @@ import { LEGALE } from '../../config/legale';
 describe('LEGALE', () => {
   test('the version of the texts and the minimum age', () => {
     expect(LEGALE.versione).toBe('2026-2');
-    expect(LEGALE.etaMinima).toBe(14);
+    expect(LEGALE.etaMinima).toBe(18);
   });
 
   test('the owner of the processing is a person', () => {
@@ -50,6 +50,10 @@ describe('LEGALE', () => {
 
   test('Cloudflare keeps no log of the requests for us (none is switched on, free plan)', () => {
     expect(LEGALE.conservazioneCloudflare).toMatch(/non conserviamo i log delle richieste/);
+  });
+
+  test('the minimum age is 18, after the opinion of the lawyer', () => {
+    expect(LEGALE.etaMinima).toBe(18);
   });
 
   test('the history of the database is 6 hours: the free plan of Neon', () => {

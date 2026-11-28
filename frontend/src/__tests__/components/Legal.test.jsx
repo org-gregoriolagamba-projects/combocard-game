@@ -15,7 +15,7 @@ const config = vi.hoisted(() => ({
   legale: {
     versione: '2026-2',
     titolare: 'Gregorio La Gamba',
-    etaMinima: 14,
+    etaMinima: 18,
     emailPrivacy: null,
     fornitori: [],
     conservazioneLog: null,
@@ -116,14 +116,14 @@ describe('InformativaScreen', () => {
     expect(within(section).getByText(/motivi scritti a mano/)).toBeInTheDocument();
   });
 
-  test('lists the dates and the sessions that are kept, and says there is no fixed expiry', () => {
+  test('lists the dates and the sessions that are kept, and says there is no fixed day of deletion', () => {
     renderWithProviders(<InformativaScreen />, { preloadedState: ui('informativa') });
 
     const dati = screen.getByRole('heading', { name: 'Quali dati trattiamo' }).closest('section');
     expect(within(dati).getByText(/data di creazione dell'account/)).toBeInTheDocument();
     expect(within(dati).getByText(/sessioni aperte/)).toBeInTheDocument();
     const tempi = screen.getByRole('heading', { name: 'Per quanto tempo li conserviamo' }).closest('section');
-    expect(within(tempi).getByText(/finché servono alla gestione del servizio/)).toBeInTheDocument();
+    expect(within(tempi).getByText(/Non c'è un giorno fisso di cancellazione/)).toBeInTheDocument();
   });
 
   test('the cookie lasts 7 days from the last use, and the two preferences of the browser are named', () => {
@@ -220,12 +220,54 @@ describe('InformativaScreen', () => {
       expect(within(tempi()).getAllByTestId('da-indicare').length).toBeGreaterThanOrEqual(3);
     });
 
-    test('the register of the operations is kept as long as the management of the service needs it, and holds no password nor name of a deleted account', () => {
+    test('the register of the operations is kept for the security and the defence, and holds no password nor name of a deleted account', () => {
       renderWithProviders(<InformativaScreen />, { preloadedState: ui('informativa') });
 
       // The text of the list item without the bold words in it
-      expect(within(tempi()).getByText(/che teniamo finché serve alla gestione del servizio/)).toBeInTheDocument();
+      expect(within(tempi()).getByText(/che teniamo per la sicurezza e per tutelarci in caso di contestazioni/)).toBeInTheDocument();
       expect(within(tempi()).getByText(/né password né nomi utente degli account eliminati/)).toBeInTheDocument();
+    });
+  });
+
+  describe('after the opinion of the lawyer', () => {
+    const open = () => renderWithProviders(<InformativaScreen />, { preloadedState: ui('informativa') });
+    const section = (name) => screen.getByRole('heading', { name }).closest('section');
+
+    test('says that the service is for adults, and what happens if a minor registered', () => {
+      open();
+
+      const dati = section('Quali dati trattiamo');
+      expect(dati).toHaveTextContent(/almeno 18 anni/);
+      expect(dati).toHaveTextContent(/non raccogliamo dati di minori di proposito/);
+      expect(dati).toHaveTextContent(/cancelliamo l'account/);
+    });
+
+    test('says why the data that stay after the deletion stay, and that they are looked at every year', () => {
+      open();
+
+      const tempi = section('Per quanto tempo li conserviamo');
+      expect(tempi).toHaveTextContent(/sicurezza/);
+      expect(tempi).toHaveTextContent(/tutelarci in caso di contestazioni/);
+      expect(tempi).toHaveTextContent(/una volta all'anno/);
+      expect(tempi).not.toHaveTextContent(/non c'è una scadenza prestabilita/);
+    });
+
+    test('the register of the operations has the same reasons and the same yearly look', () => {
+      open();
+
+      const registro = within(section('Per quanto tempo li conserviamo')).getByText('registro delle operazioni', { selector: 'strong' }).closest('li');
+      expect(registro).toHaveTextContent(/sicurezza/);
+      expect(registro).toHaveTextContent(/una volta all'anno/);
+      expect(registro).toHaveTextContent(/né password né nomi utente/);
+    });
+
+    test('says how to have a copy of the safeguards of the transfers outside the European Economic Area', () => {
+      open();
+
+      const diritti = section('I tuoi diritti');
+      expect(diritti).toHaveTextContent(/garanzie/);
+      expect(diritti).toHaveTextContent(/fuori dallo Spazio economico europeo/);
+      expect(diritti).toHaveTextContent(/clausole contrattuali standard/);
     });
   });
 
@@ -327,15 +369,50 @@ describe('TerminiScreen', () => {
     renderWithProviders(<TerminiScreen />, { preloadedState: ui('termini') });
 
     expect(screen.getByRole('heading', { level: 1, name: "Termini d'uso" })).toBeInTheDocument();
-    for (const titolo of ['Chi può giocare', 'I crediti', 'Sospensione ed eliminazione', 'Licenza e responsabilità', 'Crediti delle illustrazioni']) {
+    for (const titolo of [
+      'Chi può giocare',
+      'I crediti',
+      'Sospensione ed eliminazione',
+      'Il software',
+      'Responsabilità',
+      'Legge applicabile e foro',
+      'Crediti delle illustrazioni',
+    ]) {
       expect(screen.getByRole('heading', { name: titolo })).toBeInTheDocument();
     }
   });
 
-  test('states the minimum age, 14 years', () => {
+  test('states the minimum age, 18 years', () => {
     renderWithProviders(<TerminiScreen />, { preloadedState: ui('termini') });
 
-    expect(screen.getByText(/almeno 14 anni/)).toBeInTheDocument();
+    expect(screen.getByText(/almeno 18 anni/)).toBeInTheDocument();
+  });
+
+  test('the licence of the software is apart from the terms of use of the players', () => {
+    renderWithProviders(<TerminiScreen />, { preloadedState: ui('termini') });
+
+    const section = screen.getByRole('heading', { name: 'Il software' }).closest('section');
+    expect(section).toHaveTextContent(/licenza/);
+    expect(section).toHaveTextContent(/non riguarda il tuo uso del gioco/);
+    expect(within(section).getByRole('link', { name: 'repository' })).toBeInTheDocument();
+  });
+
+  test('the exclusion of liability does not leave out wilful misconduct and gross negligence', () => {
+    renderWithProviders(<TerminiScreen />, { preloadedState: ui('termini') });
+
+    const section = screen.getByRole('heading', { name: 'Responsabilità' }).closest('section');
+    expect(section).toHaveTextContent(/dolo o colpa grave/);
+    expect(section).toHaveTextContent(/così com'è/);
+    expect(section).toHaveTextContent(/diritti che la legge ti riconosce/);
+  });
+
+  test('says which law applies and where a consumer can go to court', () => {
+    renderWithProviders(<TerminiScreen />, { preloadedState: ui('termini') });
+
+    const section = screen.getByRole('heading', { name: 'Legge applicabile e foro' }).closest('section');
+    expect(section).toHaveTextContent(/legge italiana/);
+    expect(section).toHaveTextContent(/consumatore/);
+    expect(section).toHaveTextContent(/luogo in cui risiedi/);
   });
 
   test('says that the credits are play money, without real value and not refunded', () => {

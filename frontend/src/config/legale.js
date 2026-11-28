@@ -14,7 +14,8 @@
 export const LEGALE = {
   versione: "2026-2",
   titolare: "Gregorio La Gamba",
-  etaMinima: 14,
+  // 18 years, after the opinion of the lawyer (28 November 2026): the game has draws, a fee and prizes, even if in credits
+  etaMinima: 18,
   // Where the player writes about the data (the general contact of the app is in contatti.js)
   emailPrivacy: "privacy@combocard.it",
   // Who treats the data for us. `fuoriSee`: the company is outside the European Economic Area, so the

@@ -76,6 +76,10 @@ function InformativaScreen() {
           </li>
         </ul>
         <p>Non raccogliamo altri dati: niente telefono, posizione, rubrica dei contatti o dati di pagamento.</p>
+        <p>
+          ComboCard è per chi ha almeno {LEGALE.etaMinima} anni e non raccogliamo dati di minori di proposito. Se pensi che un minore
+          si sia registrato, scrivi a <Dato valore={LEGALE.emailPrivacy} />: cancelliamo l&apos;account.
+        </p>
       </Sezione>
 
       <Sezione titolo="Perché e su quale base">
@@ -105,8 +109,9 @@ function InformativaScreen() {
             Quando un account viene eliminato cancelliamo il nome utente, la password e le sessioni, e il tuo nome diventa
             «Utente eliminato». Il saldo si azzera, senza rimborso. Restano, <strong>senza il tuo nome</strong>, i movimenti
             dei crediti, le partite concluse, il registro delle operazioni, la data di creazione dell&apos;account e le date e la versione
-            delle accettazioni: servono a tenere corretti i conti e le partite degli altri giocatori e alla sicurezza, e li
-            teniamo finché servono alla gestione del servizio (non c&apos;è una scadenza prestabilita). I motivi scritti a mano
+            delle accettazioni: servono a tenere corretti i conti e le partite degli altri giocatori, alla sicurezza del
+            servizio e a tutelarci in caso di contestazioni. Non c&apos;è un giorno fisso di cancellazione: una volta all&apos;anno li
+            rivediamo e cancelliamo o rendiamo anonimo ciò che non serve più a questi scopi. I motivi scritti a mano
             dall&apos;amministrazione nel registro restano com&apos;erano.
           </li>
           <li>
@@ -126,8 +131,8 @@ function InformativaScreen() {
             partner che lo aiutano contro lo spam. Se il servizio finisce, i contenuti restano 15 giorni prima di essere eliminati.
           </li>
           <li>
-            Il <strong>registro delle operazioni</strong>, che teniamo finché serve alla gestione del servizio: non contiene mai né password né nomi
-            utente degli account eliminati.
+            Il <strong>registro delle operazioni</strong>, che teniamo per la sicurezza e per tutelarci in caso di contestazioni, e che una volta
+            all&apos;anno rivediamo cancellando ciò che non serve più: non contiene mai né password né nomi utente degli account eliminati.
           </li>
           <li>
             Il <strong>cookie di sessione</strong>: dura 7 giorni dall&apos;ultimo utilizzo (a ogni uso si rinnova) o fino a quando
@@ -178,7 +183,9 @@ function InformativaScreen() {
           leggibile (portabilità) e opporti al trattamento (artt. 15-22 GDPR). Scrivi a <Dato valore={LEGALE.emailPrivacy} />: ti
           rispondiamo entro un mese. Puoi anche eliminare l&apos;account da solo, dalla hall, con «Elimina il mio account» (o
           dalla schermata «Prima di continuare»). Non è possibile mentre sei in una partita in attesa o in corso: prima la
-          lasci o aspetti che finisca.
+          lasci o aspetti che finisca. Puoi anche chiederci una copia delle garanzie che applichiamo ai trasferimenti fuori dallo Spazio
+          economico europeo (le clausole contrattuali standard della Commissione europea e le certificazioni dei fornitori): scrivi
+          allo stesso indirizzo.
         </p>
         <p>
           Se ritieni che i tuoi dati non siano trattati correttamente puoi fare reclamo al Garante per la protezione dei dati

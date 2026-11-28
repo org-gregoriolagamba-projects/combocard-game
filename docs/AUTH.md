@@ -71,7 +71,7 @@ Se arriva un token già sostituito da più di 10 secondi, forse è stato rubato:
 
 | Route | Accesso | Descrizione |
 |---|---|---|
-| `POST /api/auth/register` | Pubblico | `{ username, password, email, acceptTerms, termsVersion }`. `email` è obbligatoria (vedi «E-mail dell'account»); `acceptTerms` deve essere `true` e `termsVersion` la versione corrente dei termini (altrimenti `400`): vedi «Accettazione dei termini». Risponde `409` se il nome è già in uso o se un altro account ha già **verificato** quell'indirizzo (`Email already in use`). L'account si crea anche se il codice non può essere mandato: la risposta ha `email.codeSent: false` |
+| `POST /api/auth/register` | Pubblico | `{ username, password, email, confirmAdult, acceptTerms, termsVersion }`. `email` è obbligatoria (vedi «E-mail dell'account»); `confirmAdult` deve essere `true`: è la dichiarazione di avere almeno 18 anni (altrimenti `400`); `acceptTerms` deve essere `true` e `termsVersion` la versione corrente dei termini (altrimenti `400`): vedi «Accettazione dei termini». Risponde `409` se il nome è già in uso o se un altro account ha già **verificato** quell'indirizzo (`Email already in use`). L'account si crea anche se il codice non può essere mandato: la risposta ha `email.codeSent: false` |
 | `POST /api/auth/login` | Pubblico | `{ username, password }`. Stesso `401` per password errata e utente inesistente |
 | `POST /api/auth/refresh` | Cookie | Nuovo access token. Senza cookie risponde `200` con valori `null` |
 | `POST /api/auth/logout` | Cookie | Chiude la sessione su questo dispositivo |

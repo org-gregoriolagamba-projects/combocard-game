@@ -25,6 +25,7 @@ export const register = async (username, password, email) => {
     username,
     password,
     email,
+    confirmAdult: true,
     acceptTerms: true,
     termsVersion: LEGALE.versione,
   });

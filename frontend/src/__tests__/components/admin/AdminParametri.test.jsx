@@ -105,7 +105,7 @@ describe('AdminScreen: the game settings', () => {
       'quelle in attesa o in corso continuano con i parametri che avevano',
     );
     expect(screen.getByLabelText('Motivo')).toHaveAttribute('maxlength', '200');
-    expect(screen.getByLabelText('Motivo')).toHaveAccessibleDescription('Resta nel registro delle azioni.');
+    expect(screen.getByLabelText('Motivo')).toHaveAccessibleDescription('Resta nel registro delle azioni: non scrivere dati personali che non servono.');
     expect(screen.getByRole('button', { name: 'Salva' })).toBeInTheDocument();
   });
 
@@ -255,7 +255,7 @@ describe('AdminScreen: the game settings', () => {
       expect(adminService.updateSettings).not.toHaveBeenCalled();
 
       type('Motivo', 'x');
-      expect(screen.getByLabelText('Motivo')).toHaveAccessibleDescription('Resta nel registro delle azioni.');
+      expect(screen.getByLabelText('Motivo')).toHaveAccessibleDescription('Resta nel registro delle azioni: non scrivere dati personali che non servono.');
     });
 
     test('after the save the fields are the ones of the answer of the server, not the ones written, and the reason is empty', async () => {

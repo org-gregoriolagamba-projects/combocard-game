@@ -9,6 +9,7 @@ import React, { useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Modal, Button, Input } from "../common";
 import { adminService } from "../../services";
+import { HINT_MOTIVO } from "../../config/motivo";
 
 function DeleteUserDialog({ user, onClose, onDone }) {
   const [typedName, setTypedName] = useState("");
@@ -61,7 +62,7 @@ function DeleteUserDialog({ user, onClose, onDone }) {
             setReason(e.target.value);
             setProblem(null);
           }}
-          hint="Resta nel registro delle azioni."
+          hint={HINT_MOTIVO}
           error={problem}
         />
         <Input

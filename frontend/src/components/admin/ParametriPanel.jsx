@@ -13,6 +13,7 @@ import { Button, Input } from "../common";
 import { adminService } from "../../services";
 import { addToast } from "../../store/slices/uiSlice";
 import { PARAMETRI } from "../../config/parametri";
+import { HINT_MOTIVO } from "../../config/motivo";
 
 const quando = (iso) => new Date(iso).toLocaleString("it-IT", { dateStyle: "medium", timeStyle: "short" });
 
@@ -207,7 +208,7 @@ function ParametriPanel({ onForbidden }) {
           setErrori((current) => ({ ...current, motivo: undefined }));
         }}
         error={errori.motivo}
-        hint="Resta nel registro delle azioni."
+        hint={HINT_MOTIVO}
       />
 
       {serverError && (
