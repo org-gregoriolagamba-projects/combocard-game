@@ -39,7 +39,7 @@ Ogni account ha un'e-mail, verificata con un codice di 6 cifre mandato per posta
 | `EMAIL_CODE_MAX_ATTEMPTS` | 5 | tentativi per codice |
 | `EMAIL_CODE_RESEND_SECONDS` | 60 | attesa tra due invii allo stesso account |
 
-**In produzione** il server non parte se `MAIL_PROVIDER` non è `resend` con `RESEND_API_KEY` e `MAIL_FROM` valorizzati, come per `JWT_SECRET`. `console` in produzione è ammesso solo con `MAIL_ALLOW_CONSOLE=true` (prove su un server vero); `memory` non è ammesso in produzione.
+**In produzione** il server non parte se `MAIL_PROVIDER` non è `resend` con `RESEND_API_KEY` e `MAIL_FROM` valorizzati, come per `JWT_SECRET`. `console` in produzione è ammesso solo con `MAIL_ALLOW_CONSOLE=true` (prove su un server vero) e `memory` solo con `MAIL_ALLOW_MEMORY=true` (le prove end-to-end della CI girano con `NODE_ENV=production`); con `memory` il server stampa un avviso forte, e non va mai impostato su un server vero perché espone i codici.
 
 ## Servizi
 
@@ -123,14 +123,13 @@ Corpo non valido `400`; codice non valido `400` generico; e-mail già verificata
 
 - **Backend:** schemi (formato, maiuscole, 6 cifre); `mail.service` (trasporti, timeout, errore senza indirizzo); `emailCode.service` (generazione, hash, confronto); store in memoria e PostgreSQL (migrazione, unicità solo tra le verificate, sostituzione del codice, attesa, tentativi che restano anche se sbagliati, verifica, `taken`, audit nella stessa transazione, eliminazione dei codici); controller e route (registrazione che riesce anche con invio fallito, `409`, `429`, `no-store`, e-mail mai nelle viste delle partite né negli eventi); configurazione di produzione (rifiuta `memory` e `console` senza scelta).
 - **Frontend:** campo e-mail nella registrazione, barra, finestra del codice con conto alla rovescia, cambio e-mail, scheda Utenti con indirizzo mascherato, registro.
-- **End-to-end (Playwright):** registrazione con e-mail, il codice letto dalla cassetta di prova, verifica giusta e sbagliata, cambio e-mail, e-mail non visibile agli altri, eliminazione. **Cassetta di prova:** con `MAIL_PROVIDER=memory` esiste `GET /api/test/outbox?to=<indirizzo>`, che risponde con i messaggi inviati a quell'indirizzo e non esiste altrimenti (`404`). Come la runner end-to-end avvia il server senza `NODE_ENV=production` si decide nel piano.
+- **End-to-end (Playwright):** registrazione con e-mail, il codice letto dalla cassetta di prova, verifica giusta e sbagliata, cambio e-mail, e-mail non visibile agli altri, eliminazione. **Cassetta di prova:** con `MAIL_PROVIDER=memory` esiste `GET /api/test/outbox?to=<indirizzo>`, che risponde con i messaggi inviati a quell'indirizzo e non esiste altrimenti (`404`). La CI e la runner locale avviano il server con `MAIL_PROVIDER=memory` e `MAIL_ALLOW_MEMORY=true`.
 
 ## Documenti da aggiornare
 
-`docs/AUTH.md` (route, flusso, limiti noti: la riga sul recupero password e sull'e-mail diventa «manca il recupero (#44)»), `docs/DATABASE.md` (colonne, tabella, azioni di audit), `docs/DEPLOYMENT.md` (Resend: dominio, chiave, `MAIL_FROM`, record `SPF` unito a quello di OVH, `DKIM`, `DMARC` su Cloudflare, variabili), `backend/.env.example`, `README.md` (route), `TEST_SUITE.md` se cambia la struttura, `docs/CREDITI_DI_GIOCO.md` non cambia.
+`docs/AUTH.md` (route, flusso, limiti noti: la riga sul recupero password e sull'e-mail diventa «manca il recupero (#44)»), `docs/DATABASE.md` (colonne, tabella, azioni di audit), `docs/DEPLOYMENT.md` (Resend: dominio, chiave, `MAIL_FROM`, i record che indica Resend per il dominio, copiati così come sono (se chiede un `SPF` sul dominio principale va unito a quello di OVH: uno solo), `DMARC`, tutti su Cloudflare senza toccare i record `MX`; variabili), `backend/.env.example`, `README.md` (route), `TEST_SUITE.md` se cambia la struttura, `docs/CREDITI_DI_GIOCO.md` non cambia.
 
-## Da decidere durante il piano
+## Deciso nel piano
 
-- Il testo esatto dell'e-mail e dei messaggi.
-- Come la runner end-to-end avvia il server con `MAIL_PROVIDER=memory`.
-- Dove si mette «Cambia e-mail» nell'area dell'account.
+- Il testo dell'e-mail: il codice, la durata in minuti e «se non sei stato tu, ignora questo messaggio»; senza collegamenti né nome utente (Task 2 del piano).
+- «Cambia e-mail» sta in hall, accanto a «Elimina il mio account» (Task 9).
