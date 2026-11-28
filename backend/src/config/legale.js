@@ -6,4 +6,4 @@
  * the script that checks the documentation fails if the two differ.
  */
 
-export const TERMS_VERSION = "2026-1";
+export const TERMS_VERSION = "2026-2";

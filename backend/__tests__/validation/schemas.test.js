@@ -34,7 +34,7 @@ const isValid = (schema, body) => !schema.validate(body).error;
 describe('registerSchema', () => {
   const password = 'long enough';
   const email = 'anna@example.com';
-  const terms = { acceptTerms: true, termsVersion: '2026-1' };
+  const terms = { acceptTerms: true, termsVersion: '2026-2' };
 
   test('trims the username', () => {
     expect(registerSchema.validate({ username: '  Anna ', password, email, ...terms }).value.username).toBe('Anna');
@@ -58,8 +58,8 @@ describe('registerSchema', () => {
   );
 
   test.each([
-    ['without acceptTerms', { username: 'Anna', password, email, termsVersion: '2026-1' }],
-    ['with acceptTerms false', { username: 'Anna', password, email, acceptTerms: false, termsVersion: '2026-1' }],
+    ['without acceptTerms', { username: 'Anna', password, email, termsVersion: '2026-2' }],
+    ['with acceptTerms false', { username: 'Anna', password, email, acceptTerms: false, termsVersion: '2026-2' }],
     ['with a termsVersion that is not the current one', { username: 'Anna', password, email, acceptTerms: true, termsVersion: '2025-1' }],
     ['without termsVersion', { username: 'Anna', password, email, acceptTerms: true }],
   ])('rejects a registration %s', (_label, body) => {
@@ -163,7 +163,7 @@ describe('adminMaintenanceSchema', () => {
 
 describe('acceptTermsSchema', () => {
   test('accepts a version', () => {
-    expect(isValid(acceptTermsSchema, { version: '2026-1' })).toBe(true);
+    expect(isValid(acceptTermsSchema, { version: '2026-2' })).toBe(true);
   });
 
   test.each([[{}], [{ version: 5 }], [{ version: '' }], [{ version: 'x'.repeat(33) }]])('rejects %j', (body) => {
@@ -262,12 +262,12 @@ describe('startJollySchema', () => {
 
 describe('validate middleware', () => {
   test('replaces the body with the validated value, without unknown fields', () => {
-    const req = { body: { username: ' Anna ', password: 'long enough', email: ' Anna@Example.com ', acceptTerms: true, termsVersion: '2026-1', admin: true } };
+    const req = { body: { username: ' Anna ', password: 'long enough', email: ' Anna@Example.com ', acceptTerms: true, termsVersion: '2026-2', admin: true } };
     const next = jest.fn();
 
     validate(registerSchema)(req, {}, next);
 
-    expect(req.body).toEqual({ username: 'Anna', password: 'long enough', email: 'anna@example.com', acceptTerms: true, termsVersion: '2026-1' });
+    expect(req.body).toEqual({ username: 'Anna', password: 'long enough', email: 'anna@example.com', acceptTerms: true, termsVersion: '2026-2' });
     expect(next).toHaveBeenCalledWith();
   });
 

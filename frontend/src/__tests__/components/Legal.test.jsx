@@ -7,12 +7,13 @@ import { renderWithProviders } from '../test-utils';
 const FORNITORI = [
   { nome: 'Render', societa: 'Render Services, Inc.', paese: 'Stati Uniti', ruolo: "hosting dell'applicazione e dei log del server", dove: 'server a Francoforte (Germania)', fuoriSee: true, documento: 'https://render.example/dpa' },
   { nome: 'Neon', societa: 'Neon, parte di Databricks, Inc.', paese: 'Stati Uniti', ruolo: 'database', dove: 'server AWS a Francoforte (Germania)', fuoriSee: true, documento: 'https://neon.example/terms' },
+  { nome: 'Resend', societa: 'Plus Five Five, Inc.', paese: 'Stati Uniti', ruolo: 'invio dei messaggi con i codici di verifica', dove: 'i metadati e i log restano negli Stati Uniti anche con la regione UE', fuoriSee: true, documento: 'https://resend.example/dpa' },
   { nome: 'OVHcloud', societa: 'OVH S.r.l.', paese: 'Italia', ruolo: 'dominio e casella di posta', dove: '', fuoriSee: false, documento: '' },
 ];
 
 const config = vi.hoisted(() => ({
   legale: {
-    versione: '2026-1',
+    versione: '2026-2',
     titolare: 'Gregorio La Gamba',
     etaMinima: 14,
     emailPrivacy: null,
@@ -66,7 +67,7 @@ describe('InformativaScreen', () => {
     renderWithProviders(<InformativaScreen />, { preloadedState: ui('informativa') });
 
     expect(screen.getByRole('heading', { level: 1, name: 'Informativa sulla privacy' })).toBeInTheDocument();
-    expect(screen.getByText(/Versione 2026-1/)).toBeInTheDocument();
+    expect(screen.getByText(/Versione 2026-2/)).toBeInTheDocument();
     for (const titolo of [
       'Chi è il titolare',
       'Quali dati trattiamo',
@@ -225,6 +226,50 @@ describe('InformativaScreen', () => {
       // The text of the list item without the bold words in it
       expect(within(tempi()).getByText(/che teniamo finché serve alla gestione del servizio/)).toBeInTheDocument();
       expect(within(tempi()).getByText(/né password né nomi utente degli account eliminati/)).toBeInTheDocument();
+    });
+  });
+
+  describe('the e-mail of the account', () => {
+    const open = () => renderWithProviders(<InformativaScreen />, { preloadedState: ui('informativa') });
+    const section = (name) => screen.getByRole('heading', { name }).closest('section');
+
+    test('is among the data, with what it is for', () => {
+      open();
+
+      const item = within(section('Quali dati trattiamo')).getByText(/indirizzo e-mail/).closest('li');
+      expect(item).toHaveTextContent(/verificare l'account/);
+      expect(item).toHaveTextContent(/recuperare la password/);
+      expect(item).toHaveTextContent(/codice di verifica/);
+    });
+
+    test('is among the things done to give the service', () => {
+      open();
+
+      expect(within(section('Perché e su quale base')).getByText(/verificare l'e-mail e recuperare la password/)).toBeInTheDocument();
+    });
+
+    test('is kept while the account exists, and the codes live 10 minutes and are kept only as a hash', () => {
+      open();
+
+      const tempi = section('Per quanto tempo li conserviamo');
+      expect(within(tempi).getByText('indirizzo e-mail', { selector: 'strong' }).closest('li')).toHaveTextContent(/finché c'è l'account/);
+      const codes = within(tempi).getByText(/codici di verifica/).closest('li');
+      expect(codes).toHaveTextContent(/10 minuti/);
+      expect(codes).toHaveTextContent(/impronta cifrata/);
+    });
+
+    test('the provider that sends it is listed outside the Area, with its document', () => {
+      open();
+
+      const section_ = section('A chi li comunichiamo');
+      expect(within(section_).getByText(/Resend/, { selector: 'strong' })).toBeInTheDocument();
+      expect(within(section_).getByRole('link', { name: /Resend/ })).toHaveAttribute('href', 'https://resend.example/dpa');
+    });
+
+    test('the sentence on what is not collected no longer leaves the e-mail in doubt', () => {
+      open();
+
+      expect(screen.getByText(/Non raccogliamo altri dati: niente telefono, posizione, rubrica dei contatti o dati di pagamento/)).toBeInTheDocument();
     });
   });
 

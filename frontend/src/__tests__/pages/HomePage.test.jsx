@@ -176,7 +176,7 @@ describe('HomePage', () => {
         password: 'long enough',
         email: 'anna@example.com',
         acceptTerms: true,
-        termsVersion: '2026-1',
+        termsVersion: '2026-2',
       });
     });
 

@@ -78,19 +78,19 @@ describe('auth controller', () => {
     });
 
     test('the player comes back with the acceptance of the terms and nothing left to accept', async () => {
-      const res = await ctx.call(register, { body: { ...CREDENTIALS, acceptTerms: true, termsVersion: '2026-1' } });
+      const res = await ctx.call(register, { body: { ...CREDENTIALS, acceptTerms: true, termsVersion: '2026-2' } });
 
-      expect(res.data.player).toMatchObject({ terminiVersione: '2026-1', terminiDaAccettare: false });
+      expect(res.data.player).toMatchObject({ terminiVersione: '2026-2', terminiDaAccettare: false });
       expect(ctx.gameState.players[res.data.player.id].terminiAccettatiIl).toEqual(expect.any(String));
     });
 
     test('saves the acceptance with the account', async () => {
       const createAccount = jest.spyOn(ctx.store, 'createAccount');
 
-      await ctx.call(register, { body: { ...CREDENTIALS, acceptTerms: true, termsVersion: '2026-1' } });
+      await ctx.call(register, { body: { ...CREDENTIALS, acceptTerms: true, termsVersion: '2026-2' } });
 
       expect(createAccount).toHaveBeenCalledWith(
-        expect.objectContaining({ terminiVersione: '2026-1', terminiAccettatiIl: expect.any(String) }),
+        expect.objectContaining({ terminiVersione: '2026-2', terminiAccettatiIl: expect.any(String) }),
         expect.any(Object),
       );
     });

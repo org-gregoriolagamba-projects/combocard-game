@@ -38,18 +38,18 @@ describe('accept-terms', () => {
   afterEach(() => errorSpy.mockRestore());
 
   test('the first acceptance is saved with the date and the version', async () => {
-    const res = await call(acceptTerms, anna.id, { body: { version: '2026-1' } });
+    const res = await call(acceptTerms, anna.id, { body: { version: '2026-2' } });
 
-    expect(res).toMatchObject({ success: true, terminiVersione: '2026-1' });
+    expect(res).toMatchObject({ success: true, terminiVersione: '2026-2' });
     expect(res.terminiAccettatiIl).toEqual(expect.any(String));
     expect(store.recordTermsAccepted).toHaveBeenCalledTimes(1);
-    expect(store.recordTermsAccepted).toHaveBeenCalledWith(anna.id, res.terminiAccettatiIl, '2026-1');
+    expect(store.recordTermsAccepted).toHaveBeenCalledWith(anna.id, res.terminiAccettatiIl, '2026-2');
     expect((await call(getPlayer, anna.id)).terminiDaAccettare).toBe(false);
   });
 
   test('a repetition answers the same and saves nothing again', async () => {
-    const first = await call(acceptTerms, anna.id, { body: { version: '2026-1' } });
-    const again = await call(acceptTerms, anna.id, { body: { version: '2026-1' } });
+    const first = await call(acceptTerms, anna.id, { body: { version: '2026-2' } });
+    const again = await call(acceptTerms, anna.id, { body: { version: '2026-2' } });
 
     expect(again.terminiAccettatiIl).toBe(first.terminiAccettatiIl);
     expect(store.recordTermsAccepted).toHaveBeenCalledTimes(1);
@@ -68,7 +68,7 @@ describe('accept-terms', () => {
   test('when the saving fails the answer is 503 and the player goes back to not accepted', async () => {
     store.recordTermsAccepted.mockRejectedValue(new Error('down'));
 
-    await expect(call(acceptTerms, anna.id, { body: { version: '2026-1' } })).rejects.toMatchObject({ statusCode: 503 });
+    await expect(call(acceptTerms, anna.id, { body: { version: '2026-2' } })).rejects.toMatchObject({ statusCode: 503 });
 
     expect(anna.terminiVersione).toBeNull();
     expect(anna.terminiAccettatiIl).toBeNull();
