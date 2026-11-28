@@ -20,7 +20,7 @@ const COLLEZIONI = [
   { tipo: "sequenza", label: "SEQUENZA", regola: "Quattro valori di fila, semi qualsiasi" },
   { tipo: "scopa", label: "SCOPA", regola: "Cinque carte dello stesso seme" },
   { tipo: "napola", label: "NAPOLA", regola: "Tre carte con lo stesso valore e due con un altro" },
-  { tipo: "combocard_reale", label: "COMBOCARD REALE", regola: "Quattro valori di fila dello stesso seme: vinci tutto" },
+  { tipo: "combocard_reale", label: "COMBOCARD REALE", regola: "Quattro valori di fila dello stesso seme: ottieni tutto" },
 ];
 
 // A collection can be won by one player or by several together
@@ -57,11 +57,11 @@ function CollezioniPanel({
         {COLLEZIONI.map(({ tipo, label, regola }) => {
           const collezione = game?.collezioni[tipo];
           const ammontare = game?.collezioniDistribuzione[tipo];
-          const vinta = Boolean(collezione?.vinto);
+          const ottenuta = Boolean(collezione?.vinto);
           const progresso = calcolaProgresso(currentPlayer, tipo);
           const vicina = progresso.total - progresso.count === 1;
           const nonSubito = jollyPossibili ? !(jollyPossibili[tipo] > 0) : false;
-          const canJolly = !currentPlayer?.jollyUsato && !vinta && !isGameFinished;
+          const canJolly = !currentPlayer?.jollyUsato && !ottenuta && !isGameFinished;
 
           return (
             <li
@@ -80,9 +80,9 @@ function CollezioniPanel({
                 </p>
                 <p className="text-xs text-testo-2 [text-wrap:pretty]">{regola}</p>
 
-                {vinta ? (
+                {ottenuta ? (
                   <p className="mt-1 break-words text-xs font-bold text-bastoni">
-                    Vinta da {nomiVincitori(game, collezione)}
+                    Ottenuta da {nomiVincitori(game, collezione)}
                   </p>
                 ) : (
                   <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">

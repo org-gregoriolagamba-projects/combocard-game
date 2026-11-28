@@ -62,7 +62,7 @@ const EXACT = {
   "Only the game creator can draw cards": "Solo chi ha creato la partita può estrarre le carte",
   "Deck exhausted": "Le carte sono finite",
   "Collection not complete": "La collezione non è ancora completa",
-  "Collection already won": "Questa collezione è già stata vinta",
+  "Collection already won": "Questa collezione è già stata ottenuta",
   "Collection type not specified": "Scegli una collezione",
   "Jolly already used": "Hai già usato il Jolly",
   "A player is choosing the jolly: wait a few seconds":

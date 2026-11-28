@@ -443,7 +443,7 @@ function HallScreen() {
               setCreateErrors((errors) => ({ ...errors, creditiRichiesti: undefined }));
             }}
             error={createErrors.creditiRichiesti}
-            hint={`${limits ? `Da ${limits.requiredCredits.min} a ${limits.requiredCredits.max} crediti. ` : ""}Ogni giocatore li paga per entrare e vanno nel montepremi.`}
+            hint={`${limits ? `Da ${limits.requiredCredits.min} a ${limits.requiredCredits.max} crediti. ` : ""}Ogni giocatore li paga per entrare e vanno nei crediti in palio.`}
             min={limits?.requiredCredits.min}
             max={limits?.requiredCredits.max}
           />

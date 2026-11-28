@@ -53,7 +53,7 @@ function CancelGameDialog({ game, onClose, onDone }) {
         </p>
         {playing ? (
           <p className="text-testo-2">
-            {`La partita è in corso. Ogni giocatore ancora presente riavrà la quota di ${game.requiredCredits} crediti. I premi già vinti ma non ancora accreditati vanno persi: la partita conta come mai giocata. Chi l'aveva lasciata non viene rimborsato.`}
+            {`La partita è in corso. Ogni giocatore ancora presente riavrà la quota di ${game.requiredCredits} crediti. I premi già ottenuti ma non ancora accreditati vanno persi: la partita conta come mai giocata. Chi l'aveva lasciata non viene rimborsato.`}
           </p>
         ) : (
           <p className="text-testo-2">

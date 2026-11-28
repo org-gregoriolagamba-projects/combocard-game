@@ -178,14 +178,14 @@ describe('StoricoScreen', () => {
       await within(pannello).findByText('Partite giocate');
       expect(pannello).toHaveTextContent(/Partite giocate\s*12/);
       expect(pannello).toHaveTextContent(/Partite con almeno una collezione\s*5/);
-      expect(pannello).toHaveTextContent(/Combocard Reale vinte\s*2/);
+      expect(pannello).toHaveTextContent(/Combocard Reale ottenute\s*2/);
       expect(pannello).toHaveTextContent(/Tris\s*3/);
       expect(pannello).toHaveTextContent(/Scopa\s*2/);
       expect(pannello).toHaveTextContent(/Napola\s*0/);
       expect(pannello).toHaveTextContent(/Crediti spesi\s*1200/);
-      expect(pannello).toHaveTextContent(/Crediti vinti\s*1500/);
+      expect(pannello).toHaveTextContent(/Crediti ottenuti\s*1500/);
       expect(pannello).toHaveTextContent(/Bilancio\s*\+300/);
-      expect(pannello).toHaveTextContent(/Incasso più alto in una partita\s*420/);
+      expect(pannello).toHaveTextContent(/Più crediti ottenuti in una partita\s*420/);
     });
 
     test('a negative balance is written with its sign', async () => {

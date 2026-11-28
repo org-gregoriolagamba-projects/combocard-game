@@ -152,7 +152,7 @@ describe('HallScreen', () => {
 
       openCreate();
 
-      expect(screen.getByLabelText('Crediti richiesti per partecipare')).toHaveAccessibleDescription(/montepremi/);
+      expect(screen.getByLabelText('Crediti richiesti per partecipare')).toHaveAccessibleDescription(/crediti in palio/);
       expect(screen.getByLabelText('Numero massimo giocatori')).toHaveAccessibleDescription(/parte da sola/);
     });
 

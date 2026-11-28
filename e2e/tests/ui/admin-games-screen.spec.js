@@ -92,7 +92,7 @@ test.describe('Admin screen: games and statistics @admin', () => {
     await openTab(page, admin, 'Statistiche');
 
     await expect(page.getByText('Utenti registrati')).toBeVisible();
-    await expect(page.getByText('Partite in corso').locator('..').locator('dd')).not.toHaveText('0');
+    await expect(page.getByText('Partite in corso', { exact: true }).locator('..').locator('dd')).not.toHaveText('0');
   });
 
   for (const [width, height] of [[390, 844], [320, 640], [180, 370]]) {

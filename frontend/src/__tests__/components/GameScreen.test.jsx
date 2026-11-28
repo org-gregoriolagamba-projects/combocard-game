@@ -142,7 +142,7 @@ describe('GameScreen', () => {
 
       const guida = screen.getByRole('region', { name: 'Come si gioca' });
       expect(guida).toHaveTextContent('si copre da sola');
-      expect(guida).toHaveTextContent('la collezione si vince da sola');
+      expect(guida).toHaveTextContent('la collezione si ottiene da sola');
       expect(guida).toHaveTextContent('manca una sola carta');
     });
 
@@ -188,7 +188,7 @@ describe('GameScreen', () => {
   test('the header keeps the pot, the own tokens and the way out', () => {
     renderWithProviders(<GameScreen />, { preloadedState: stateFor('carlo') });
 
-    expect(screen.getByText('Montepremi')).toBeInTheDocument();
+    expect(screen.getByText('Crediti in palio')).toBeInTheDocument();
     expect(screen.getByText('I tuoi crediti')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Lascia la partita' })).toBeInTheDocument();
   });
