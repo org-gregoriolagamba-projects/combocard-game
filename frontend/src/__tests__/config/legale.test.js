@@ -57,7 +57,11 @@ describe('LEGALE', () => {
     expect(LEGALE.conservazioneBackup).toMatch(/piano gratuito di Neon/);
   });
 
-  test('only the day the texts come into force is still to be set', () => {
-    expect(LEGALE.vigenteDal).toBeNull();
+  test('the texts come into force on 28 November 2026, as the owner said', () => {
+    expect(LEGALE.vigenteDal).toBe('28 novembre 2026');
+  });
+
+  test('nothing is left to be set: no value of the texts is null', () => {
+    expect(Object.entries(LEGALE).filter(([, value]) => value === null)).toEqual([]);
   });
 });
