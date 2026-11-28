@@ -100,8 +100,8 @@ test.describe('Notices @notices', () => {
 
   test('with the maintenance on nobody new registers, a player creates nothing, an admin works and a registered player still logs in', async ({ request }) => {
     const player = await registerPlayer(request, API_URL, 'Prima');
-    await request.post(`${API_URL}/api/players/${player.id}/buy-credits`, { headers: player.headers, data: { amount: 500 } });
-    await request.post(`${API_URL}/api/players/${admin.id}/buy-credits`, { headers: admin.headers, data: { amount: 500 } });
+    await request.post(`${API_URL}/api/players/${player.id}/take-credits`, { headers: player.headers, data: { amount: 500 } });
+    await request.post(`${API_URL}/api/players/${admin.id}/take-credits`, { headers: admin.headers, data: { amount: 500 } });
 
     const on = await maintenance(request, admin, { active: true, message: 'Torno alle 22' });
     expect(on.status()).toBe(200);
@@ -121,9 +121,9 @@ test.describe('Notices @notices', () => {
 
   test('turned off, everything works again; a game that was created before is joined only after', async ({ request }) => {
     const player = await registerPlayer(request, API_URL, 'Dopo');
-    await request.post(`${API_URL}/api/players/${player.id}/buy-credits`, { headers: player.headers, data: { amount: 500 } });
+    await request.post(`${API_URL}/api/players/${player.id}/take-credits`, { headers: player.headers, data: { amount: 500 } });
     const guest = await registerPlayer(request, API_URL, 'Ospite');
-    await request.post(`${API_URL}/api/players/${guest.id}/buy-credits`, { headers: guest.headers, data: { amount: 500 } });
+    await request.post(`${API_URL}/api/players/${guest.id}/take-credits`, { headers: guest.headers, data: { amount: 500 } });
     const created = await newGame(request, player);
     const gameId = (await created.json()).data.gameId;
 

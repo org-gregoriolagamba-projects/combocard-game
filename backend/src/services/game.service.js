@@ -322,7 +322,7 @@ export function autoClaimCollezioni(game, gameId, io, gameState) {
 /**
  * Credit a player with what they gained in a game since the last settlement.
  * Only the difference is applied, so credits changed outside this game
- * (a purchase, another game) are kept.
+ * (credits taken, another game) are kept.
  * @param {Object} gamePlayer - Player inside the game
  * @param {Object} player - Global player
  */

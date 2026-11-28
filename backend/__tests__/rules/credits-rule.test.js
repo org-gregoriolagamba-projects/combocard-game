@@ -46,9 +46,8 @@ describe("the rule of the game credits", () => {
   });
 
   test("the kinds of credit movement are the known ones: a new one must be a decision", () => {
-    // `purchase` is renamed by issue #164: when it is, change it here too
     expect({ types: MOVEMENT_TYPES, note: READ_THE_RULE }).toEqual({
-      types: ["initial", "purchase", "game_entry", "game_payout", "game_refund", "admin_adjustment", "account_closed"],
+      types: ["initial", "credits_taken", "game_entry", "game_payout", "game_refund", "admin_adjustment", "account_closed"],
       note: READ_THE_RULE,
     });
   });

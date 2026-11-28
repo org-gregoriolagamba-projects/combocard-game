@@ -112,7 +112,7 @@ test.describe('Notices on screen @notices', () => {
 
   test('a player who created a game in this session is not sent to the maintenance screen: the game goes on, with a banner', async ({ page, request }) => {
     const player = await registerPlayer(request, API_URL, 'InPartita');
-    await request.post(`${API_URL}/api/players/${player.id}/buy-credits`, { headers: player.headers, data: { amount: 500 } });
+    await request.post(`${API_URL}/api/players/${player.id}/take-credits`, { headers: player.headers, data: { amount: 500 } });
     await signIn(page, player);
     await expect(hall(page)).toBeVisible({ timeout: 10000 });
     await page.getByRole('button', { name: /Crea Nuova Partita/ }).click();

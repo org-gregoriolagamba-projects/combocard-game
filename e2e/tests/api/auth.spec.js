@@ -59,7 +59,7 @@ test.describe('Registration and login @critical', () => {
 
   test('should bring back the same player and credits with the login (#35)', async ({ request }) => {
     const player = await registerPlayer(request, API_URL, 'Returning');
-    await request.post(`${API_URL}/api/players/${player.id}/buy-credits`, {
+    await request.post(`${API_URL}/api/players/${player.id}/take-credits`, {
       headers: player.headers,
       data: { amount: 500 },
     });
@@ -124,7 +124,7 @@ test.describe('Protected routes @critical', () => {
     ['post', '/api/games/any/jolly'],
     ['post', '/api/games/any/leave'],
     ['get', '/api/players/any'],
-    ['post', '/api/players/any/buy-credits'],
+    ['post', '/api/players/any/take-credits'],
     ['get', '/api/game/lobby'],
     ['get', '/api/me/movements'],
     ['get', '/api/me/stats'],
@@ -146,7 +146,7 @@ test.describe('Protected routes @critical', () => {
     const read = await request.get(`${API_URL}/api/players/${anna.id}`, { headers: carlo.headers });
     expect(read.status()).toBe(403);
 
-    const buy = await request.post(`${API_URL}/api/players/${anna.id}/buy-credits`, {
+    const buy = await request.post(`${API_URL}/api/players/${anna.id}/take-credits`, {
       headers: carlo.headers,
       data: { amount: 100 },
     });
@@ -157,7 +157,7 @@ test.describe('Protected routes @critical', () => {
     const anna = await registerPlayer(request, API_URL, 'Anna');
     const carlo = await registerPlayer(request, API_URL, 'Carlo');
     for (const player of [anna, carlo]) {
-      await request.post(`${API_URL}/api/players/${player.id}/buy-credits`, {
+      await request.post(`${API_URL}/api/players/${player.id}/take-credits`, {
         headers: player.headers,
         data: { amount: 1000 },
       });
@@ -181,7 +181,7 @@ test.describe('Protected routes @critical', () => {
     const anna = await registerPlayer(request, API_URL, 'Anna');
     const carlo = await registerPlayer(request, API_URL, 'Carlo');
     for (const player of [anna, carlo]) {
-      await request.post(`${API_URL}/api/players/${player.id}/buy-credits`, {
+      await request.post(`${API_URL}/api/players/${player.id}/take-credits`, {
         headers: player.headers,
         data: { amount: 1000 },
       });
@@ -213,7 +213,7 @@ test.describe('Protected routes @critical', () => {
   test('should hide a game from players who are not part of it', async ({ request }) => {
     const anna = await registerPlayer(request, API_URL, 'Anna');
     const carlo = await registerPlayer(request, API_URL, 'Carlo');
-    await request.post(`${API_URL}/api/players/${anna.id}/buy-credits`, {
+    await request.post(`${API_URL}/api/players/${anna.id}/take-credits`, {
       headers: anna.headers,
       data: { amount: 1000 },
     });

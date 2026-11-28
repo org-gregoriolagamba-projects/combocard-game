@@ -6,7 +6,7 @@
  */
 
 import { createGame, getGame } from '../../src/controllers/game.controller.js';
-import { registerPlayer, buyCredits, acceptRules } from '../../src/services/player.service.js';
+import { registerPlayer, takeCredits, acceptRules } from '../../src/services/player.service.js';
 import { createMemoryStore } from '../../src/db/store.js';
 import { createGameSchema } from '../../src/validation/schemas.js';
 
@@ -34,7 +34,7 @@ describe('the sounds of a game', () => {
     gameState = { games: {}, players: {} };
     anna = registerPlayer(gameState, 'Anna');
     acceptRules(gameState, anna.id);
-    buyCredits(gameState, anna.id, 300);
+    takeCredits(gameState, anna.id, 300);
   });
 
   const create = async (body) => {

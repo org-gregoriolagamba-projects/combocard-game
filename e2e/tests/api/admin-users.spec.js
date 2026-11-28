@@ -110,7 +110,7 @@ test.describe('Admin area: users @admin', () => {
   test('a player in a game cannot be renamed', async ({ request }) => {
     const admin = await registerAdmin(request, API_URL);
     const player = await registerPlayer(request, API_URL, 'InPartita');
-    await request.post(`${API_URL}/api/players/${player.id}/buy-credits`, { headers: player.headers, data: { amount: 200 } });
+    await request.post(`${API_URL}/api/players/${player.id}/take-credits`, { headers: player.headers, data: { amount: 200 } });
     const created = await request.post(`${API_URL}/api/games`, { headers: player.headers, data: { requiredCredits: 100, maxPlayers: 4 } });
     const { gameId } = (await created.json()).data;
     await request.post(`${API_URL}/api/games/${gameId}/join`, { headers: player.headers });

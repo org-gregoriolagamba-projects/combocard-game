@@ -13,7 +13,7 @@ const API_URL = process.env.E2E_API_URL || 'http://localhost:3001';
 const ANOTHER_GAME = 'You are already in another game';
 
 async function fund(request, player, amount = 100) {
-  await request.post(`${API_URL}/api/players/${player.id}/buy-credits`, { headers: player.headers, data: { amount } });
+  await request.post(`${API_URL}/api/players/${player.id}/take-credits`, { headers: player.headers, data: { amount } });
 }
 
 async function createGame(request, player) {

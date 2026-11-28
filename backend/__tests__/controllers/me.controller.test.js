@@ -102,7 +102,7 @@ describe('meMovementsQuerySchema', () => {
     expect(ok(query).error).toBeDefined();
   });
 
-  test.each(['initial', 'purchase', 'game_entry', 'game_payout', 'game_refund', 'admin_adjustment', 'account_closed'])(
+  test.each(['initial', 'credits_taken', 'game_entry', 'game_payout', 'game_refund', 'admin_adjustment', 'account_closed'])(
     'accepts the type %s',
     (type) => {
       expect(ok({ type }).error).toBeUndefined();

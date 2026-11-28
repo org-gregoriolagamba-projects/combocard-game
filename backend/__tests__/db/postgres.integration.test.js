@@ -81,10 +81,10 @@ describeWithDb('PostgreSQL store', () => {
     await expect(runMigrations(pool)).resolves.toEqual([]);
   });
 
-  test('players and purchases survive a reload', async () => {
+  test('players and credits taken survive a reload', async () => {
     await store.createPlayer(player);
-    await store.recordPurchase('p1', 500);
-    await store.recordPurchase('p1', 250);
+    await store.recordCreditsTaken('p1', 500);
+    await store.recordCreditsTaken('p1', 250);
 
     const { players } = await createPostgresStore(pool).loadState();
 
@@ -92,14 +92,14 @@ describeWithDb('PostgreSQL store', () => {
     await expect(balance()).resolves.toEqual({ credits: 750, ledger: 750 });
   });
 
-  test('concurrent purchases are all counted', async () => {
+  test('concurrent takes of credits are all counted', async () => {
     await store.createPlayer(player);
-    await Promise.all(Array.from({ length: 20 }, () => store.recordPurchase('p1', 10)));
+    await Promise.all(Array.from({ length: 20 }, () => store.recordCreditsTaken('p1', 10)));
     await expect(balance()).resolves.toEqual({ credits: 200, ledger: 200 });
   });
 
-  test('a purchase for an unknown player changes nothing', async () => {
-    await expect(store.recordPurchase('ghost', 10)).rejects.toThrow('unknown player');
+  test('taking credits for an unknown player changes nothing', async () => {
+    await expect(store.recordCreditsTaken('ghost', 10)).rejects.toThrow('unknown player');
     const { rows } = await pool.query('SELECT count(*)::int AS n FROM credit_transactions');
     expect(rows[0].n).toBe(0);
   });
@@ -116,7 +116,7 @@ describeWithDb('PostgreSQL store', () => {
 
   test('game movements are stored with the snapshot and keep the balance consistent', async () => {
     await store.createPlayer(player);
-    await store.recordPurchase('p1', 500);
+    await store.recordCreditsTaken('p1', 500);
 
     await store.saveGame(game({ status: 'playing' }), [
       { playerId: 'p1', gameId: 'g1', type: 'game_entry', amount: -100 },
@@ -130,7 +130,7 @@ describeWithDb('PostgreSQL store', () => {
       'SELECT type, balance_after FROM credit_transactions ORDER BY id',
     );
     expect(rows.map((r) => [r.type, Number(r.balance_after)])).toEqual([
-      ['purchase', 500],
+      ['credits_taken', 500],
       ['game_entry', 400],
       ['game_payout', 430],
     ]);
@@ -195,7 +195,7 @@ describeWithDb('PostgreSQL store', () => {
       await makeAccount('p3', 'Dario');
       await makeAccount('p4', 'Anna Maria');
       await store.setAccountRole('p3', 'admin', { actor: system });
-      await store.recordPurchase('p1', 100);
+      await store.recordCreditsTaken('p1', 100);
     });
 
     test('getAccount gives the account as the admin area shows it, without the password hash, or null', async () => {
@@ -401,7 +401,7 @@ describeWithDb('PostgreSQL store', () => {
 
     test('a movement that would leave a negative balance is refused, with the whole write', async () => {
       await store.createPlayer(player);
-      await store.recordPurchase('p1', 100);
+      await store.recordCreditsTaken('p1', 100);
 
       await expect(store.saveGame(game({ status: 'playing' }), [
         { playerId: 'p1', gameId: 'g1', type: 'game_entry', amount: -101 },
@@ -413,7 +413,7 @@ describeWithDb('PostgreSQL store', () => {
 
     test('spending exactly what is left is allowed', async () => {
       await store.createPlayer(player);
-      await store.recordPurchase('p1', 100);
+      await store.recordCreditsTaken('p1', 100);
 
       await store.saveGame(game({ status: 'playing' }), [
         { playerId: 'p1', gameId: 'g1', type: 'game_entry', amount: -100 },
@@ -461,6 +461,36 @@ describeWithDb('PostgreSQL store', () => {
         await expect(pool.query("UPDATE players SET credits = -1 WHERE id = 'ok'")).rejects.toMatchObject({ code: '23514' });
       } finally {
         await rm(upTo004, { recursive: true, force: true });
+      }
+    });
+  });
+
+  describe('the credits taken (migration 014)', () => {
+    test('the movements already written as `purchase` become `credits_taken`, and the old name is refused', async () => {
+      const upTo013 = await mkdtemp(path.join(os.tmpdir(), 'migrations-'));
+      try {
+        const migrations = path.join(backendDir, 'db/migrations');
+        for (const file of (await readdir(migrations)).filter((f) => f < '014')) {
+          await copyFile(path.join(migrations, file), path.join(upTo013, file));
+        }
+        await pool.query(
+          'DROP TABLE IF EXISTS announcement, maintenance, game_settings, audit_log, refresh_tokens, user_accounts, credit_transactions, games, players, schema_migrations',
+        );
+        await runMigrations(pool, upTo013);
+        await pool.query("INSERT INTO players (id, name, credits) VALUES ('p1', 'Anna', 150)");
+        await pool.query(
+          "INSERT INTO credit_transactions (player_id, type, amount, balance_after) VALUES ('p1', 'initial', 50, 50), ('p1', 'purchase', 100, 150)",
+        );
+
+        await expect(runMigrations(pool)).resolves.toEqual(expect.arrayContaining(['014_credits_taken.sql']));
+
+        const { rows } = await pool.query("SELECT type, amount FROM credit_transactions WHERE player_id = 'p1' ORDER BY id");
+        expect(rows.map((r) => [r.type, Number(r.amount)])).toEqual([['initial', 50], ['credits_taken', 100]]);
+        await expect(
+          pool.query("INSERT INTO credit_transactions (player_id, type, amount, balance_after) VALUES ('p1', 'purchase', 1, 151)"),
+        ).rejects.toMatchObject({ code: '23514' });
+      } finally {
+        await rm(upTo013, { recursive: true, force: true });
       }
     });
   });
@@ -849,7 +879,7 @@ describeWithDb('PostgreSQL store', () => {
       await makeAccount('p2', 'Carlo');
       await makeAccount('p9', 'Admin');
       await store.setAccountRole('p9', 'admin', { actor: system });
-      await store.recordPurchase('p1', 300);
+      await store.recordCreditsTaken('p1', 300);
     });
 
     test('closes the balance with a movement, anonymizes the player, removes the account and keeps the ledger whole', async () => {
@@ -857,7 +887,7 @@ describeWithDb('PostgreSQL store', () => {
 
       await expect(balance('p1')).resolves.toEqual({ credits: 0, ledger: 0 });
       const { rows: movements } = await pool.query("SELECT type, amount FROM credit_transactions WHERE player_id = 'p1' ORDER BY id");
-      expect(movements.map((m) => [m.type, Number(m.amount)])).toEqual([['purchase', 300], ['account_closed', -300]]);
+      expect(movements.map((m) => [m.type, Number(m.amount)])).toEqual([['credits_taken', 300], ['account_closed', -300]]);
       const { rows: [row] } = await pool.query("SELECT name, deleted_at FROM players WHERE id = 'p1'");
       expect(row.name).toBe('Utente eliminato');
       expect(row.deleted_at).toBeInstanceOf(Date);
@@ -1149,7 +1179,7 @@ describeWithDb('PostgreSQL store', () => {
 
   test('a deleted game disappears and its movements are kept', async () => {
     await store.createPlayer(player);
-    await store.recordPurchase('p1', 10);
+    await store.recordCreditsTaken('p1', 10);
     await store.saveGame(game(), [{ playerId: 'p1', gameId: 'g1', type: 'game_entry', amount: -1 }]);
     await store.deleteGame('g1');
 

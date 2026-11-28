@@ -87,7 +87,7 @@ describe('HallScreen', () => {
     });
 
     test('adding credits sends the amount once, even with a double tap', async () => {
-      playerService.buyCredits.mockResolvedValue({ credits: 250 });
+      playerService.takeCredits.mockResolvedValue({ credits: 250 });
       renderWithProviders(<HallScreen />, { preloadedState: state() });
       openCassa();
       fireEvent.click(screen.getByRole('button', { name: '+100' }));
@@ -97,8 +97,8 @@ describe('HallScreen', () => {
       fireEvent.click(add);
 
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-      expect(playerService.buyCredits).toHaveBeenCalledTimes(1);
-      expect(playerService.buyCredits).toHaveBeenCalledWith('p1', 100);
+      expect(playerService.takeCredits).toHaveBeenCalledTimes(1);
+      expect(playerService.takeCredits).toHaveBeenCalledWith('p1', 100);
     });
 
     test('Esc closes it', () => {

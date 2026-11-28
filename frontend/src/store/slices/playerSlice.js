@@ -87,11 +87,11 @@ export const acceptTerms = createAsyncThunk(
   }
 );
 
-export const buyCredits = createAsyncThunk(
-  "player/buyCredits",
+export const takeCredits = createAsyncThunk(
+  "player/takeCredits",
   async ({ playerId, amount }, { rejectWithValue }) => {
     try {
-      const result = await playerService.buyCredits(playerId, amount);
+      const result = await playerService.takeCredits(playerId, amount);
       return result;
     } catch (error) {
       return rejectWithValue(error.message);
@@ -238,15 +238,15 @@ const playerSlice = createSlice({
         state.isLoading = false;
         state.error = action.payload;
       })
-      // Buy credits
-      .addCase(buyCredits.pending, (state) => {
+      // Take credits
+      .addCase(takeCredits.pending, (state) => {
         state.isLoading = true;
       })
-      .addCase(buyCredits.fulfilled, (state, action) => {
+      .addCase(takeCredits.fulfilled, (state, action) => {
         state.isLoading = false;
         state.credits = action.payload.credits;
       })
-      .addCase(buyCredits.rejected, (state, action) => {
+      .addCase(takeCredits.rejected, (state, action) => {
         state.isLoading = false;
         state.error = action.payload;
       });

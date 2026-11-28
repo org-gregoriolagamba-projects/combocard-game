@@ -554,7 +554,7 @@ export function createMemoryStore({ drawCooldownSeconds } = {}) {
         }
       }
     },
-    recordPurchase: async () => {},
+    recordCreditsTaken: async () => {},
     recordRulesAccepted: async () => {},
     recordTermsAccepted: async () => {},
     saveGame: async () => {},
@@ -1479,13 +1479,13 @@ export function createPostgresStore(pool, { retryDelayMs = DEFAULT_RETRY_DELAY_M
     },
 
     /**
-     * Store a credit purchase atomically
+     * Store credits taken atomically
      * @param {string} playerId - Player ID
-     * @param {number} amount - Amount purchased
+     * @param {number} amount - Amount taken
      */
-    async recordPurchase(playerId, amount) {
+    async recordCreditsTaken(playerId, amount) {
       await withTransaction((client) =>
-        applyMovement(client, { playerId, type: "purchase", amount }),
+        applyMovement(client, { playerId, type: "credits_taken", amount }),
       );
     },
 

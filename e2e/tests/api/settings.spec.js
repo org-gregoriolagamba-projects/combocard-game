@@ -50,7 +50,7 @@ test.describe('Game settings @admin', () => {
   test('the admin changes the fee, a game created afterwards uses it, the audit log remembers, and the change is undone', async ({ request }) => {
     const admin = await registerAdmin(request, API_URL);
     const player = await registerPlayer(request, API_URL, 'Creatore');
-    await request.post(`${API_URL}/api/players/${player.id}/buy-credits`, { headers: player.headers, data: { amount: 1000 } });
+    await request.post(`${API_URL}/api/players/${player.id}/take-credits`, { headers: player.headers, data: { amount: 1000 } });
     const before = (await (await request.get(`${API_URL}/api/admin/settings`, { headers: admin.headers })).json()).data.values.requiredCredits;
 
     try {

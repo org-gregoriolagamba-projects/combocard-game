@@ -6,8 +6,8 @@
  */
 
 import { createGame, getGame, joinGame } from '../../src/controllers/game.controller.js';
-import { buyCredits as buyCreditsHandler } from '../../src/controllers/player.controller.js';
-import { registerPlayer, buyCredits, acceptRules, acceptTerms } from '../../src/services/player.service.js';
+import { takeCredits as takeCreditsHandler } from '../../src/controllers/player.controller.js';
+import { registerPlayer, takeCredits, acceptRules, acceptTerms } from '../../src/services/player.service.js';
 import { createMemoryStore } from '../../src/db/store.js';
 
 describe('terms gate', () => {
@@ -37,7 +37,7 @@ describe('terms gate', () => {
     bruno = registerPlayer(gameState, 'Bruno', { termsVersion: null });
     [anna, bruno].forEach((p) => {
       acceptRules(gameState, p.id);
-      buyCredits(gameState, p.id, 500);
+      takeCredits(gameState, p.id, 500);
     });
     store = createMemoryStore();
     const room = () => ({ emit: () => {}, socketsJoin: () => {}, socketsLeave: () => {} });
@@ -58,7 +58,7 @@ describe('terms gate', () => {
   });
 
   test('a player who has not accepted cannot buy credits', async () => {
-    await expect(call(buyCreditsHandler, bruno.id, { params: { playerId: bruno.id }, body: { amount: 100 } })).rejects.toMatchObject(refusal);
+    await expect(call(takeCreditsHandler, bruno.id, { params: { playerId: bruno.id }, body: { amount: 100 } })).rejects.toMatchObject(refusal);
   });
 
   test('after the acceptance the same player can join and buy', async () => {
@@ -67,7 +67,7 @@ describe('terms gate', () => {
     const gameId = await annaGame();
 
     await expect(call(joinGame, bruno.id, { params: { gameId } })).resolves.toBeDefined();
-    await expect(call(buyCreditsHandler, bruno.id, { params: { playerId: bruno.id }, body: { amount: 100 } })).resolves.toBeDefined();
+    await expect(call(takeCreditsHandler, bruno.id, { params: { playerId: bruno.id }, body: { amount: 100 } })).resolves.toBeDefined();
   });
 
   test('after the acceptance the same player can create a game', async () => {

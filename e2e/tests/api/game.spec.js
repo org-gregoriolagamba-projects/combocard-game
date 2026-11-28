@@ -20,11 +20,11 @@ test.describe('Game Creation and Lobby', () => {
     player2 = await registerPlayer(request, API_URL, `Joiner${Date.now()}`);
     
     // Buy credits for both
-    await request.post(`${API_URL}/api/players/${player1.id}/buy-credits`, {
+    await request.post(`${API_URL}/api/players/${player1.id}/take-credits`, {
       headers: player1.headers,
       data: { amount: 1000 },
     });
-    await request.post(`${API_URL}/api/players/${player2.id}/buy-credits`, {
+    await request.post(`${API_URL}/api/players/${player2.id}/take-credits`, {
       headers: player2.headers,
       data: { amount: 1000 },
     });
@@ -150,7 +150,7 @@ test.describe('Game Lobby Visibility', () => {
     // Register creator
     const creator = await registerPlayer(request, API_URL, `LobbyCreator${Date.now()}`);
     
-    await request.post(`${API_URL}/api/players/${creator.id}/buy-credits`, {
+    await request.post(`${API_URL}/api/players/${creator.id}/take-credits`, {
       headers: creator.headers,
       data: { amount: 1000 },
     });
@@ -196,7 +196,7 @@ test.describe('Game Collection System', () => {
     player1 = await registerPlayer(request, API_URL, `CollectionPlayer${Date.now()}`);
     
     // Buy credits
-    await request.post(`${API_URL}/api/players/${player1.id}/buy-credits`, {
+    await request.post(`${API_URL}/api/players/${player1.id}/take-credits`, {
       headers: player1.headers,
       data: { amount: 1000 },
     });

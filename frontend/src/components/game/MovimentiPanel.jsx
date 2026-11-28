@@ -15,7 +15,7 @@ const PAGE_SIZE = 20;
 
 export const TIPI_MOVIMENTO = {
   initial: "Crediti iniziali",
-  purchase: "Crediti presi",
+  credits_taken: "Crediti presi",
   game_entry: "Quota d'ingresso",
   game_payout: "Premio",
   game_refund: "Rimborso",

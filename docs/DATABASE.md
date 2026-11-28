@@ -33,7 +33,7 @@ Se `DATABASE_URL` è impostata e il database non è raggiungibile all'avvio, il 
 |---|---|
 | `players` | Identità e saldo di ogni giocatore, quando ha confermato di aver letto le regole (`rules_accepted_at`, vuoto finché non lo fa), quando ha accettato i termini d'uso e con quale versione dei testi (`terms_accepted_at` e `terms_version`, vuoti finché non lo fa; restano anche dopo l'eliminazione dell'account) e quando l'account è stato eliminato (`deleted_at`: la riga resta anonimizzata, con nome «Utente eliminato», e non si ricarica nel gioco). |
 | `games` | Stato completo della partita in `state`, più le colonne per filtrare (`status`, `is_private`). |
-| `credit_transactions` | Un movimento per ogni variazione di crediti, con il saldo risultante. Il tipo è `initial`, `account_closed` (saldo azzerato quando un account viene eliminato), `purchase` (Cassa), `game_entry`, `game_payout`, `admin_adjustment` (rettifica di un admin, con il motivo in `audit_log`) o `game_refund` (quota restituita quando un admin annulla una partita). |
+| `credit_transactions` | Un movimento per ogni variazione di crediti, con il saldo risultante. Il tipo è `initial`, `account_closed` (saldo azzerato quando un account viene eliminato), `credits_taken` (Prendi crediti), `game_entry`, `game_payout`, `admin_adjustment` (rettifica di un admin, con il motivo in `audit_log`) o `game_refund` (quota restituita quando un admin annulla una partita). |
 | `user_accounts` | Nome utente, hash della password e ruolo di ogni account, `suspended_at` (nullo = attivo) e `session_version` (sale quando un admin sospende l'account o ne chiude le sessioni, o quando la password cambia: i token firmati prima non valgono più) e `must_change_password` (vero dopo una reimpostazione da parte di un admin, finché l'utente non sceglie la sua password). Vedi [AUTH.md](AUTH.md). |
 | `refresh_tokens` | Hash dei refresh token attivi. Vedi [AUTH.md](AUTH.md). |
 | `audit_log` | Registro delle azioni degli admin e del sistema: chi (`actor_type` `system` o `player`, `actor_id`), che cosa (`action`), su chi (`target_id`) e i dettagli (`details`). Si scrive nella stessa transazione della modifica che descrive e sopravvive ai giocatori (nessuna chiave esterna). Oggi registra i cambi di ruolo (`role_changed`), di nome utente (`username_changed`) le rettifiche dei crediti (`credits_adjusted`, con importo e motivo) le partite annullate (`game_cancelled`: `target_id` è la partita, con motivo e rimborsi), le sospensioni e riabilitazioni (`user_suspended`, `user_unsuspended`) le sessioni chiuse (`sessions_revoked`) e le password reimpostate (`password_reset`), tutte con il motivo, i cambi di password (`password_changed`, senza dettagli) gli account eliminati (`user_deleted`: id, ruolo, motivo e `self`, mai il nome utente) i cambi dei parametri di gioco (`settings_changed`: `target_id` vuoto, per ogni chiave cambiata `{ from, to }` nel campo `changes`, più il motivo) e gli avvisi e la manutenzione (`announcement_published` con versione, testo, gravità e finestra; `announcement_withdrawn` con la versione; `maintenance_enabled` con messaggio e ora di fine; `maintenance_disabled`; `target_id` vuoto, senza motivo). Nel registro non compaiono mai password né hash. |
@@ -61,7 +61,7 @@ HAVING p.credits <> COALESCE(SUM(t.amount), 0);
 Ogni giocatore legge i propri dati da `GET /api/me/movements` (movimenti, dal più recente, con `page`, `limit`, `type`, `from`, `to`) e `GET /api/me/stats`. Il giocatore è sempre quello del token: nel percorso non c'è un id e un id nella richiesta viene ignorato.
 
 - **Movimenti.** Vengono da `credit_transactions`: tipo, importo, saldo dopo, data e partita (id e nome di chi l'ha creata, da `games.state`). Il motivo di una rettifica dell'admin non viene mai restituito: resta in `audit_log`.
-- **Statistiche.** Si calcolano con query sul database, senza contatori da tenere allineati: partite giocate (quote d'ingresso pagate), partite con almeno una collezione e Combocard Reale vinte e collezioni per tipo (da `games.state`), crediti spesi e vinti, bilancio e incasso più alto in una partita. Una partita annullata da un admin e rimborsata (`game_refund`) non conta come giocata e la sua quota non conta come spesa; gli acquisti e le rettifiche non sono né spese né vincite.
+- **Statistiche.** Si calcolano con query sul database, senza contatori da tenere allineati: partite giocate (quote d'ingresso pagate), partite con almeno una collezione e Combocard Reale vinte e collezioni per tipo (da `games.state`), crediti spesi e vinti, bilancio e incasso più alto in una partita. Una partita annullata da un admin e rimborsata (`game_refund`) non conta come giocata e la sua quota non conta come spesa; i crediti presi e le rettifiche non sono né spese né vincite.
 - **Senza database** i movimenti non si conservano: le due risposte sono `{ disponibile: false }` e la schermata lo dice, invece di mostrare una lista che sembra completa e non lo è.
 
 ## Migrazioni
@@ -73,7 +73,7 @@ I file in `backend/db/migrations` vengono applicati in ordine di nome all'avvio 
 La logica di gioco continua a lavorare su `gameState` in memoria. All'avvio il server carica giocatori e partite attive; ogni modifica viene poi scritta anche sul database.
 
 - **Partite terminate**: restano nel database e non vengono ricaricate in memoria. `GET /api/games/:gameId` le legge da lì.
-- **Registrazioni e acquisti**: se la scrittura fallisce, la modifica viene annullata e l'API risponde `503`.
+- **Registrazioni e crediti presi**: se la scrittura fallisce, la modifica viene annullata e l'API risponde `503`.
 - **Partite in corso**: se la scrittura fallisce, il gioco continua. La modifica resta in attesa e viene ritentata ogni 5 secondi e alla chiusura del server.
 
 `GET /api/health/detailed` riporta lo stato nel campo `database`. `pendingWrites` maggiore di zero indica scritture ancora in attesa.
@@ -86,7 +86,7 @@ La logica di gioco continua a lavorare su `gameState` in memoria. All'avvio il s
 ## Verifica manuale
 
 1. Avvia il server con `DATABASE_URL` impostata.
-2. Registra due account con `POST /api/auth/register`, acquista crediti, crea una partita con `maxPlayers: 2` e fai entrare entrambi.
+2. Registra due account con `POST /api/auth/register`, prendi crediti, crea una partita con `maxPlayers: 2` e fai entrare entrambi.
 3. Estrai qualche carta con `POST /api/games/:gameId/draw`.
 4. Ferma il server con `kill -9`, poi riavvialo.
 5. Controlla che `GET /api/players/:playerId` e `GET /api/games/:gameId` restituiscano gli stessi dati, compreso il numero di carte estratte.
