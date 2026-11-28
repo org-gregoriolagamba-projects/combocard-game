@@ -133,11 +133,14 @@ npm start
 ### Auth Routes
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/api/auth/register` | Create an account (with the acceptance of the terms of use) and start a session |
+| POST | `/api/auth/register` | Create an account (with an e-mail and the acceptance of the terms of use) and start a session |
 | POST | `/api/auth/login` | Start a session |
 | POST | `/api/auth/refresh` | Get a new access token from the refresh cookie |
 | POST | `/api/auth/logout` | End the session on this device |
 | POST | `/api/auth/password` | Change your password (needed after an admin reset it) |
+| PUT | `/api/auth/email` | Set or change your e-mail address (asks for the password); the new one is not verified until the code that is sent to it comes back |
+| POST | `/api/auth/email/code` | Send another code to verify the address (not before 60 seconds) |
+| POST | `/api/auth/email/verify` | Verify the address with the code that came by e-mail |
 | DELETE | `/api/auth/account` | Delete your own account (asks for the password) |
 
 All the routes below require `Authorization: Bearer <access token>`. The acting player always comes from the token. See [docs/AUTH.md](docs/AUTH.md).

@@ -45,6 +45,12 @@ describe('translateServerError', () => {
     ['You do not have permission to do this', 'Non hai i permessi per farlo'],
     ['You must accept the terms of use first', "Per continuare devi accettare i termini d'uso"],
     ['The game is in maintenance', 'Il gioco è in manutenzione: riprova più tardi'],
+    ['Email already in use', 'Questo indirizzo è già in uso'],
+    ['Invalid or expired code', 'Codice non valido o scaduto'],
+    ['That is already your e-mail', 'Questo è già il tuo indirizzo e-mail'],
+    ['There is no e-mail to verify', "Non c'è nessuna e-mail da verificare"],
+    ['Please wait before asking for another code', 'Aspetta un momento prima di chiedere un altro codice'],
+    ['Could not send the e-mail, please try again', "Non siamo riusciti a mandare l'e-mail: riprova tra poco"],
     ['The terms of use have changed, reload the page', 'I testi sono cambiati: ricarica la pagina'],
     ['Waiting for all players to confirm they read the rules', 'Aspetta che tutti i giocatori confermino di aver letto le regole'],
   ])('"%s" is shown as "%s"', (english, italian) => {

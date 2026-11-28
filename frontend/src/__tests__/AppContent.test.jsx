@@ -238,7 +238,8 @@ describe('AppContent: the maintenance', () => {
     renderWithProviders(<AppContent />, { preloadedState: withMaintenance({ currentGameId: 'g1' }) });
 
     expect(await screen.findByRole('heading', { name: 'Hall' })).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Manutenzione accesa: Torno alle 22');
+    // The hall has its own notice about the e-mail, also a status: the banner is found by what it says
+    expect(screen.getByText(/Manutenzione accesa: Torno alle 22/)).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Manutenzione' })).not.toBeInTheDocument();
   });
 
@@ -254,7 +255,7 @@ describe('AppContent: the maintenance', () => {
     store.dispatch({ type: 'notices/setMaintenance', payload: maintenance });
 
     expect(screen.queryByRole('heading', { name: 'Manutenzione' })).not.toBeInTheDocument();
-    expect(await screen.findByRole('status')).toHaveTextContent('Manutenzione accesa: Torno alle 22');
+    expect(await screen.findByText(/Manutenzione accesa: Torno alle 22/)).toBeInTheDocument();
   });
 
   test('a game id left at the login does not count once the player is out of the game', async () => {
@@ -267,7 +268,7 @@ describe('AppContent: the maintenance', () => {
     renderWithProviders(<AppContent />, { preloadedState: withMaintenance({ role: 'admin' }) });
 
     expect(await screen.findByRole('heading', { name: 'Hall' })).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Manutenzione accesa');
+    expect(screen.getByText(/Manutenzione accesa/)).toBeInTheDocument();
   });
 
   test('when the maintenance ends the screen goes away by itself', async () => {

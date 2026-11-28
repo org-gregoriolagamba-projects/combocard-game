@@ -358,7 +358,8 @@ test.describe('Login and credits on a phone @mobile', () => {
     await page.getByRole('button', { name: '+100', exact: true }).click();
     await page.getByRole('button', { name: 'Aggiungi 100 crediti' }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByRole('status')).toContainText('Aggiunti 100 crediti');
+    // The hall has a notice about the e-mail, also a status: the message is the one in the area of the notifications
+    await expect(page.getByRole('region', { name: 'Notifiche' }).getByRole('status')).toContainText('Aggiunti 100 crediti');
   });
 
   test('a numeric field can be emptied with backspace and typed again, in the credits and in the new game', async ({ page, request }) => {

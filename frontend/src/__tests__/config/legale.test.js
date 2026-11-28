@@ -2,7 +2,7 @@ import { LEGALE } from '../../config/legale';
 
 describe('LEGALE', () => {
   test('the version of the texts and the minimum age', () => {
-    expect(LEGALE.versione).toBe('2026-1');
+    expect(LEGALE.versione).toBe('2026-2');
     expect(LEGALE.etaMinima).toBe(14);
   });
 
@@ -15,13 +15,23 @@ describe('LEGALE', () => {
   });
 
   test('the providers: who they are, where, what they do, where the data is', () => {
-    expect(LEGALE.fornitori.map((f) => f.nome)).toEqual(['Render', 'Neon', 'Cloudflare', 'OVHcloud']);
+    expect(LEGALE.fornitori.map((f) => f.nome)).toEqual(['Render', 'Neon', 'Cloudflare', 'Resend', 'OVHcloud']);
     const byName = Object.fromEntries(LEGALE.fornitori.map((f) => [f.nome, f]));
     expect(byName.Render).toMatchObject({ societa: 'Render Services, Inc.', paese: 'Stati Uniti', fuoriSee: true });
     expect(byName.Render.dove).toMatch(/Francoforte/);
     expect(byName.Neon).toMatchObject({ societa: 'Neon, parte di Databricks, Inc.', paese: 'Stati Uniti', fuoriSee: true });
     expect(byName.Neon.dove).toMatch(/AWS.*Francoforte/);
     expect(byName.Cloudflare).toMatchObject({ paese: 'Stati Uniti', fuoriSee: true });
+    // Resend is in the United States even with the EU region: its account data, metadata and logs stay there
+    expect(byName.Resend).toMatchObject({
+      societa: 'Plus Five Five, Inc.',
+      paese: 'Stati Uniti',
+      fuoriSee: true,
+      documento: 'https://resend.com/legal/dpa',
+    });
+    expect(byName.Resend.ruolo).toMatch(/codici di verifica/);
+    expect(byName.Resend.dove).toMatch(/restano negli Stati Uniti anche con la regione UE/);
+    expect(byName.Resend.dove).toMatch(/non dichiara/);
     expect(byName.OVHcloud).toMatchObject({ societa: 'OVH S.r.l.', paese: 'Italia', fuoriSee: false });
     // Its DPA (17.10.2025, 6.2-6.4): group companies may process from outside the EEA, under the standard clauses
     expect(byName.OVHcloud.dove).toMatch(/fuori dallo Spazio economico europeo/);

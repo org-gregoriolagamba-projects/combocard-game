@@ -7,7 +7,7 @@
  */
 
 import { test, expect } from '@playwright/test';
-import { PASSWORD, TERMS_LABEL, uniqueUsername } from '../helpers/auth.js';
+import { PASSWORD, TERMS_LABEL, uniqueEmail, uniqueUsername } from '../helpers/auth.js';
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
@@ -17,6 +17,7 @@ test.describe('Terms of use on screen @terms', () => {
     await page.getByRole('button', { name: /crea un account/i }).click();
     await page.getByLabel(/nome utente/i).fill(uniqueUsername('Termini'));
     await page.getByLabel(/password/i).fill(PASSWORD);
+    await page.getByLabel(/e-mail/i).fill(uniqueEmail('termini'));
 
     await page.getByRole('button', { name: /registrati/i }).click();
 

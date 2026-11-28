@@ -24,11 +24,15 @@ const username = Joi.string()
     "string.pattern.base": "Username can contain only letters, numbers, spaces and _ . -",
   });
 
+// An e-mail address: trimmed and in lower case, so the same address is always the same string
+const email = Joi.string().trim().lowercase().email().max(254);
+
 // Auth routes
 // A registration carries the acceptance of the terms, with the version of the texts the player saw
 export const registerSchema = Joi.object({
   username: username.required(),
   password: Joi.string().min(8).max(128).required(),
+  email: email.required(),
   acceptTerms: Joi.boolean().strict().valid(true).required(),
   termsVersion: Joi.string().valid(TERMS_VERSION).required(),
 });
@@ -43,6 +47,17 @@ export const loginSchema = Joi.object({
 export const changePasswordSchema = Joi.object({
   currentPassword: Joi.string().max(128).required(),
   newPassword: Joi.string().min(8).max(128).required(),
+});
+
+// The user sets or changes the e-mail address: the password is asked again
+export const setEmailSchema = Joi.object({
+  email: email.required(),
+  password: Joi.string().max(128).required(),
+});
+
+// The code that came by e-mail: exactly 6 digits, as written
+export const verifyEmailSchema = Joi.object({
+  code: Joi.string().pattern(/^\d{6}$/).required(),
 });
 
 // The user deletes their own account: the password is asked again

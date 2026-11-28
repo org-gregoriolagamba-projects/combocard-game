@@ -12,6 +12,7 @@
  * it stays pending and is retried.
  */
 
+import { timingSafeEqual } from "crypto";
 import { ACCOUNT_ROLES } from "../config/constants.js";
 import { GAME_SETTING_KEYS, GAME_SETTING_LIMITS, checkGameSettings, defaultGameSettings } from "../config/gameSettings.js";
 
@@ -141,7 +142,38 @@ const authView = (account) => ({
   suspended: Boolean(account.suspendedAt),
   sessionVersion: account.sessionVersion,
   mustChangePassword: Boolean(account.mustChangePassword),
+  email: account.email ?? null,
+  emailVerified: Boolean(account.emailVerifiedAt),
 });
+
+// How long a code that expired is kept, before it is deleted
+const EXPIRED_CODE_KEPT_SECONDS = 24 * 3600;
+
+// The purposes of the codes sent by e-mail. Only the verification of the address is handled so far
+const EMAIL_CODE_PURPOSES = ["verify_email", "password_reset"];
+
+/**
+ * Compare two hashes of a code in constant time
+ * @param {string} a - A hash
+ * @param {string} b - Another hash
+ * @returns {boolean} True if they are the same
+ */
+function sameCodeHash(a, b) {
+  const left = Buffer.from(String(a));
+  const right = Buffer.from(String(b));
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
+/**
+ * The verification of an address is the only purpose that this store handles
+ * @param {string} purpose - Purpose of the code
+ * @throws {TypeError} For any other purpose
+ */
+function assertVerificationPurpose(purpose) {
+  if (purpose !== "verify_email") {
+    throw new TypeError(`A code to ${purpose} is not handled here`);
+  }
+}
 
 /**
  * Replace the name of a player wherever a game state names them: an object with the id of the player
@@ -248,13 +280,29 @@ export function createMemoryStore({ drawCooldownSeconds } = {}) {
   const refreshTokens = new Map();
   const audit = [];
 
-  const toProfile = ({ playerId, username, role, createdAt, suspendedAt }) => ({
+  const toProfile = ({ playerId, username, role, createdAt, suspendedAt, email, emailVerifiedAt }) => ({
     playerId,
     username,
     role,
     createdAt,
     suspended: Boolean(suspendedAt),
+    email: email ?? null,
+    emailVerified: Boolean(emailVerifiedAt),
   });
+  // The codes sent by e-mail: one for each account and purpose, kept as a hash
+  const emailCodes = new Map();
+  const emailCodeKey = (playerId, purpose) => `${playerId}:${purpose}`;
+  const accountOf = (playerId) => [...accounts.values()].find((a) => a.playerId === playerId);
+  const deleteStaleCodes = (olderThanSeconds) => {
+    let removed = 0;
+    for (const [key, code] of emailCodes) {
+      if (Date.now() - code.expiresAt.getTime() > olderThanSeconds * 1000) {
+        emailCodes.delete(key);
+        removed += 1;
+      }
+    }
+    return removed;
+  };
   const activeAdmins = () => [...accounts.values()].filter((a) => a.role === "admin" && !a.suspendedAt);
   const revokeTokensOf = (playerId) => {
     for (const token of refreshTokens.values()) {
@@ -280,7 +328,7 @@ export function createMemoryStore({ drawCooldownSeconds } = {}) {
     enabled: false,
     loadState: async () => ({ players: {}, games: {} }),
     createPlayer: async () => {},
-    async createAccount(player, { username, usernameKey, passwordHash }) {
+    async createAccount(player, { username, usernameKey, passwordHash, email = null }) {
       if (accounts.has(usernameKey)) {
         throw usernameTakenError();
       }
@@ -289,6 +337,8 @@ export function createMemoryStore({ drawCooldownSeconds } = {}) {
         username: username ?? usernameKey,
         usernameKey,
         passwordHash,
+        email,
+        emailVerifiedAt: null,
         role: "player",
         createdAt: new Date(),
         suspendedAt: null,
@@ -379,6 +429,65 @@ export function createMemoryStore({ drawCooldownSeconds } = {}) {
       pushAudit(actor, "password_reset", playerId, { reason: reason.trim() });
       return { playerId };
     },
+    async emailTaken(email, { exceptPlayerId = null } = {}) {
+      return [...accounts.values()].some((a) => a.emailVerifiedAt && a.email === email && a.playerId !== exceptPlayerId);
+    },
+    async setAccountEmail(playerId, email, { actor } = {}) {
+      assertActor(actor);
+      const account = accountOf(playerId);
+      if (!account) {
+        return null;
+      }
+      if (account.email === email) {
+        return { email, changed: false };
+      }
+      const details = { hadEmail: Boolean(account.email), wasVerified: Boolean(account.emailVerifiedAt) };
+      Object.assign(account, { email, emailVerifiedAt: null });
+      emailCodes.delete(emailCodeKey(playerId, "verify_email"));
+      pushAudit(actor, "email_changed", playerId, details);
+      return { email, changed: true };
+    },
+    async issueEmailCode(playerId, purpose, { email, codeHash, ttlSeconds, cooldownSeconds }) {
+      if (!accountOf(playerId)) {
+        return null;
+      }
+      deleteStaleCodes(EXPIRED_CODE_KEPT_SECONDS);
+      const key = emailCodeKey(playerId, purpose);
+      const previous = emailCodes.get(key);
+      const elapsed = previous ? (Date.now() - previous.createdAt.getTime()) / 1000 : Infinity;
+      if (elapsed < cooldownSeconds) {
+        return { issued: false, retryAfter: Math.ceil(cooldownSeconds - elapsed) };
+      }
+      const expiresAt = new Date(Date.now() + ttlSeconds * 1000);
+      emailCodes.set(key, { email, codeHash, attempts: 0, expiresAt, createdAt: new Date() });
+      return { issued: true, expiresAt };
+    },
+    async verifyEmailCode(playerId, purpose, { codeHash, maxAttempts, actor } = {}) {
+      assertVerificationPurpose(purpose);
+      assertActor(actor);
+      const key = emailCodeKey(playerId, purpose);
+      const code = emailCodes.get(key);
+      const account = accountOf(playerId);
+      if (!code || !account || code.expiresAt <= new Date() || code.attempts >= maxAttempts) {
+        return { status: "invalid" };
+      }
+      // The try counts even if the code is wrong
+      code.attempts += 1;
+      if (!sameCodeHash(code.codeHash, codeHash) || account.email !== code.email) {
+        return { status: "invalid" };
+      }
+      if (await this.emailTaken(code.email, { exceptPlayerId: playerId })) {
+        emailCodes.delete(key);
+        return { status: "taken" };
+      }
+      account.emailVerifiedAt = new Date();
+      emailCodes.delete(key);
+      pushAudit(actor, "email_verified", playerId, {});
+      return { status: "verified" };
+    },
+    async deleteExpiredEmailCodes({ olderThanSeconds = EXPIRED_CODE_KEPT_SECONDS } = {}) {
+      return deleteStaleCodes(olderThanSeconds);
+    },
     async changeAccountPassword(playerId, passwordHash, { actor } = {}) {
       assertActor(actor);
       const account = [...accounts.values()].find((a) => a.playerId === playerId);
@@ -412,6 +521,9 @@ export function createMemoryStore({ drawCooldownSeconds } = {}) {
         throw lastAdminError();
       }
       accounts.delete(account.usernameKey);
+      for (const purpose of EMAIL_CODE_PURPOSES) {
+        emailCodes.delete(emailCodeKey(playerId, purpose));
+      }
       for (const [hash, token] of refreshTokens) {
         if (token.playerId === playerId) {
           refreshTokens.delete(hash);
@@ -794,14 +906,14 @@ export function createPostgresStore(pool, { retryDelayMs = DEFAULT_RETRY_DELAY_M
      * @param {Object} account - { username, usernameKey, passwordHash }
      * @throws {Error} With code USERNAME_TAKEN if the username is already in use
      */
-    async createAccount(player, { username, usernameKey, passwordHash }) {
+    async createAccount(player, { username, usernameKey, passwordHash, email = null }) {
       try {
         await withTransaction(async (client) => {
           await insertPlayer(client, player);
           await client.query(
-            `INSERT INTO user_accounts (player_id, username, username_key, password_hash)
-             VALUES ($1, $2, $3, $4)`,
-            [player.id, username, usernameKey, passwordHash],
+            `INSERT INTO user_accounts (player_id, username, username_key, password_hash, email)
+             VALUES ($1, $2, $3, $4, $5)`,
+            [player.id, username, usernameKey, passwordHash, email],
           );
         });
       } catch (err) {
@@ -821,7 +933,8 @@ export function createPostgresStore(pool, { retryDelayMs = DEFAULT_RETRY_DELAY_M
       const { rows } = await pool.query(
         `SELECT player_id AS "playerId", password_hash AS "passwordHash", role,
                 suspended_at IS NOT NULL AS suspended, session_version AS "sessionVersion",
-                must_change_password AS "mustChangePassword"
+                must_change_password AS "mustChangePassword",
+                email, email_verified_at IS NOT NULL AS "emailVerified"
          FROM user_accounts WHERE username_key = $1`,
         [usernameKey],
       );
@@ -836,7 +949,8 @@ export function createPostgresStore(pool, { retryDelayMs = DEFAULT_RETRY_DELAY_M
     async findAccountById(playerId) {
       const { rows } = await pool.query(
         `SELECT player_id AS "playerId", role, suspended_at IS NOT NULL AS suspended,
-                session_version AS "sessionVersion", must_change_password AS "mustChangePassword"
+                session_version AS "sessionVersion", must_change_password AS "mustChangePassword",
+                email, email_verified_at IS NOT NULL AS "emailVerified"
          FROM user_accounts WHERE player_id = $1`,
         [playerId],
       );
@@ -998,6 +1112,7 @@ export function createPostgresStore(pool, { retryDelayMs = DEFAULT_RETRY_DELAY_M
         await client.query("UPDATE players SET name = $2, deleted_at = now(), updated_at = now() WHERE id = $1", [playerId, DELETED_PLAYER_NAME]);
         await client.query("DELETE FROM user_accounts WHERE player_id = $1", [playerId]);
         await client.query("DELETE FROM refresh_tokens WHERE player_id = $1", [playerId]);
+        await client.query("DELETE FROM email_codes WHERE player_id = $1", [playerId]);
 
         const { rows: games } = await client.query("SELECT id, state FROM games WHERE state->'players' @> $1::jsonb", [inPlayers]);
         for (const { id, state } of games) {
@@ -1066,6 +1181,151 @@ export function createPostgresStore(pool, { retryDelayMs = DEFAULT_RETRY_DELAY_M
      * @param {Object} options - { actor }
      * @returns {Promise<Object|null>} { playerId, sessionVersion }, or null if there is no account
      */
+    /**
+     * Whether another account has verified an address
+     * @param {string} email - Address, in lower case
+     * @param {Object} [options] - { exceptPlayerId }: the account that asks, which does not count
+     * @returns {Promise<boolean>} True if an account other than exceptPlayerId has it verified
+     */
+    async emailTaken(email, { exceptPlayerId = null } = {}) {
+      const { rows } = await pool.query(
+        `SELECT 1 FROM user_accounts
+         WHERE email = $1 AND email_verified_at IS NOT NULL AND ($2::text IS NULL OR player_id <> $2) LIMIT 1`,
+        [email, exceptPlayerId],
+      );
+      return rows.length > 0;
+    },
+
+    /**
+     * Set the address of an account, not verified, and drop the code that waited for the old one. The audit
+     * log says that it changed, never to what.
+     * @param {string} playerId - Player of the account
+     * @param {string} email - New address, in lower case
+     * @param {Object} options - { actor }
+     * @returns {Promise<Object|null>} { email, changed }, or null if there is no account
+     */
+    async setAccountEmail(playerId, email, { actor } = {}) {
+      assertActor(actor);
+      return withTransaction(async (client) => {
+        const { rows } = await client.query(
+          "SELECT email, email_verified_at IS NOT NULL AS verified FROM user_accounts WHERE player_id = $1 FOR UPDATE",
+          [playerId],
+        );
+        if (rows.length === 0) {
+          return null;
+        }
+        if (rows[0].email === email) {
+          return { email, changed: false };
+        }
+        await client.query("UPDATE user_accounts SET email = $2, email_verified_at = NULL WHERE player_id = $1", [playerId, email]);
+        await client.query("DELETE FROM email_codes WHERE player_id = $1 AND purpose = 'verify_email'", [playerId]);
+        await client.query(
+          `INSERT INTO audit_log (actor_type, actor_id, action, target_id, details)
+           VALUES ($1, $2, 'email_changed', $3, $4)`,
+          [actor.type, actor.id ?? null, playerId, JSON.stringify({ hadEmail: rows[0].email !== null, wasVerified: rows[0].verified })],
+        );
+        return { email, changed: true };
+      });
+    },
+
+    /**
+     * Issue a code: it replaces the one the account had, unless that was issued less than cooldownSeconds ago.
+     * The codes expired for more than a day, of any account, are deleted.
+     * @param {string} playerId - Player of the account
+     * @param {string} purpose - 'verify_email' or 'password_reset'
+     * @param {Object} code - { email, codeHash, ttlSeconds, cooldownSeconds }
+     * @returns {Promise<Object|null>} { issued: true, expiresAt } or { issued: false, retryAfter }, or null if there is no account
+     */
+    async issueEmailCode(playerId, purpose, { email, codeHash, ttlSeconds, cooldownSeconds }) {
+      return withTransaction(async (client) => {
+        // One request at a time for each account: the cooldown cannot be passed by two at once
+        const { rows: owner } = await client.query("SELECT 1 FROM user_accounts WHERE player_id = $1 FOR UPDATE", [playerId]);
+        if (owner.length === 0) {
+          return null;
+        }
+        await client.query("DELETE FROM email_codes WHERE expires_at < now() - make_interval(secs => $1)", [EXPIRED_CODE_KEPT_SECONDS]);
+        const { rows: previous } = await client.query(
+          "SELECT EXTRACT(EPOCH FROM (now() - created_at)) AS elapsed FROM email_codes WHERE player_id = $1 AND purpose = $2",
+          [playerId, purpose],
+        );
+        if (previous.length > 0 && Number(previous[0].elapsed) < cooldownSeconds) {
+          return { issued: false, retryAfter: Math.ceil(cooldownSeconds - Number(previous[0].elapsed)) };
+        }
+        const { rows } = await client.query(
+          `INSERT INTO email_codes (player_id, purpose, email, code_hash, attempts, expires_at, created_at)
+           VALUES ($1, $2, $3, $4, 0, now() + make_interval(secs => $5), now())
+           ON CONFLICT (player_id, purpose) DO UPDATE
+             SET email = $3, code_hash = $4, attempts = 0, expires_at = now() + make_interval(secs => $5), created_at = now()
+           RETURNING expires_at AS "expiresAt"`,
+          [playerId, purpose, email, codeHash, ttlSeconds],
+        );
+        return { issued: true, expiresAt: rows[0].expiresAt };
+      });
+    },
+
+    /**
+     * Check the code that came back. Every try counts, even a wrong one (it stays when the answer is
+     * "invalid"), so ten requests at once do not get more tries than the maximum. If the code is right the
+     * address becomes verified, unless another account verified it first.
+     * @param {string} playerId - Player of the account
+     * @param {string} purpose - Only 'verify_email'
+     * @param {Object} attempt - { codeHash, maxAttempts, actor }
+     * @returns {Promise<Object>} { status: 'verified' | 'invalid' | 'taken' }
+     * @throws {TypeError} For another purpose
+     */
+    async verifyEmailCode(playerId, purpose, { codeHash, maxAttempts, actor } = {}) {
+      assertVerificationPurpose(purpose);
+      assertActor(actor);
+      return withTransaction(async (client) => {
+        const { rows } = await client.query(
+          `SELECT email, code_hash AS "codeHash", attempts, expires_at > now() AS alive
+           FROM email_codes WHERE player_id = $1 AND purpose = $2 FOR UPDATE`,
+          [playerId, purpose],
+        );
+        const code = rows[0];
+        if (!code || !code.alive || code.attempts >= maxAttempts) {
+          return { status: "invalid" };
+        }
+        await client.query("UPDATE email_codes SET attempts = attempts + 1 WHERE player_id = $1 AND purpose = $2", [playerId, purpose]);
+        if (!sameCodeHash(code.codeHash, codeHash)) {
+          return { status: "invalid" };
+        }
+        const { rows: accounts } = await client.query("SELECT email FROM user_accounts WHERE player_id = $1 FOR UPDATE", [playerId]);
+        if (accounts.length === 0 || accounts[0].email !== code.email) {
+          return { status: "invalid" };
+        }
+        // A savepoint: if another account has verified the address the try already counted stays
+        await client.query("SAVEPOINT verify_email");
+        try {
+          await client.query("UPDATE user_accounts SET email_verified_at = now() WHERE player_id = $1", [playerId]);
+        } catch (err) {
+          if (err.code !== PG_UNIQUE_VIOLATION) {
+            throw err;
+          }
+          await client.query("ROLLBACK TO SAVEPOINT verify_email");
+          await client.query("DELETE FROM email_codes WHERE player_id = $1 AND purpose = $2", [playerId, purpose]);
+          return { status: "taken" };
+        }
+        await client.query("DELETE FROM email_codes WHERE player_id = $1 AND purpose = $2", [playerId, purpose]);
+        await client.query(
+          `INSERT INTO audit_log (actor_type, actor_id, action, target_id, details)
+           VALUES ($1, $2, 'email_verified', $3, '{}')`,
+          [actor.type, actor.id ?? null, playerId],
+        );
+        return { status: "verified" };
+      });
+    },
+
+    /**
+     * Delete the codes that expired more than a while ago
+     * @param {Object} [options] - { olderThanSeconds }: a day by default
+     * @returns {Promise<number>} How many were deleted
+     */
+    async deleteExpiredEmailCodes({ olderThanSeconds = EXPIRED_CODE_KEPT_SECONDS } = {}) {
+      const { rowCount } = await pool.query("DELETE FROM email_codes WHERE expires_at < now() - make_interval(secs => $1)", [olderThanSeconds]);
+      return rowCount;
+    },
+
     async changeAccountPassword(playerId, passwordHash, { actor } = {}) {
       assertActor(actor);
       return withTransaction(async (client) => {
@@ -1123,7 +1383,7 @@ export function createPostgresStore(pool, { retryDelayMs = DEFAULT_RETRY_DELAY_M
     async getAccount(playerId) {
       const { rows } = await pool.query(
         `SELECT player_id AS "playerId", username, role, created_at AS "createdAt",
-                suspended_at IS NOT NULL AS suspended
+                suspended_at IS NOT NULL AS suspended, email, email_verified_at IS NOT NULL AS "emailVerified"
          FROM user_accounts WHERE player_id = $1`,
         [playerId],
       );
@@ -1153,7 +1413,7 @@ export function createPostgresStore(pool, { retryDelayMs = DEFAULT_RETRY_DELAY_M
       const { rows: [{ count }] } = await pool.query(`SELECT count(*) AS count FROM user_accounts ${where}`, params);
       const { rows } = await pool.query(
         `SELECT player_id AS "playerId", username, role, created_at AS "createdAt",
-                suspended_at IS NOT NULL AS suspended
+                suspended_at IS NOT NULL AS suspended, email, email_verified_at IS NOT NULL AS "emailVerified"
          FROM user_accounts ${where}
          ORDER BY username_key COLLATE "C", player_id
          LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,

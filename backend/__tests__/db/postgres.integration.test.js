@@ -67,7 +67,7 @@ describeWithDb('PostgreSQL store', () => {
 
   beforeEach(async () => {
     await pool.query(
-      'DROP TABLE IF EXISTS announcement, maintenance, game_settings, audit_log, refresh_tokens, user_accounts, credit_transactions, games, players, schema_migrations',
+      'DROP TABLE IF EXISTS email_codes, announcement, maintenance, game_settings, audit_log, refresh_tokens, user_accounts, credit_transactions, games, players, schema_migrations',
     );
     await runMigrations(pool);
     store = createPostgresStore(pool, NO_RETRY);
@@ -160,6 +160,8 @@ describeWithDb('PostgreSQL store', () => {
         suspended: false,
         sessionVersion: 0,
         mustChangePassword: false,
+        email: null,
+        emailVerified: false,
       });
       await expect(store.findAccountById('p1')).resolves.toMatchObject({ playerId: 'p1', role: 'player' });
       const { players } = await createPostgresStore(pool).loadState();
@@ -200,7 +202,7 @@ describeWithDb('PostgreSQL store', () => {
 
     test('getAccount gives the account as the admin area shows it, without the password hash, or null', async () => {
       await expect(store.getAccount('p2')).resolves.toEqual({
-        playerId: 'p2', username: 'Carlo Rossi', role: 'player', createdAt: expect.any(Date), suspended: false,
+        playerId: 'p2', username: 'Carlo Rossi', role: 'player', createdAt: expect.any(Date), suspended: false, email: null, emailVerified: false,
       });
       await expect(store.getAccount('ghost')).resolves.toBeNull();
     });
@@ -211,7 +213,7 @@ describeWithDb('PostgreSQL store', () => {
 
         expect(total).toBe(4);
         expect(items.map((a) => a.username)).toEqual(['Anna', 'Anna Maria', 'Carlo Rossi', 'Dario']);
-        expect(items[0]).toEqual({ playerId: 'p1', username: 'Anna', role: 'player', createdAt: expect.any(Date), suspended: false });
+        expect(items[0]).toEqual({ playerId: 'p1', username: 'Anna', role: 'player', createdAt: expect.any(Date), suspended: false, email: null, emailVerified: false });
         expect(JSON.stringify(items)).not.toMatch(/hash/);
       });
 
@@ -447,7 +449,7 @@ describeWithDb('PostgreSQL store', () => {
           await copyFile(path.join(migrations, file), path.join(upTo004, file));
         }
         await pool.query(
-          'DROP TABLE IF EXISTS announcement, maintenance, game_settings, audit_log, refresh_tokens, user_accounts, credit_transactions, games, players, schema_migrations',
+          'DROP TABLE IF EXISTS email_codes, announcement, maintenance, game_settings, audit_log, refresh_tokens, user_accounts, credit_transactions, games, players, schema_migrations',
         );
         await runMigrations(pool, upTo004);
         await pool.query("INSERT INTO players (id, name, credits) VALUES ('debtor', 'Debitore', -50), ('ok', 'Anna', 100)");
@@ -474,7 +476,7 @@ describeWithDb('PostgreSQL store', () => {
           await copyFile(path.join(migrations, file), path.join(upTo013, file));
         }
         await pool.query(
-          'DROP TABLE IF EXISTS announcement, maintenance, game_settings, audit_log, refresh_tokens, user_accounts, credit_transactions, games, players, schema_migrations',
+          'DROP TABLE IF EXISTS email_codes, announcement, maintenance, game_settings, audit_log, refresh_tokens, user_accounts, credit_transactions, games, players, schema_migrations',
         );
         await runMigrations(pool, upTo013);
         await pool.query("INSERT INTO players (id, name, credits) VALUES ('p1', 'Anna', 150)");
@@ -491,6 +493,242 @@ describeWithDb('PostgreSQL store', () => {
         ).rejects.toMatchObject({ code: '23514' });
       } finally {
         await rm(upTo013, { recursive: true, force: true });
+      }
+    });
+  });
+
+  describe('e-mail on the account', () => {
+    const ANNA = 'anna@example.com';
+    const actor = { type: 'player', id: 'p1' };
+    const issue = { email: ANNA, codeHash: 'hash-1', ttlSeconds: 600, cooldownSeconds: 60 };
+    const verify = (codeHash = 'hash-1', maxAttempts = 5) => ({ codeHash, maxAttempts, actor });
+    const makeAccount = (id, email = null) =>
+      store.createAccount({ ...player, id, name: id }, { username: id, usernameKey: id, passwordHash: 'hash', email });
+    const codeRow = async (playerId) =>
+      (await pool.query("SELECT * FROM email_codes WHERE player_id = $1 AND purpose = 'verify_email'", [playerId])).rows[0];
+
+    beforeEach(async () => {
+      await makeAccount('p1', ANNA);
+      await makeAccount('p2', 'carlo@example.com');
+      await makeAccount('p3');
+    });
+
+    test('keeps the address given, not verified, and gives it back in every read of the account', async () => {
+      await expect(store.findAccountById('p1')).resolves.toMatchObject({ email: ANNA, emailVerified: false });
+      await expect(store.findAccountByUsernameKey('p1')).resolves.toMatchObject({ email: ANNA, emailVerified: false });
+      await expect(store.findAccountById('p3')).resolves.toMatchObject({ email: null, emailVerified: false });
+      await expect(store.getAccount('p1')).resolves.toMatchObject({ email: ANNA, emailVerified: false });
+      const { items } = await store.listAccounts();
+      expect(items.find((a) => a.playerId === 'p1')).toMatchObject({ email: ANNA, emailVerified: false });
+    });
+
+    test('the database refuses an address that is not in lower case, and a verified date without an address', async () => {
+      await expect(pool.query("UPDATE user_accounts SET email = 'Anna@Example.com' WHERE player_id = 'p3'")).rejects.toMatchObject({ code: '23514' });
+      await expect(pool.query("UPDATE user_accounts SET email_verified_at = now() WHERE player_id = 'p3'")).rejects.toMatchObject({ code: '23514' });
+    });
+
+    test('two accounts can hold the same address not verified, only one can verify it', async () => {
+      await store.setAccountEmail('p2', ANNA, { actor });
+      await store.issueEmailCode('p1', 'verify_email', issue);
+      await store.issueEmailCode('p2', 'verify_email', issue);
+
+      await expect(store.verifyEmailCode('p1', 'verify_email', verify())).resolves.toEqual({ status: 'verified' });
+      await expect(store.verifyEmailCode('p2', 'verify_email', verify())).resolves.toEqual({ status: 'taken' });
+
+      await expect(store.findAccountById('p2')).resolves.toMatchObject({ email: ANNA, emailVerified: false });
+      await expect(store.emailTaken(ANNA)).resolves.toBe(true);
+      await expect(store.emailTaken(ANNA, { exceptPlayerId: 'p1' })).resolves.toBe(false);
+      await expect(codeRow('p2')).resolves.toBeUndefined();
+    });
+
+    test('two accounts verifying the same address at the same time: one verified, one taken', async () => {
+      await store.setAccountEmail('p2', ANNA, { actor });
+      await store.issueEmailCode('p1', 'verify_email', issue);
+      await store.issueEmailCode('p2', 'verify_email', issue);
+
+      const results = await Promise.all([
+        store.verifyEmailCode('p1', 'verify_email', verify()),
+        store.verifyEmailCode('p2', 'verify_email', verify()),
+      ]);
+
+      expect(results.map((r) => r.status).sort()).toEqual(['taken', 'verified']);
+      const { rows } = await pool.query("SELECT count(*) AS n FROM user_accounts WHERE email = $1 AND email_verified_at IS NOT NULL", [ANNA]);
+      expect(Number(rows[0].n)).toBe(1);
+    });
+
+    describe('setAccountEmail', () => {
+      test('makes the address not verified, drops the pending code and writes email_changed without the address', async () => {
+        await store.issueEmailCode('p1', 'verify_email', issue);
+        await store.verifyEmailCode('p1', 'verify_email', verify());
+        await store.issueEmailCode('p1', 'verify_email', { ...issue, cooldownSeconds: 0 });
+
+        await expect(store.setAccountEmail('p1', 'new@example.com', { actor })).resolves.toEqual({ email: 'new@example.com', changed: true });
+
+        await expect(store.findAccountById('p1')).resolves.toMatchObject({ email: 'new@example.com', emailVerified: false });
+        await expect(codeRow('p1')).resolves.toBeUndefined();
+        const [event] = await store.listAuditEvents({ targetId: 'p1', limit: 1 });
+        expect(event).toMatchObject({ action: 'email_changed', actorId: 'p1', details: { hadEmail: true, wasVerified: true } });
+        expect(JSON.stringify(event)).not.toContain('new@example.com');
+      });
+
+      test('on the same address changes nothing, and an account that does not exist gives null', async () => {
+        await expect(store.setAccountEmail('p1', ANNA, { actor })).resolves.toEqual({ email: ANNA, changed: false });
+        await expect(store.setAccountEmail('ghost', 'x@example.com', { actor })).resolves.toBeNull();
+        expect((await store.listAuditEvents({ targetId: 'p1' })).filter((e) => e.action === 'email_changed')).toEqual([]);
+      });
+
+      test('a code issued for the old address is invalid after the change', async () => {
+        await store.issueEmailCode('p1', 'verify_email', issue);
+        await store.setAccountEmail('p1', 'new@example.com', { actor });
+
+        await expect(store.verifyEmailCode('p1', 'verify_email', verify())).resolves.toEqual({ status: 'invalid' });
+      });
+    });
+
+    describe('issueEmailCode', () => {
+      test('replaces the code, and inside the cooldown it refuses with retryAfter', async () => {
+        const first = await store.issueEmailCode('p1', 'verify_email', issue);
+        expect(first).toMatchObject({ issued: true });
+        expect(first.expiresAt.getTime()).toBeGreaterThan(Date.now() + 590000);
+
+        const early = await store.issueEmailCode('p1', 'verify_email', { ...issue, codeHash: 'hash-2' });
+        expect(early.issued).toBe(false);
+        expect(early.retryAfter).toBeGreaterThan(0);
+        expect(early.retryAfter).toBeLessThanOrEqual(60);
+
+        await pool.query("UPDATE email_codes SET created_at = now() - interval '61 seconds' WHERE player_id = 'p1'");
+        await expect(store.issueEmailCode('p1', 'verify_email', { ...issue, codeHash: 'hash-2' })).resolves.toMatchObject({ issued: true });
+        await expect(store.verifyEmailCode('p1', 'verify_email', verify('hash-1'))).resolves.toEqual({ status: 'invalid' });
+        await expect(store.verifyEmailCode('p1', 'verify_email', verify('hash-2'))).resolves.toEqual({ status: 'verified' });
+      });
+
+      test('keeps only a code for each account and purpose, and an account that does not exist gives null', async () => {
+        await store.issueEmailCode('p1', 'verify_email', issue);
+        await pool.query("UPDATE email_codes SET created_at = now() - interval '61 seconds'");
+        await store.issueEmailCode('p1', 'verify_email', { ...issue, codeHash: 'hash-2' });
+
+        const { rows } = await pool.query("SELECT count(*) AS n FROM email_codes WHERE player_id = 'p1'");
+        expect(Number(rows[0].n)).toBe(1);
+        await expect(store.issueEmailCode('ghost', 'verify_email', issue)).resolves.toBeNull();
+      });
+    });
+
+    describe('verifyEmailCode', () => {
+      test('the right code verifies, deletes the code and writes email_verified', async () => {
+        await store.issueEmailCode('p1', 'verify_email', issue);
+
+        await expect(store.verifyEmailCode('p1', 'verify_email', verify())).resolves.toEqual({ status: 'verified' });
+
+        await expect(store.findAccountById('p1')).resolves.toMatchObject({ emailVerified: true });
+        await expect(codeRow('p1')).resolves.toBeUndefined();
+        await expect(store.verifyEmailCode('p1', 'verify_email', verify())).resolves.toEqual({ status: 'invalid' });
+        const [event] = await store.listAuditEvents({ targetId: 'p1', limit: 1 });
+        expect(event).toMatchObject({ action: 'email_verified', actorId: 'p1', details: {} });
+      });
+
+      test('a failed verification keeps the try that was counted', async () => {
+        await store.issueEmailCode('p1', 'verify_email', issue);
+
+        await expect(store.verifyEmailCode('p1', 'verify_email', verify('wrong'))).resolves.toEqual({ status: 'invalid' });
+
+        expect((await codeRow('p1')).attempts).toBe(1);
+      });
+
+      test('after the maximum of tries even the right code is invalid', async () => {
+        await store.issueEmailCode('p1', 'verify_email', issue);
+        for (let i = 0; i < 3; i++) {
+          await store.verifyEmailCode('p1', 'verify_email', verify('wrong', 3));
+        }
+
+        await expect(store.verifyEmailCode('p1', 'verify_email', verify('hash-1', 3))).resolves.toEqual({ status: 'invalid' });
+        await expect(store.findAccountById('p1')).resolves.toMatchObject({ emailVerified: false });
+      });
+
+      test('ten wrong codes at the same time count at most the maximum, and then the right code is refused', async () => {
+        await store.issueEmailCode('p1', 'verify_email', issue);
+
+        const results = await Promise.all(Array.from({ length: 10 }, () => store.verifyEmailCode('p1', 'verify_email', verify('wrong'))));
+
+        expect(results.every((r) => r.status === 'invalid')).toBe(true);
+        expect((await codeRow('p1')).attempts).toBe(5);
+        await expect(store.verifyEmailCode('p1', 'verify_email', verify())).resolves.toEqual({ status: 'invalid' });
+      });
+
+      test('an expired code and a missing one are invalid', async () => {
+        await expect(store.verifyEmailCode('p1', 'verify_email', verify())).resolves.toEqual({ status: 'invalid' });
+        await store.issueEmailCode('p1', 'verify_email', issue);
+        await pool.query("UPDATE email_codes SET expires_at = now() - interval '1 second'");
+
+        await expect(store.verifyEmailCode('p1', 'verify_email', verify())).resolves.toEqual({ status: 'invalid' });
+      });
+
+      test('a purpose other than verify_email is not handled here', async () => {
+        await expect(store.verifyEmailCode('p1', 'password_reset', verify())).rejects.toThrow(TypeError);
+      });
+    });
+
+    test('deleteAccount removes the address with the account and the codes', async () => {
+      await store.issueEmailCode('p1', 'verify_email', issue);
+      await store.verifyEmailCode('p1', 'verify_email', verify());
+      await store.issueEmailCode('p1', 'verify_email', { ...issue, cooldownSeconds: 0 });
+
+      await store.deleteAccount('p1', { actor: { type: 'system' } });
+
+      const { rows: accounts } = await pool.query('SELECT 1 FROM user_accounts WHERE email = $1', [ANNA]);
+      const { rows: codes } = await pool.query("SELECT 1 FROM email_codes WHERE player_id = 'p1'");
+      expect(accounts).toEqual([]);
+      expect(codes).toEqual([]);
+      await expect(store.emailTaken(ANNA)).resolves.toBe(false);
+    });
+
+    test('deleteExpiredEmailCodes removes only the codes expired for more than a day, and issuing cleans them too', async () => {
+      await store.issueEmailCode('p1', 'verify_email', issue);
+      await store.issueEmailCode('p2', 'verify_email', { ...issue, email: 'carlo@example.com' });
+      await pool.query("UPDATE email_codes SET expires_at = now() - interval '2 days' WHERE player_id = 'p1'");
+      await pool.query("UPDATE email_codes SET expires_at = now() - interval '1 hour' WHERE player_id = 'p2'");
+
+      await expect(store.deleteExpiredEmailCodes()).resolves.toBe(1);
+
+      // issuing a code, for any account, cleans the ones that expired more than a day ago
+      await pool.query("UPDATE email_codes SET expires_at = now() - interval '2 days' WHERE player_id = 'p2'");
+      await store.issueEmailCode('p1', 'verify_email', { ...issue, cooldownSeconds: 0 });
+      await expect(codeRow('p2')).resolves.toBeUndefined();
+    });
+
+    test('no audit event of these operations has the address or the code', async () => {
+      await store.setAccountEmail('p1', 'secret.address@example.com', { actor });
+      await store.issueEmailCode('p1', 'verify_email', { ...issue, email: 'secret.address@example.com', codeHash: 'secret-hash' });
+      await store.verifyEmailCode('p1', 'verify_email', verify('secret-hash'));
+
+      const text = JSON.stringify(await store.listAuditEvents({ targetId: 'p1' }));
+
+      expect(text).not.toContain('secret.address');
+      expect(text).not.toContain('secret-hash');
+    });
+  });
+
+  describe('the e-mail and the accounts that exist (migration 015)', () => {
+    test('the accounts of before have no address, and the table of the codes exists', async () => {
+      const upTo014 = await mkdtemp(path.join(os.tmpdir(), 'migrations-'));
+      try {
+        const migrations = path.join(backendDir, 'db/migrations');
+        for (const file of (await readdir(migrations)).filter((f) => f < '015')) {
+          await copyFile(path.join(migrations, file), path.join(upTo014, file));
+        }
+        await pool.query(
+          'DROP TABLE IF EXISTS email_codes, announcement, maintenance, game_settings, audit_log, refresh_tokens, user_accounts, credit_transactions, games, players, schema_migrations',
+        );
+        await runMigrations(pool, upTo014);
+        await pool.query("INSERT INTO players (id, name, credits) VALUES ('old', 'Vecchio', 0)");
+        await pool.query("INSERT INTO user_accounts (player_id, username, username_key, password_hash) VALUES ('old', 'Vecchio', 'vecchio', 'h')");
+
+        await expect(runMigrations(pool)).resolves.toEqual(expect.arrayContaining(['015_account_email.sql']));
+
+        const { rows } = await pool.query("SELECT email, email_verified_at FROM user_accounts WHERE player_id = 'old'");
+        expect(rows).toEqual([{ email: null, email_verified_at: null }]);
+        await expect(pool.query('SELECT count(*) FROM email_codes')).resolves.toBeDefined();
+      } finally {
+        await rm(upTo014, { recursive: true, force: true });
       }
     });
   });

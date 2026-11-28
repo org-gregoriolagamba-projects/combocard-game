@@ -23,6 +23,7 @@ describe('playerSlice', () => {
     terminiDaAccettare: false,
     role: 'player',
     mustChangePassword: false,
+    email: null,
   };
 
   test('should return initial state', () => {
@@ -178,5 +179,46 @@ describe('playerSlice: the role', () => {
 
   test('clearing the player forgets the role too', () => {
     expect(playerReducer({ ...fresh, role: 'admin' }, clearPlayer()).role).toBe('player');
+  });
+});
+
+describe('playerSlice: the e-mail', () => {
+  const player = { id: 'p1', name: 'Anna', credits: 10, currentGameId: null };
+  const fresh = playerReducer(undefined, { type: 'unknown' });
+  const email = { address: 'anna@example.com', verified: false };
+
+  test('there is none until the server says so', () => {
+    expect(fresh.email).toBeNull();
+  });
+
+  test.each(['player/login/fulfilled', 'player/register/fulfilled', 'player/changePassword/fulfilled'])(
+    '%s takes the e-mail that comes beside the player, or null',
+    (type) => {
+      expect(playerReducer(fresh, { type, payload: { accessToken: 't', player, role: 'player', email } }).email).toEqual(email);
+      expect(playerReducer({ ...fresh, email }, { type, payload: { accessToken: 't', player, role: 'player' } }).email).toBeNull();
+    },
+  );
+
+  test('restoring the session takes the e-mail of the player', () => {
+    expect(playerReducer(fresh, { type: 'player/restoreSession/fulfilled', payload: { ...player, role: 'player', email } }).email).toEqual(email);
+    expect(playerReducer({ ...fresh, email }, { type: 'player/restoreSession/fulfilled', payload: { ...player, role: 'player', email: null } }).email).toBeNull();
+  });
+
+  test.each(['player/setEmail/fulfilled', 'player/requestEmailCode/fulfilled', 'player/verifyEmail/fulfilled'])(
+    '%s replaces the e-mail with the one that comes back',
+    (type) => {
+      const verified = { address: 'anna@example.com', verified: true };
+      expect(playerReducer({ ...fresh, email }, { type, payload: verified }).email).toEqual(verified);
+    },
+  );
+
+  test('the codeSent flag is not kept: it says only what happened to that request', () => {
+    const state = playerReducer(fresh, { type: 'player/setEmail/fulfilled', payload: { address: 'a@x.it', verified: false, codeSent: true } });
+
+    expect(state.email).toEqual({ address: 'a@x.it', verified: false });
+  });
+
+  test('a logout forgets it', () => {
+    expect(playerReducer({ ...fresh, email }, { type: 'player/logout/fulfilled' }).email).toBeNull();
   });
 });

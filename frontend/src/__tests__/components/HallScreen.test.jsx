@@ -7,10 +7,12 @@ import { fetchSettings } from '../../store/slices/settingsSlice';
 import * as gameService from '../../services/gameService';
 import * as playerService from '../../services/playerService';
 import * as settingsService from '../../services/settingsService';
+import * as authService from '../../services/authService';
 
 vi.mock('../../services/gameService');
 vi.mock('../../services/playerService');
 vi.mock('../../services/settingsService');
+vi.mock('../../services/authService');
 
 const state = (credits = 100, settings = readySettings) => ({
   player: { id: 'p1', name: 'Anna', credits },
@@ -536,5 +538,48 @@ describe('HallScreen: the entry to the admin area', () => {
       expect(screen.getByLabelText(PLAYERS)).toHaveAccessibleDescription('Da 2 a 6 giocatori');
       expect(gameService.createGame).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('HallScreen: the e-mail', () => {
+  const withEmail = (email) => ({ ...state(), player: { id: 'p1', name: 'Anna', credits: 100, email } });
+
+  beforeEach(() => {
+    gameService.getLobby.mockResolvedValue([]);
+    settingsService.getSettings.mockResolvedValue({ values: readySettings.values, limits: readySettings.limits, defaults: readySettings.values });
+  });
+
+  test('a player with an address not verified sees the notice, and it opens the verification', async () => {
+    renderWithProviders(<HallScreen />, { preloadedState: withEmail({ address: 'anna@example.com', verified: false }) });
+
+    expect(screen.getByRole('status')).toHaveTextContent('Verifica la tua e-mail');
+    fireEvent.click(screen.getByRole('button', { name: 'Verifica e-mail' }));
+
+    expect(await screen.findByRole('dialog')).toHaveTextContent('anna@example.com');
+  });
+
+  test('a player with the address verified does not see the notice', () => {
+    renderWithProviders(<HallScreen />, { preloadedState: withEmail({ address: 'anna@example.com', verified: true }) });
+
+    expect(screen.queryByRole('button', { name: 'Verifica e-mail' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Aggiungi e-mail' })).not.toBeInTheDocument();
+  });
+
+  test('"Cambia e-mail" is beside the deletion of the account, and after the change the verification opens', async () => {
+    authService.setEmail.mockResolvedValue({ address: 'new@example.com', verified: false, codeSent: true });
+    renderWithProviders(<HallScreen />, { preloadedState: withEmail({ address: 'anna@example.com', verified: true }) });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cambia e-mail' }));
+    fireEvent.change(await screen.findByLabelText('Nuovo indirizzo e-mail'), { target: { value: 'new@example.com' } });
+    fireEvent.change(screen.getByLabelText('La tua password'), { target: { value: 'my password' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salva e-mail' }));
+
+    expect(await screen.findByLabelText('Il codice che ti abbiamo mandato')).toBeInTheDocument();
+  });
+
+  test('without an address the button says add', () => {
+    renderWithProviders(<HallScreen />, { preloadedState: withEmail(null) });
+
+    expect(screen.getAllByRole('button', { name: 'Aggiungi e-mail' }).length).toBeGreaterThan(0);
   });
 });

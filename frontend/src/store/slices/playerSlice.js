@@ -11,9 +11,9 @@ import * as playerService from "../../services/playerService";
 // Async thunks
 export const registerAccount = createAsyncThunk(
   "player/register",
-  async ({ username, password }, { rejectWithValue }) => {
+  async ({ username, password, email }, { rejectWithValue }) => {
     try {
-      return await authService.register(username, password);
+      return await authService.register(username, password, email);
     } catch (error) {
       return rejectWithValue(error.message);
     }
@@ -47,6 +47,33 @@ export const restoreSession = createAsyncThunk(
   "player/restoreSession",
   async () => authService.restoreSession()
 );
+
+// The three thunks of the e-mail reject with { message, status, retryAfter }: a dialog needs to know how long to wait
+const rejectionOf = (error) => ({ message: error.message, status: error.status, retryAfter: error.retryAfter });
+
+export const setEmail = createAsyncThunk("player/setEmail", async ({ email, password }, { rejectWithValue }) => {
+  try {
+    return await authService.setEmail(email, password);
+  } catch (error) {
+    return rejectWithValue(rejectionOf(error));
+  }
+});
+
+export const requestEmailCode = createAsyncThunk("player/requestEmailCode", async (_, { rejectWithValue }) => {
+  try {
+    return await authService.requestEmailCode();
+  } catch (error) {
+    return rejectWithValue(rejectionOf(error));
+  }
+});
+
+export const verifyEmail = createAsyncThunk("player/verifyEmail", async (code, { rejectWithValue }) => {
+  try {
+    return await authService.verifyEmail(code);
+  } catch (error) {
+    return rejectWithValue(rejectionOf(error));
+  }
+});
 
 export const logout = createAsyncThunk(
   "player/logout",
@@ -116,9 +143,21 @@ const initialState = {
   role: "player",
   // An admin reset the password: until the player chooses their own, the server accepts nothing else
   mustChangePassword: false,
+  // The address of the player and whether it is verified: { address, verified }, or null if they have none
+  email: null,
 };
 
-const applyPlayer = (state, player, role = player.role, mustChangePassword = player.mustChangePassword === true) => {
+// What is kept of the e-mail the server sends: not the flag that says whether a code left with that request
+const toEmailState = (email) => (email ? { address: email.address, verified: Boolean(email.verified) } : null);
+
+const applyPlayer = (
+  state,
+  player,
+  role = player.role,
+  mustChangePassword = player.mustChangePassword === true,
+  email = player.email,
+) => {
+  state.email = toEmailState(email);
   state.role = role ?? "player";
   state.mustChangePassword = mustChangePassword;
   state.id = player.id;
@@ -161,7 +200,7 @@ const playerSlice = createSlice({
       })
       .addCase(registerAccount.fulfilled, (state, action) => {
         state.isLoading = false;
-        applyPlayer(state, action.payload.player, action.payload.role, action.payload.mustChangePassword === true);
+        applyPlayer(state, action.payload.player, action.payload.role, action.payload.mustChangePassword === true, action.payload.email);
       })
       .addCase(registerAccount.rejected, (state, action) => {
         state.isLoading = false;
@@ -173,11 +212,21 @@ const playerSlice = createSlice({
       })
       .addCase(login.fulfilled, (state, action) => {
         state.isLoading = false;
-        applyPlayer(state, action.payload.player, action.payload.role, action.payload.mustChangePassword === true);
+        applyPlayer(state, action.payload.player, action.payload.role, action.payload.mustChangePassword === true, action.payload.email);
       })
       // The new password: the session that comes back is the one of the player, free to play
       .addCase(changePassword.fulfilled, (state, action) => {
-        applyPlayer(state, action.payload.player, action.payload.role, false);
+        applyPlayer(state, action.payload.player, action.payload.role, false, action.payload.email);
+      })
+      // The e-mail: the server answers with the state of the address after each step
+      .addCase(setEmail.fulfilled, (state, action) => {
+        state.email = toEmailState(action.payload);
+      })
+      .addCase(requestEmailCode.fulfilled, (state, action) => {
+        state.email = toEmailState(action.payload);
+      })
+      .addCase(verifyEmail.fulfilled, (state, action) => {
+        state.email = toEmailState(action.payload);
       })
       .addCase(login.rejected, (state, action) => {
         state.isLoading = false;
