@@ -11,7 +11,7 @@ import { hashRefreshToken, verifyAccessToken } from '../../src/services/auth.ser
 import { createMemoryStore } from '../../src/db/store.js';
 import { playerRoom } from '../../src/sockets/index.js';
 
-const CREDENTIALS = { username: 'Anna', password: 'correct horse' };
+const CREDENTIALS = { username: 'Anna', password: 'correct horse', email: 'anna@example.com' };
 
 function createContext() {
   const emitted = [];
@@ -32,6 +32,10 @@ function createContext() {
         clearCookie: () => {
           context.cookie = null;
           result.clearedCookie = true;
+        },
+        set(name, value) {
+          (result.headers ??= {})[name] = value;
+          return res;
         },
         status(code) {
           result.status = code;
@@ -106,7 +110,7 @@ describe('auth controller', () => {
     test.each(['Anna', 'anna', ' ANNA '])('rejects the taken username %j and creates nothing', async (username) => {
       await ctx.call(register, { body: CREDENTIALS });
 
-      await expect(ctx.call(register, { body: { username, password: 'another pass' } }))
+      await expect(ctx.call(register, { body: { username, password: 'another pass', email: 'other@example.com' } }))
         .rejects.toMatchObject({ statusCode: 409 });
       expect(Object.keys(ctx.gameState.players)).toHaveLength(1);
     });

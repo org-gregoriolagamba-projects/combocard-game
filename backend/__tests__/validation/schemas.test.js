@@ -6,6 +6,8 @@ import { jest } from '@jest/globals';
 import { validate } from '../../src/middleware/validation.middleware.js';
 import {
   registerSchema,
+  setEmailSchema,
+  verifyEmailSchema,
   acceptTermsSchema,
   adminAnnouncementSchema,
   adminMaintenanceSchema,
@@ -31,21 +33,35 @@ const isValid = (schema, body) => !schema.validate(body).error;
 
 describe('registerSchema', () => {
   const password = 'long enough';
+  const email = 'anna@example.com';
   const terms = { acceptTerms: true, termsVersion: '2026-1' };
 
   test('trims the username', () => {
-    expect(registerSchema.validate({ username: '  Anna ', password, ...terms }).value.username).toBe('Anna');
+    expect(registerSchema.validate({ username: '  Anna ', password, email, ...terms }).value.username).toBe('Anna');
   });
 
   test.each(['Anna', 'Maria Rossi', 'anna_99', 'José.M-1', '日本語'])('accepts the username %j', (username) => {
-    expect(isValid(registerSchema, { username, password, ...terms })).toBe(true);
+    expect(isValid(registerSchema, { username, password, email, ...terms })).toBe(true);
   });
 
+  test('needs an e-mail, trims it and turns it into lower case', () => {
+    const body = { username: 'Anna', password, ...terms };
+    expect(isValid(registerSchema, body)).toBe(false);
+    expect(registerSchema.validate({ ...body, email: '  Anna.Rossi@Example.COM ' }).value.email).toBe('anna.rossi@example.com');
+  });
+
+  test.each(['anna', 'anna@', '@example.com', 'anna@example', 'anna rossi@example.com', 'anna@example..com', 5, '', `${'a'.repeat(250)}@example.com`])(
+    'rejects the e-mail %j',
+    (bad) => {
+      expect(isValid(registerSchema, { username: 'Anna', password, email: bad, ...terms })).toBe(false);
+    },
+  );
+
   test.each([
-    ['without acceptTerms', { username: 'Anna', password, termsVersion: '2026-1' }],
-    ['with acceptTerms false', { username: 'Anna', password, acceptTerms: false, termsVersion: '2026-1' }],
-    ['with a termsVersion that is not the current one', { username: 'Anna', password, acceptTerms: true, termsVersion: '2025-1' }],
-    ['without termsVersion', { username: 'Anna', password, acceptTerms: true }],
+    ['without acceptTerms', { username: 'Anna', password, email, termsVersion: '2026-1' }],
+    ['with acceptTerms false', { username: 'Anna', password, email, acceptTerms: false, termsVersion: '2026-1' }],
+    ['with a termsVersion that is not the current one', { username: 'Anna', password, email, acceptTerms: true, termsVersion: '2025-1' }],
+    ['without termsVersion', { username: 'Anna', password, email, acceptTerms: true }],
   ])('rejects a registration %s', (_label, body) => {
     expect(isValid(registerSchema, body)).toBe(false);
   });
@@ -64,6 +80,29 @@ describe('registerSchema', () => {
     [{ username: 'Anna', password: 12345678 }],
   ])('rejects %j', (body) => {
     expect(isValid(registerSchema, body)).toBe(false);
+  });
+});
+
+describe('setEmailSchema', () => {
+  test('needs the e-mail and the password, and trims and lowers the e-mail', () => {
+    expect(setEmailSchema.validate({ email: ' New@Example.com ', password: 'x' }).value).toEqual({ email: 'new@example.com', password: 'x' });
+    expect(isValid(setEmailSchema, { email: 'new@example.com' })).toBe(false);
+    expect(isValid(setEmailSchema, { password: 'x' })).toBe(false);
+    expect(isValid(setEmailSchema, { email: 'not an address', password: 'x' })).toBe(false);
+  });
+});
+
+describe('verifyEmailSchema', () => {
+  test.each(['123456', '000000', '012345'])('accepts the code %j', (code) => {
+    expect(isValid(verifyEmailSchema, { code })).toBe(true);
+  });
+
+  test.each(['12345', '1234567', '12345a', ' 123456', '123 456', '', 123456, null])('rejects the code %j', (code) => {
+    expect(isValid(verifyEmailSchema, { code })).toBe(false);
+  });
+
+  test('needs the code', () => {
+    expect(isValid(verifyEmailSchema, {})).toBe(false);
   });
 });
 
@@ -223,12 +262,12 @@ describe('startJollySchema', () => {
 
 describe('validate middleware', () => {
   test('replaces the body with the validated value, without unknown fields', () => {
-    const req = { body: { username: ' Anna ', password: 'long enough', acceptTerms: true, termsVersion: '2026-1', admin: true } };
+    const req = { body: { username: ' Anna ', password: 'long enough', email: ' Anna@Example.com ', acceptTerms: true, termsVersion: '2026-1', admin: true } };
     const next = jest.fn();
 
     validate(registerSchema)(req, {}, next);
 
-    expect(req.body).toEqual({ username: 'Anna', password: 'long enough', acceptTerms: true, termsVersion: '2026-1' });
+    expect(req.body).toEqual({ username: 'Anna', password: 'long enough', email: 'anna@example.com', acceptTerms: true, termsVersion: '2026-1' });
     expect(next).toHaveBeenCalledWith();
   });
 

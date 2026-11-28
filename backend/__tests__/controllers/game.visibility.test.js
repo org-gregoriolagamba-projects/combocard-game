@@ -103,6 +103,17 @@ describe('game visibility', () => {
       }
     });
 
+    test('a game never carries the e-mail of a player, even one the player object happens to have', async () => {
+      anna.email = 'anna.secret@example.com';
+      carlo.email = 'carlo.secret@example.com';
+      const { gameId } = await startedGame();
+
+      const game = await call(getGame, carlo.id, { params: { gameId } });
+
+      expect(JSON.stringify(game)).not.toMatch(/secret@example|email/i);
+      expect(emitted.map((e) => JSON.stringify(e.data)).join('')).not.toMatch(/secret@example|email/i);
+    });
+
     test('reading a game hides the deck and shows how many cards are left', async () => {
       const { gameId } = await startedGame();
 

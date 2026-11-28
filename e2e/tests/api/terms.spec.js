@@ -9,14 +9,14 @@
  */
 
 import { test, expect } from '@playwright/test';
-import { PASSWORD, TERMS, registerPlayer, uniqueUsername } from '../helpers/auth.js';
+import { PASSWORD, TERMS, registerPlayer, uniqueUsername, uniqueEmail } from '../helpers/auth.js';
 
 const API_URL = process.env.E2E_API_URL || 'http://localhost:3001';
 
 test.describe('Acceptance of the terms @terms', () => {
   test('a registration without the acceptance is refused', async ({ request }) => {
     const response = await request.post(`${API_URL}/api/auth/register`, {
-      data: { username: uniqueUsername('NoTerms'), password: PASSWORD },
+      data: { username: uniqueUsername('NoTerms'), password: PASSWORD, email: uniqueEmail() },
     });
 
     expect(response.status()).toBe(400);
@@ -24,7 +24,7 @@ test.describe('Acceptance of the terms @terms', () => {
 
   test('a registration with acceptTerms false is refused', async ({ request }) => {
     const response = await request.post(`${API_URL}/api/auth/register`, {
-      data: { username: uniqueUsername('NoTerms'), password: PASSWORD, ...TERMS, acceptTerms: false },
+      data: { username: uniqueUsername('NoTerms'), password: PASSWORD, email: uniqueEmail(), ...TERMS, acceptTerms: false },
     });
 
     expect(response.status()).toBe(400);
@@ -32,7 +32,7 @@ test.describe('Acceptance of the terms @terms', () => {
 
   test('a registration with the version of an old text is refused', async ({ request }) => {
     const response = await request.post(`${API_URL}/api/auth/register`, {
-      data: { username: uniqueUsername('OldTerms'), password: PASSWORD, ...TERMS, termsVersion: '2025-1' },
+      data: { username: uniqueUsername('OldTerms'), password: PASSWORD, email: uniqueEmail(), ...TERMS, termsVersion: '2025-1' },
     });
 
     expect(response.status()).toBe(400);

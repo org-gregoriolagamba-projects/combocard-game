@@ -7,6 +7,8 @@
 
 import { createHmac, randomInt, timingSafeEqual } from "crypto";
 import config from "../config/index.js";
+import mailConfig from "../config/mail.js";
+import { sendMail } from "./mail.service.js";
 
 const CODE_DIGITS = 6;
 
@@ -59,4 +61,37 @@ export function buildVerificationMessage({ code, ttlMinutes }) {
       "Se non sei stato tu, ignora questo messaggio.",
     ].join("\n"),
   };
+}
+
+/**
+ * Issue a code to verify an address and send it. The code is kept only as a hash; if the message cannot be
+ * sent the code stays (the player asks for another after the wait).
+ * @param {Object} store - Store of the application
+ * @param {Object} account - { playerId, email }
+ * @param {Object} [cfg] - Mail settings (for the tests)
+ * @returns {Promise<Object>} { sent: true }, or { sent: false, reason: "cooldown", retryAfter }, or
+ *   { sent: false, reason: "mail" } if the message could not be sent
+ */
+export async function requestVerification(store, { playerId, email }, cfg = mailConfig) {
+  const code = generateCode();
+  const issued = await store.issueEmailCode(playerId, "verify_email", {
+    email,
+    codeHash: hashCode(playerId, "verify_email", code),
+    ttlSeconds: cfg.codeTtlMinutes * 60,
+    cooldownSeconds: cfg.codeResendSeconds,
+  });
+  if (!issued) {
+    return { sent: false, reason: "mail" };
+  }
+  if (!issued.issued) {
+    return { sent: false, reason: "cooldown", retryAfter: issued.retryAfter };
+  }
+  try {
+    await sendMail({ to: email, ...buildVerificationMessage({ code, ttlMinutes: cfg.codeTtlMinutes }) }, cfg);
+    return { sent: true };
+  } catch (err) {
+    // Never the address, and never the code
+    console.error(`❌ Could not send the verification code of player ${playerId}: ${err.message}`);
+    return { sent: false, reason: "mail" };
+  }
 }

@@ -43,6 +43,16 @@ export function uniqueUsername(base = 'Player') {
 }
 
 /**
+ * Build an e-mail address no other test is using: an address is asked at the registration
+ * @param {string} base - Readable prefix
+ * @returns {string} Unique address, in lower case
+ */
+export function uniqueEmail(base = 'player') {
+  counter += 1;
+  return `${base.toLowerCase().replace(/[^a-z0-9]/g, '')}.${Date.now().toString(36)}${process.pid.toString(36)}${counter}@example.com`;
+}
+
+/**
  * Create an account
  * @param {APIRequestContext} request - Playwright request context
  * @param {string} apiUrl - Backend URL
@@ -54,7 +64,7 @@ export function uniqueUsername(base = 'Player') {
  */
 export async function registerPlayer(request, apiUrl, base, { acceptRules = true } = {}) {
   const response = await request.post(`${apiUrl}/api/auth/register`, {
-    data: { username: uniqueUsername(base), password: PASSWORD, ...TERMS },
+    data: { username: uniqueUsername(base), password: PASSWORD, email: uniqueEmail(base), ...TERMS },
   });
   if (!response.ok()) {
     throw new Error(`Registration failed: ${response.status()} ${await response.text()}`);

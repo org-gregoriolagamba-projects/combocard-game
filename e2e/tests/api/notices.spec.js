@@ -13,7 +13,7 @@
  */
 
 import { test, expect } from '@playwright/test';
-import { PASSWORD, TERMS, registerPlayer, uniqueUsername } from '../helpers/auth.js';
+import { PASSWORD, TERMS, registerPlayer, uniqueUsername, uniqueEmail } from '../helpers/auth.js';
 import { E2E_DATABASE_URL, registerAdmin } from '../helpers/admin.js';
 
 const API_URL = process.env.E2E_API_URL || 'http://localhost:3001';
@@ -108,7 +108,7 @@ test.describe('Notices @notices', () => {
     expect((await status(request)).maintenance).toMatchObject({ active: true, message: 'Torno alle 22' });
     expect((await (await request.get(`${API_URL}/api/health`)).json()).data.maintenance).toBe(true);
 
-    const registration = await request.post(`${API_URL}/api/auth/register`, { data: { username: uniqueUsername('Nuovo'), password: PASSWORD, ...TERMS } });
+    const registration = await request.post(`${API_URL}/api/auth/register`, { data: { username: uniqueUsername('Nuovo'), password: PASSWORD, email: uniqueEmail(), ...TERMS } });
     expect(registration.status()).toBe(503);
     expect((await registration.json()).code).toBe('MAINTENANCE');
 
