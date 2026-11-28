@@ -20,7 +20,7 @@ import {
 } from '../../src/controllers/game.controller.js';
 import { riarmaTurni } from '../../src/services/estrazione.service.js';
 import { legacySettings } from '../../src/services/settings.service.js';
-import { registerPlayer, buyCredits, acceptRules } from '../../src/services/player.service.js';
+import { registerPlayer, takeCredits, acceptRules } from '../../src/services/player.service.js';
 import { createMemoryStore } from '../../src/db/store.js';
 import config from '../../src/config/index.js';
 import { playerRoom } from '../../src/sockets/index.js';
@@ -55,7 +55,7 @@ describe('drawing by turns', () => {
     players = names.map((n) => {
       const p = registerPlayer(gameState, n);
       acceptRules(gameState, p.id);
-      buyCredits(gameState, p.id, 500);
+      takeCredits(gameState, p.id, 500);
       online.add(p.id);
       return p;
     });

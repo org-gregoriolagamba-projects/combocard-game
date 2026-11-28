@@ -38,12 +38,12 @@ export const acceptTerms = async (playerId) => {
 };
 
 /**
- * Buy credits for a player
+ * Take game credits (play money) for a player
  * @param {string} playerId - Player ID
  * @param {number} amount - Amount to buy
  * @returns {Promise} Updated credits
  */
-export const buyCredits = async (playerId, amount) => {
-  const response = await api.post(`/players/${playerId}/buy-credits`, { amount });
+export const takeCredits = async (playerId, amount) => {
+  const response = await api.post(`/players/${playerId}/take-credits`, { amount });
   return response.data;
 };

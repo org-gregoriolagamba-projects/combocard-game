@@ -147,8 +147,8 @@ All the routes below require `Authorization: Bearer <access token>`. The acting 
 |--------|----------|-------------|
 | GET | `/api/players/:playerId` | Get your own player |
 | POST | `/api/players/:playerId/accept-rules` | Confirm that you read and understood the rules (once; a game does not start until all its players have) |
-| POST | `/api/players/:playerId/accept-terms` | Accept the terms of use, with the version of the texts you saw (creating or joining a game and buying credits need it) |
-| POST | `/api/players/:playerId/buy-credits` | Buy credits for your own player |
+| POST | `/api/players/:playerId/accept-terms` | Accept the terms of use, with the version of the texts you saw (creating or joining a game and taking credits need it) |
+| POST | `/api/players/:playerId/take-credits` | Take game credits (play money) for your own player |
 
 ### Game Routes
 | Method | Endpoint | Description |

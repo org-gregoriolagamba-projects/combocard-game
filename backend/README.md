@@ -86,7 +86,7 @@ All the routes except `/api/auth` and `/api/health` need `Authorization: Bearer 
 ### Players
 - `GET /api/players/:playerId` - Get your own player
 - `POST /api/players/:playerId/accept-rules` - Confirm that you read the rules
-- `POST /api/players/:playerId/buy-credits` - Buy credits
+- `POST /api/players/:playerId/take-credits` - Take game credits
 
 ### Personal history
 - `GET /api/me/movements` - Your history of credit movements

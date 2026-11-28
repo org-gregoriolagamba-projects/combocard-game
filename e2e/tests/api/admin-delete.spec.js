@@ -31,7 +31,7 @@ test.describe('Admin area: deletion of an account @admin', () => {
   test('a deleted account cannot log in or use its token, the name is free, the audit log has no username', async ({ request }) => {
     const admin = await registerAdmin(request, API_URL);
     const player = await registerPlayer(request, API_URL, 'Eliminato');
-    await request.post(`${API_URL}/api/players/${player.id}/buy-credits`, { headers: player.headers, data: { amount: 200 } });
+    await request.post(`${API_URL}/api/players/${player.id}/take-credits`, { headers: player.headers, data: { amount: 200 } });
 
     expect((await remove(request, admin, player, {})).status()).toBe(400);
     const response = await remove(request, admin, player, { reason: 'richiesta di cancellazione' });
@@ -55,7 +55,7 @@ test.describe('Admin area: deletion of an account @admin', () => {
   test('a player who is in a game is a 409 and stays, and can be deleted when the game is over', async ({ request }) => {
     const admin = await registerAdmin(request, API_URL);
     const player = await registerPlayer(request, API_URL, 'Giocatore');
-    await request.post(`${API_URL}/api/players/${player.id}/buy-credits`, { headers: player.headers, data: { amount: 500 } });
+    await request.post(`${API_URL}/api/players/${player.id}/take-credits`, { headers: player.headers, data: { amount: 500 } });
     const created = await request.post(`${API_URL}/api/games`, { headers: player.headers, data: { requiredCredits: 100, maxPlayers: 4 } });
     const { gameId } = (await created.json()).data;
     await request.post(`${API_URL}/api/games/${gameId}/join`, { headers: player.headers });

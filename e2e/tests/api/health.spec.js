@@ -63,11 +63,11 @@ test.describe('Game API', () => {
   test('should create a new game', async ({ request }) => {
     const player = await registerPlayer(request, API_URL, 'Creator');
 
-    const buyCredits = await request.post(`${API_URL}/api/players/${player.id}/buy-credits`, {
+    const takeCredits = await request.post(`${API_URL}/api/players/${player.id}/take-credits`, {
       headers: player.headers,
       data: { amount: 100 },
     });
-    expect(buyCredits.ok()).toBe(true);
+    expect(takeCredits.ok()).toBe(true);
 
     const response = await request.post(`${API_URL}/api/games`, { headers: player.headers });
 

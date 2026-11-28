@@ -9,7 +9,7 @@
 import { jest } from '@jest/globals';
 import { createGame, drawCard, joinGame, startGame } from '../../src/controllers/game.controller.js';
 import { setMaintenance as setMaintenanceHandler } from '../../src/controllers/admin.controller.js';
-import { registerPlayer, buyCredits, acceptRules } from '../../src/services/player.service.js';
+import { registerPlayer, takeCredits, acceptRules } from '../../src/services/player.service.js';
 import { createMemoryStore } from '../../src/db/store.js';
 import { loadNotices, stopNoticeTimers } from '../../src/services/notices.service.js';
 
@@ -51,7 +51,7 @@ describe('maintenance gate', () => {
     bruno = registerPlayer(gameState, 'Bruno');
     [anna, bruno].forEach((p) => {
       acceptRules(gameState, p.id);
-      buyCredits(gameState, p.id, 500);
+      takeCredits(gameState, p.id, 500);
     });
     const room = () => ({ emit: () => {}, socketsJoin: () => {}, socketsLeave: () => {} });
     io = { to: room, in: room, emit: () => {} };
@@ -140,7 +140,7 @@ describe('maintenance gate', () => {
   test('turning the maintenance off starts only the games that are full', async () => {
     const carla = registerPlayer(gameState, 'Carla');
     acceptRules(gameState, carla.id);
-    buyCredits(gameState, carla.id, 500);
+    takeCredits(gameState, carla.id, 500);
     const full = await waitingGame(2);
     await call(joinGame, anna.id, { params: { gameId: full } });
     await call(joinGame, bruno.id, { params: { gameId: full } });

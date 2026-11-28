@@ -15,7 +15,7 @@ async function playedGame(request) {
   const creator = await registerPlayer(request, API_URL, 'Creatore');
   const guest = await registerPlayer(request, API_URL, 'Ospite');
   for (const p of [creator, guest]) {
-    await request.post(`${API_URL}/api/players/${p.id}/buy-credits`, { headers: p.headers, data: { amount: 500 } });
+    await request.post(`${API_URL}/api/players/${p.id}/take-credits`, { headers: p.headers, data: { amount: 500 } });
   }
   const created = await request.post(`${API_URL}/api/games`, { headers: creator.headers, data: { requiredCredits: 100, maxPlayers: 4 } });
   const { gameId } = (await created.json()).data;
@@ -35,14 +35,14 @@ test.describe('History and statistics @critical', () => {
     const { data } = await read(request, creator, '/api/me/movements');
 
     expect(data.disponibile).toBe(true);
-    expect(data.items.map((m) => m.tipo)).toEqual(['game_entry', 'purchase']);
+    expect(data.items.map((m) => m.tipo)).toEqual(['game_entry', 'credits_taken']);
     expect(data.items[0]).toMatchObject({ importo: -100, saldoDopo: 400, partita: { id: gameId } });
     expect(data.items[1]).toMatchObject({ importo: 500, saldoDopo: 500, partita: null });
     expect(data.total).toBe(2);
 
     // The guest has their own, not the creator's
     const other = await read(request, guest, '/api/me/movements');
-    expect(other.data.items.map((m) => m.tipo)).toEqual(['game_entry', 'purchase']);
+    expect(other.data.items.map((m) => m.tipo)).toEqual(['game_entry', 'credits_taken']);
     expect(other.data.items.every((m) => m.partita === null || m.partita.id === gameId)).toBe(true);
   });
 
@@ -64,7 +64,7 @@ test.describe('History and statistics @critical', () => {
     const entries = (await read(request, creator, '/api/me/movements?type=game_entry')).data;
 
     expect(page.items).toHaveLength(1);
-    expect(page.items[0].tipo).toBe('purchase');
+    expect(page.items[0].tipo).toBe('credits_taken');
     expect(page.total).toBe(2);
     expect(entries.items.map((m) => m.tipo)).toEqual(['game_entry']);
   });

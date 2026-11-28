@@ -62,7 +62,7 @@ describe('StoricoScreen', () => {
       meService.getMovements.mockResolvedValue(pagina([
         movimento(1, { tipo: 'game_payout', importo: 150, saldoDopo: 550 }),
         movimento(2),
-        movimento(3, { tipo: 'purchase', importo: 500, saldoDopo: 500, partita: null }),
+        movimento(3, { tipo: 'credits_taken', importo: 500, saldoDopo: 500, partita: null }),
       ]));
       renderWithProviders(<StoricoScreen />, { preloadedState: stato() });
 
@@ -80,7 +80,7 @@ describe('StoricoScreen', () => {
 
     test.each([
       ['initial', 'Crediti iniziali'],
-      ['purchase', 'Crediti presi'],
+      ['credits_taken', 'Crediti presi'],
       ['game_entry', "Quota d'ingresso"],
       ['game_payout', 'Premio'],
       ['game_refund', 'Rimborso'],

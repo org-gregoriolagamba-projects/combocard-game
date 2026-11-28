@@ -6,7 +6,7 @@
  */
 
 import { createGame, joinGame, startGame, leaveGame } from '../../src/controllers/game.controller.js';
-import { registerPlayer, buyCredits, acceptRules } from '../../src/services/player.service.js';
+import { registerPlayer, takeCredits, acceptRules } from '../../src/services/player.service.js';
 import { createMemoryStore } from '../../src/db/store.js';
 
 const room = { emit: () => {}, socketsJoin: () => {}, socketsLeave: () => {} };
@@ -34,7 +34,7 @@ describe('joining a game', () => {
   const newPlayer = (name, credits = 300) => {
     const player = registerPlayer(gameState, name);
     acceptRules(gameState, player.id);
-    buyCredits(gameState, player.id, credits);
+    takeCredits(gameState, player.id, credits);
     return player;
   };
 

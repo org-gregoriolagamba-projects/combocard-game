@@ -49,17 +49,17 @@ const game = (status = 'waiting') => ({
 });
 
 describe('createPostgresStore', () => {
-  test('recordPurchase updates the balance and the ledger in one transaction', async () => {
+  test('recordCreditsTaken updates the balance and the ledger in one transaction', async () => {
     const pool = createFakePool();
-    await createPostgresStore(pool).recordPurchase('p1', 100);
+    await createPostgresStore(pool).recordCreditsTaken('p1', 100);
 
     expect(statements(pool)).toEqual(['BEGIN', 'UPDATE players', 'INSERT INTO', 'COMMIT']);
     expect(pool.log[1].params).toEqual(['p1', 100]);
-    expect(pool.log[2].params).toEqual(['p1', null, 'purchase', 100, '100']);
+    expect(pool.log[2].params).toEqual(['p1', null, 'credits_taken', 100, '100']);
     expect(pool.client.release).toHaveBeenCalledTimes(1);
   });
 
-  test('a failed purchase rolls back, releases the client and rejects', async () => {
+  test('a failed take of credits rolls back, releases the client and rejects', async () => {
     const pool = createFakePool({
       onQuery: (sql) => {
         if (sql.startsWith('INSERT INTO credit_transactions')) {
@@ -68,7 +68,7 @@ describe('createPostgresStore', () => {
       },
     });
 
-    await expect(createPostgresStore(pool).recordPurchase('p1', 100)).rejects.toThrow('boom');
+    await expect(createPostgresStore(pool).recordCreditsTaken('p1', 100)).rejects.toThrow('boom');
     expect(statements(pool)).toContain('ROLLBACK');
     expect(statements(pool)).not.toContain('COMMIT');
     expect(pool.client.release).toHaveBeenCalledTimes(1);

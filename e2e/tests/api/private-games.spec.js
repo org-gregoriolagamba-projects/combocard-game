@@ -16,7 +16,7 @@ test.describe('Private Game Creation', () => {
   test.beforeEach(async ({ request }) => {
     creator = await registerPlayer(request, API_URL, 'PrivateCreator');
     
-    await request.post(`${API_URL}/api/players/${creator.id}/buy-credits`, {
+    await request.post(`${API_URL}/api/players/${creator.id}/take-credits`, {
       headers: creator.headers,
       data: { amount: 1000 },
     });
@@ -94,11 +94,11 @@ test.describe('Joining Games', () => {
     joiner = await registerPlayer(request, API_URL, 'JoinTestJoiner');
     
     // Add credits
-    await request.post(`${API_URL}/api/players/${creator.id}/buy-credits`, {
+    await request.post(`${API_URL}/api/players/${creator.id}/take-credits`, {
       headers: creator.headers,
       data: { amount: 1000 },
     });
-    await request.post(`${API_URL}/api/players/${joiner.id}/buy-credits`, {
+    await request.post(`${API_URL}/api/players/${joiner.id}/take-credits`, {
       headers: joiner.headers,
       data: { amount: 1000 },
     });
@@ -159,7 +159,7 @@ test.describe('Game Auto-Start', () => {
       players.push(await registerPlayer(request, API_URL, `AutoStartPlayer${i}_${Date.now()}`));
       
       // Add credits
-      await request.post(`${API_URL}/api/players/${players[i].id}/buy-credits`, {
+      await request.post(`${API_URL}/api/players/${players[i].id}/take-credits`, {
         headers: players[i].headers,
         data: { amount: 1000 },
       });
@@ -202,7 +202,7 @@ test.describe('Game Deck Management', () => {
   test.beforeEach(async ({ request }) => {
     creator = await registerPlayer(request, API_URL, 'DeckTestPlayer');
     
-    await request.post(`${API_URL}/api/players/${creator.id}/buy-credits`, {
+    await request.post(`${API_URL}/api/players/${creator.id}/take-credits`, {
       headers: creator.headers,
       data: { amount: 1000 },
     });

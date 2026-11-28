@@ -54,8 +54,8 @@ describe('translateServerError', () => {
   test('keeps the numbers of the messages that carry them', () => {
     expect(translateServerError('Game full (max 4 players)')).toBe('La partita è al completo: massimo 4 giocatori');
     expect(translateServerError('At least 2 players required')).toBe('Servono almeno 2 giocatori per iniziare');
-    expect(translateServerError('Maximum purchasable amount is 10000 credits'))
-      .toBe('Puoi aggiungere al massimo 10000 crediti per volta');
+    expect(translateServerError('Maximum credits per take is 10000'))
+      .toBe('Puoi prendere al massimo 10000 crediti per volta');
   });
 
   test.each([

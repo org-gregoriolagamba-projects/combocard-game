@@ -12,7 +12,7 @@ import {
   leaveGame,
 } from '../../src/controllers/game.controller.js';
 import { finishGame } from '../../src/services/game.service.js';
-import { registerPlayer, buyCredits, acceptRules } from '../../src/services/player.service.js';
+import { registerPlayer, takeCredits, acceptRules } from '../../src/services/player.service.js';
 import { createMemoryStore } from '../../src/db/store.js';
 
 const room = { emit: () => {}, socketsJoin: () => {}, socketsLeave: () => {} };
@@ -53,25 +53,25 @@ describe('credit settlement', () => {
     acceptRules(gameState, anna.id);
     carlo = registerPlayer(gameState, 'Carlo');
     acceptRules(gameState, carlo.id);
-    buyCredits(gameState, anna.id, 500);
-    buyCredits(gameState, carlo.id, 300);
+    takeCredits(gameState, anna.id, 500);
+    takeCredits(gameState, carlo.id, 300);
   });
 
   test('credits bought during a game survive the end of the game', async () => {
     const game = await newStartedGame();
-    buyCredits(gameState, anna.id, 50);
+    takeCredits(gameState, anna.id, 50);
     game.collezioniDistribuzione = { tris: 100, sequenza: 0, scopa: 0, napola: 0, combocard_reale: 0 };
 
     finishGame(game, game.id, io, gameState);
 
-    // 500 - 100 entry + 50 purchase + 50 share of the unclaimed prize
+    // 500 - 100 entry + 50 credits taken + 50 share of the unclaimed prize
     expect(anna.credits).toBe(500);
     expect(carlo.credits).toBe(250);
   });
 
   test('credits bought during a game survive leaving it', async () => {
     const game = await newStartedGame();
-    buyCredits(gameState, anna.id, 50);
+    takeCredits(gameState, anna.id, 50);
 
     await call(leaveGame, gameState, {
       params: { gameId: game.id },
@@ -112,7 +112,7 @@ describe('credit settlement', () => {
     const game = await newStartedGame();
     const late = registerPlayer(gameState, 'Late');
     acceptRules(gameState, late.id);
-    buyCredits(gameState, late.id, 200);
+    takeCredits(gameState, late.id, 200);
 
     await expect(call(joinGame, gameState, { params: { gameId: game.id }, playerId: late.id }))
       .rejects.toMatchObject({ statusCode: 400 });

@@ -14,7 +14,7 @@ import {
   startGame,
 } from '../../src/controllers/game.controller.js';
 import { acceptRules as acceptRulesHandler } from '../../src/controllers/player.controller.js';
-import { registerPlayer, buyCredits, acceptRules } from '../../src/services/player.service.js';
+import { registerPlayer, takeCredits, acceptRules } from '../../src/services/player.service.js';
 import { createMemoryStore } from '../../src/db/store.js';
 
 describe('rules confirmation', () => {
@@ -57,8 +57,8 @@ describe('rules confirmation', () => {
     anna = registerPlayer(gameState, 'Anna');
     bruno = registerPlayer(gameState, 'Bruno');
     acceptRules(gameState, anna.id);
-    buyCredits(gameState, anna.id, 500);
-    buyCredits(gameState, bruno.id, 500);
+    takeCredits(gameState, anna.id, 500);
+    takeCredits(gameState, bruno.id, 500);
 
     emitted = [];
     const roomFor = (room) => ({

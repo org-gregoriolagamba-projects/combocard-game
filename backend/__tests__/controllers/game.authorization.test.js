@@ -12,7 +12,7 @@ import {
   drawCard,
   leaveGame,
 } from '../../src/controllers/game.controller.js';
-import { registerPlayer, buyCredits, acceptRules } from '../../src/services/player.service.js';
+import { registerPlayer, takeCredits, acceptRules } from '../../src/services/player.service.js';
 import { createMemoryStore } from '../../src/db/store.js';
 
 const room = { emit: () => {}, socketsJoin: () => {}, socketsLeave: () => {} };
@@ -58,8 +58,8 @@ describe('game authorization', () => {
     acceptRules(gameState, anna.id);
     carlo = registerPlayer(gameState, 'Carlo');
     acceptRules(gameState, carlo.id);
-    buyCredits(gameState, anna.id, 500);
-    buyCredits(gameState, carlo.id, 500);
+    takeCredits(gameState, anna.id, 500);
+    takeCredits(gameState, carlo.id, 500);
   });
 
   test('the player in the body is ignored: a game is joined as the token owner', async () => {

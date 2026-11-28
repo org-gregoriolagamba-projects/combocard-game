@@ -56,7 +56,7 @@ export const acceptTermsSchema = Joi.object({
   version: Joi.string().max(32).required(),
 });
 
-export const buyCreditsSchema = Joi.object({
+export const takeCreditsSchema = Joi.object({
   amount: integer.min(1).required(),
 });
 
@@ -93,7 +93,7 @@ const pageQuery = {
 };
 
 // The history of the own credit movements: the types a player may see, a period, a page
-export const MOVEMENT_TYPES = ["initial", "purchase", "game_entry", "game_payout", "game_refund", "admin_adjustment", "account_closed"];
+export const MOVEMENT_TYPES = ["initial", "credits_taken", "game_entry", "game_payout", "game_refund", "admin_adjustment", "account_closed"];
 export const meMovementsQuerySchema = Joi.object({
   type: Joi.string().valid(...MOVEMENT_TYPES),
   from: Joi.date().iso(),

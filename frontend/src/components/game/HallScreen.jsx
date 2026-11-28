@@ -1,13 +1,13 @@
 /**
  * HallScreen Component
  * 
- * Main hall where players can view lobbies, buy credits, and create/join games.
+ * Main hall where players can view lobbies, take credits, and create/join games.
  */
 
 import React, { useState, useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { History, Plus, ShieldCheck } from "lucide-react";
-import { buyCredits, logout } from "../../store/slices/playerSlice";
+import { takeCredits, logout } from "../../store/slices/playerSlice";
 import { fetchLobby, createGame, joinGame, setGame, clearGame } from "../../store/slices/gameSlice";
 import { fetchSettings } from "../../store/slices/settingsSlice";
 import { setScreen, addToast } from "../../store/slices/uiSlice";
@@ -35,7 +35,7 @@ function HallScreen() {
   // The three numeric fields keep the text as typed: a number made of it would turn an empty field
   // into 0, and the field could never be cleared to type a new value
   const [creditiTesto, setCreditiTesto] = useState("");
-  const creditiDaAcquistare = numero(creditiTesto) || 0;
+  const creditiDaPrendere = numero(creditiTesto) || 0;
   const [showCreaPartita, setShowCreaPartita] = useState(false);
   // The fee and the players of a new game start from the settings of the server, as soon as they are there
   const [creditiRichiestiTesto, setCreditiRichiestiTesto] = useState("");
@@ -100,15 +100,15 @@ function HallScreen() {
   };
 
   // A double tap must not add the credits twice: the ref answers at once, the state would not
-  const handleAcquistaCrediti = async () => {
-    if (creditiDaAcquistare <= 0 || creditiDaAcquistare > 10000 || inFlight.current) {
+  const handlePrendiCrediti = async () => {
+    if (creditiDaPrendere <= 0 || creditiDaPrendere > 10000 || inFlight.current) {
       return;
     }
 
     inFlight.current = true;
     try {
-      await dispatch(buyCredits({ playerId, amount: creditiDaAcquistare })).unwrap();
-      dispatch(addToast({ message: `Aggiunti ${creditiDaAcquistare} crediti!`, type: "success" }));
+      await dispatch(takeCredits({ playerId, amount: creditiDaPrendere })).unwrap();
+      dispatch(addToast({ message: `Aggiunti ${creditiDaPrendere} crediti!`, type: "success" }));
       setShowCassa(false);
     } catch (error) {
       dispatch(addToast({ message: error || "Non sono riuscito ad aggiungere i crediti", type: "error" }));
@@ -373,7 +373,7 @@ function HallScreen() {
               <button
                 key={amount}
                 type="button"
-                onClick={() => setCreditiTesto(String(Math.min(10000, creditiDaAcquistare + amount)))}
+                onClick={() => setCreditiTesto(String(Math.min(10000, creditiDaPrendere + amount)))}
                 className="min-h-[44px] rounded-lg border-2 border-linea-forte bg-notte-700 py-2 text-sm font-bold text-testo transition hover:bg-notte-600"
               >
                 +{amount}
@@ -388,11 +388,11 @@ function HallScreen() {
             Azzera
           </button>
           <Button
-            onClick={handleAcquistaCrediti}
-            disabled={creditiDaAcquistare <= 0}
+            onClick={handlePrendiCrediti}
+            disabled={creditiDaPrendere <= 0}
             className="w-full"
           >
-            {creditiDaAcquistare > 0 ? `Aggiungi ${creditiDaAcquistare} crediti` : "Scegli un importo"}
+            {creditiDaPrendere > 0 ? `Aggiungi ${creditiDaPrendere} crediti` : "Scegli un importo"}
           </Button>
         </div>
       </Modal>

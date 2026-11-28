@@ -57,21 +57,21 @@ export function getPlayer(gameState, playerId) {
 }
 
 /**
- * Buy credits for a player
+ * Take game credits (play money) for a player
  * @param {Object} gameState - Global game state
  * @param {string} playerId - Player ID
  * @param {number} amount - Amount to add
  * @returns {Object} Updated player
  */
-export function buyCredits(gameState, playerId, amount) {
+export function takeCredits(gameState, playerId, amount) {
   const player = getPlayer(gameState, playerId);
 
   if (!Number.isInteger(amount) || amount <= 0) {
     throw new AppError("Invalid amount", 400);
   }
 
-  if (amount > config.maxCreditsPerPurchase) {
-    throw new AppError(`Maximum purchasable amount is ${config.maxCreditsPerPurchase} credits`, 400);
+  if (amount > config.maxCreditsPerTake) {
+    throw new AppError(`Maximum credits per take is ${config.maxCreditsPerTake}`, 400);
   }
 
   player.credits += amount;

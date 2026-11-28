@@ -31,7 +31,7 @@ test.describe('Deletion of one\'s own account', () => {
   test('with the password the account is gone: no login, no token, no refresh, and the name is free', async () => {
     const context = await playwrightRequest.newContext();
     const player = await registerPlayer(context, API_URL, 'Eliminato');
-    await context.post(`${API_URL}/api/players/${player.id}/buy-credits`, { headers: player.headers, data: { amount: 200 } });
+    await context.post(`${API_URL}/api/players/${player.id}/take-credits`, { headers: player.headers, data: { amount: 200 } });
 
     const response = await remove(context, player, { password: PASSWORD });
 
@@ -47,7 +47,7 @@ test.describe('Deletion of one\'s own account', () => {
 
   test('a player who is in a game cannot, and can when they have left', async ({ request }) => {
     const player = await registerPlayer(request, API_URL, 'Giocatore');
-    await request.post(`${API_URL}/api/players/${player.id}/buy-credits`, { headers: player.headers, data: { amount: 500 } });
+    await request.post(`${API_URL}/api/players/${player.id}/take-credits`, { headers: player.headers, data: { amount: 500 } });
     const created = await request.post(`${API_URL}/api/games`, { headers: player.headers, data: { requiredCredits: 100, maxPlayers: 4 } });
     const { gameId } = (await created.json()).data;
     await request.post(`${API_URL}/api/games/${gameId}/join`, { headers: player.headers });

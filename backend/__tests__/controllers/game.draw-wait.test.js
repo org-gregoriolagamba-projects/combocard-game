@@ -15,7 +15,7 @@ import {
   startGame,
   startJollyChoice,
 } from '../../src/controllers/game.controller.js';
-import { registerPlayer, buyCredits, acceptRules } from '../../src/services/player.service.js';
+import { registerPlayer, takeCredits, acceptRules } from '../../src/services/player.service.js';
 import { legacySettings } from '../../src/services/settings.service.js';
 import { createMemoryStore } from '../../src/db/store.js';
 
@@ -58,7 +58,7 @@ describe('the wait between draws, drawn by the creator', () => {
     carlo = registerPlayer(gameState, 'Carlo');
     for (const p of [anna, carlo]) {
       acceptRules(gameState, p.id);
-      buyCredits(gameState, p.id, 500);
+      takeCredits(gameState, p.id, 500);
     }
     const room = { emit: () => {}, socketsJoin: () => {}, socketsLeave: () => {} };
     io = { to: () => room, in: () => room };

@@ -78,18 +78,18 @@ export const acceptRules = asyncHandler(async (req, res) => {
 });
 
 /**
- * Buy credits for a player
- * POST /api/players/:playerId/buy-credits
+ * Take game credits (play money) for a player
+ * POST /api/players/:playerId/take-credits
  */
-export const buyCredits = asyncHandler(async (req, res) => {
+export const takeCredits = asyncHandler(async (req, res) => {
   const { amount } = req.body;
   playerService.assertTermsAccepted(playerService.getPlayer(req.gameState, req.params.playerId));
-  const player = playerService.buyCredits(req.gameState, req.params.playerId, amount);
+  const player = playerService.takeCredits(req.gameState, req.params.playerId, amount);
 
   try {
-    await req.store.recordPurchase(player.id, amount);
+    await req.store.recordCreditsTaken(player.id, amount);
   } catch (err) {
-    console.error(`❌ Could not save purchase for player ${player.id}: ${err.message}`);
+    console.error(`❌ Could not save the credits taken by player ${player.id}: ${err.message}`);
     player.credits -= amount;
     throw new AppError(STORAGE_UNAVAILABLE, 503);
   }
@@ -97,5 +97,5 @@ export const buyCredits = asyncHandler(async (req, res) => {
   sendSuccess(res, {
     success: true,
     credits: player.credits,
-  }, "Credits purchased successfully");
+  }, "Credits taken successfully");
 });

@@ -15,7 +15,7 @@ import {
   claimCollection,
   useJolly,
 } from '../../src/controllers/game.controller.js';
-import { registerPlayer, buyCredits, acceptRules } from '../../src/services/player.service.js';
+import { registerPlayer, takeCredits, acceptRules } from '../../src/services/player.service.js';
 import { createMemoryStore } from '../../src/db/store.js';
 import { playerRoom } from '../../src/sockets/index.js';
 
@@ -72,8 +72,8 @@ describe('game visibility', () => {
     acceptRules(gameState, anna.id);
     carlo = registerPlayer(gameState, 'Carlo');
     acceptRules(gameState, carlo.id);
-    buyCredits(gameState, anna.id, 500);
-    buyCredits(gameState, carlo.id, 500);
+    takeCredits(gameState, anna.id, 500);
+    takeCredits(gameState, carlo.id, 500);
 
     emitted = [];
     const roomFor = (room) => ({

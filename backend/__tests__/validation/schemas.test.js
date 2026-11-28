@@ -10,7 +10,7 @@ import {
   adminAnnouncementSchema,
   adminMaintenanceSchema,
   loginSchema,
-  buyCreditsSchema,
+  takeCreditsSchema,
   createGameSchema,
   claimCollectionSchema,
   useJollySchema,
@@ -145,13 +145,13 @@ describe('loginSchema', () => {
   );
 });
 
-describe('buyCreditsSchema', () => {
+describe('takeCreditsSchema', () => {
   test('accepts a positive integer', () => {
-    expect(isValid(buyCreditsSchema, { amount: 100 })).toBe(true);
+    expect(isValid(takeCreditsSchema, { amount: 100 })).toBe(true);
   });
 
   test.each([[{}], [{ amount: 0 }], [{ amount: -5 }], [{ amount: 1.5 }], [{ amount: '5' }]])('rejects %j', (body) => {
-    expect(isValid(buyCreditsSchema, body)).toBe(false);
+    expect(isValid(takeCreditsSchema, body)).toBe(false);
   });
 });
 
@@ -235,7 +235,7 @@ describe('validate middleware', () => {
   test('passes a 400 error to next for an invalid body', () => {
     const next = jest.fn();
 
-    validate(buyCreditsSchema)({ body: { amount: 'x' } }, {}, next);
+    validate(takeCreditsSchema)({ body: { amount: 'x' } }, {}, next);
 
     expect(next.mock.calls[0][0]).toMatchObject({ statusCode: 400 });
   });
