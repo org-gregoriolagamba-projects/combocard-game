@@ -36,8 +36,9 @@ function InformativaScreen() {
             apre una partita in attesa, chiunque sia nella hall.
           </li>
           <li>
-            L&apos;<strong>indirizzo e-mail</strong> che dai alla registrazione e se lo cambi: serve a verificare l&apos;account e a
-            recuperare la password. Ti mandiamo un codice di verifica e, una volta verificato, puoi usarlo per recuperare l&apos;accesso.
+            L&apos;<strong>indirizzo e-mail</strong> che dai alla registrazione e se lo cambi: serve a verificare l&apos;account e,
+            quando sarà disponibile, a recuperare la password. Ti mandiamo un codice di verifica; una volta verificato,
+            l&apos;indirizzo servirà per recuperare l&apos;accesso.
             Gli altri giocatori non lo vedono mai, e per l&apos;amministrazione compare solo in forma parziale (per esempio a***@gmail.com).
           </li>
           <li>
@@ -80,7 +81,7 @@ function InformativaScreen() {
       <Sezione titolo="Perché e su quale base">
         <ul>
           <li>
-            <strong>Per darti il servizio</strong> (creare l&apos;account, farti giocare, tenere i crediti, verificare l&apos;e-mail e recuperare la password): è necessario per
+            <strong>Per darti il servizio</strong> (creare l&apos;account, farti giocare, tenere i crediti, verificare l&apos;e-mail e, quando sarà disponibile, recuperare la password): è necessario per
             eseguire i termini d&apos;uso che accetti (art. 6.1.b GDPR). Senza questi dati non possiamo offrirti il gioco.
           </li>
           <li>
@@ -97,7 +98,8 @@ function InformativaScreen() {
           <li>L&apos;<strong>indirizzo e-mail</strong>, finché c&apos;è l&apos;account: se lo elimini, se ne va con lui.</li>
           <li>
             I <strong>codici di verifica</strong> mandati per e-mail: li teniamo solo come impronta cifrata, valgono 10 minuti, si
-            cancellano quando li usi e, se scadono, alla successiva operazione che li riguarda o quando elimini l&apos;account.
+            cancellano quando li usi e, se scadono, alla successiva operazione che li riguarda o quando elimini l&apos;account. Il
+            messaggio con il codice passa da Resend (vedi «A chi li comunichiamo»), che può tenerlo nei suoi registri per un tempo che non dichiara.
           </li>
           <li>
             Quando un account viene eliminato cancelliamo il nome utente, la password e le sessioni, e il tuo nome diventa

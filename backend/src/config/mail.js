@@ -29,6 +29,8 @@ export function loadMailConfig(env = process.env, nodeEnv = config.nodeEnv) {
     codeTtlMinutes: integer(env.EMAIL_CODE_TTL_MINUTES, 10),
     codeMaxAttempts: integer(env.EMAIL_CODE_MAX_ATTEMPTS, 5),
     codeResendSeconds: integer(env.EMAIL_CODE_RESEND_SECONDS, 60),
+    // How many codes an address can receive in an hour, from any account: nobody can fill a mailbox
+    codeMaxPerAddress: integer(env.EMAIL_CODE_MAX_PER_ADDRESS, 3),
   };
 }
 
@@ -42,6 +44,7 @@ const mailConfig = loadMailConfig({
   EMAIL_CODE_TTL_MINUTES: process.env.EMAIL_CODE_TTL_MINUTES,
   EMAIL_CODE_MAX_ATTEMPTS: process.env.EMAIL_CODE_MAX_ATTEMPTS,
   EMAIL_CODE_RESEND_SECONDS: process.env.EMAIL_CODE_RESEND_SECONDS,
+  EMAIL_CODE_MAX_PER_ADDRESS: process.env.EMAIL_CODE_MAX_PER_ADDRESS,
 });
 
 /**

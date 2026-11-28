@@ -41,7 +41,7 @@ Ogni account ha un'e-mail, obbligatoria alla registrazione. Serve a verificare l
 - **Cosa non esce mai:** né il codice né l'indirizzo compaiono nei log, nel registro (`email_verified` e `email_changed` dicono solo che è successo, e se c'era un indirizzo e se era verificato), negli errori o negli eventi in tempo reale. Le risposte che portano l'indirizzo o riguardano un codice hanno `Cache-Control: no-store`. L'admin vede l'indirizzo **mascherato** (`a***@gmail.com`) e se è verificato.
 - **Risposta del giocatore:** le sessioni (registrazione, accesso, rinnovo, cambio password) e le route sopra hanno `email: { address, verified, codeSent? } | null`, accanto al ruolo; è l'indirizzo di chi chiede.
 - **Eliminazione dell'account:** cancella l'indirizzo con l'account e i codici nella stessa transazione.
-- **Limite noto:** la registrazione con un indirizzo già verificato da un altro account risponde `409`, quindi rivela che quell'indirizzo ha un account (lo limita `strictLimiter`). Il recupero della password risponderà invece in modo identico per indirizzi che esistono e non esistono.
+- **Limite noto:** la registrazione con un indirizzo già verificato da un altro account risponde `409`, quindi rivela che quell'indirizzo ha un account (lo limita `strictLimiter`); lo stesso vale per `PUT /api/auth/email` e per `POST /api/auth/email/code`. Il recupero della password risponderà invece in modo identico per indirizzi che esistono e non esistono.
 
 ### Password provvisoria
 
@@ -84,7 +84,7 @@ Se arriva un token già sostituito da più di 10 secondi, forse è stato rubato:
 
 - **Nome utente:** da 3 a 30 caratteri tra lettere, numeri, spazi e `_ . -`. Maiuscole e minuscole contano come lo stesso nome.
 - **Password:** da 8 a 128 caratteri, salvata con argon2id.
-- **Tentativi:** al massimo 10 registrazioni e 10 login falliti al minuto per indirizzo IP. Le route dell'e-mail contano **per giocatore**: 10 invii all'ora (`PUT /email` e `/email/code`) e 10 verifiche al minuto (`/email/verify`), oltre a quanto sotto.
+- **Tentativi:** al massimo 10 registrazioni e 10 login falliti al minuto per indirizzo IP. Le route dell'e-mail contano **per giocatore**: 10 invii all'ora (`PUT /email` e `/email/code`) e 10 verifiche al minuto (`/email/verify`), oltre a quanto sotto. In più un **indirizzo** riceve al massimo 3 codici all'ora (`EMAIL_CODE_MAX_PER_ADDRESS`), da qualunque account: gli indirizzi non verificati non sono unici, e senza questo limite un estraneo potrebbe riempire la casella di un altro e consumare la quota di Resend. Oltre il limite la registrazione e il cambio di indirizzo riescono con `codeSent: false`, e `POST /email/code` risponde `429` con `retryAfter` (il contatore sta in memoria: un riavvio lo azzera).
 
 Tutte le route di `/api/games` e `/api/players` richiedono il token. In particolare:
 

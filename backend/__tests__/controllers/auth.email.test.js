@@ -12,6 +12,7 @@ import { createMemoryStore } from '../../src/db/store.js';
 import mailConfig from '../../src/config/mail.js';
 import { clearOutbox, getOutbox } from '../../src/services/mail.service.js';
 import { hashPassword } from '../../src/services/auth.service.js';
+import { recipientLimiter } from '../../src/services/emailCode.service.js';
 
 const PASSWORD = 'correct horse';
 const ANNA = 'anna@example.com';
@@ -68,6 +69,7 @@ describe('e-mail of the account', () => {
       doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask'],
     });
     mailConfig.provider = 'memory';
+    recipientLimiter.reset();
     clearOutbox();
     ctx = createContext();
     errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
@@ -132,6 +134,53 @@ describe('e-mail of the account', () => {
       await signUp(ctx);
 
       expect(JSON.stringify(errorSpy.mock.calls)).not.toContain(ANNA);
+    });
+  });
+
+  describe('an address cannot be flooded with codes', () => {
+    test('after the third code in an hour to the same address nothing is sent, and the account is still created', async () => {
+      for (const username of ['Uno', 'Due', 'Tre']) {
+        await signUp(ctx, { username });
+      }
+
+      const fourth = await signUp(ctx, { username: 'Quattro' });
+
+      expect(fourth.status).toBe(201);
+      expect(fourth.data.email).toEqual({ address: ANNA, verified: false, codeSent: false });
+      expect(getOutbox(ANNA)).toHaveLength(3);
+    });
+
+    test('asking for another code once the address is at its limit is a 429 with retryAfter', async () => {
+      const first = await signUp(ctx, { username: 'Uno' });
+      await signUp(ctx, { username: 'Due' });
+      await signUp(ctx, { username: 'Tre' });
+      jest.setSystemTime(new Date('2026-12-01T10:02:00Z'));
+
+      const failure = await ctx.call(requestEmailCode, { auth: asPlayer(first) }).catch((err) => err);
+
+      expect(failure).toMatchObject({ statusCode: 429 });
+      expect(failure.retryAfter).toBeGreaterThan(0);
+      expect(getOutbox(ANNA)).toHaveLength(3);
+    });
+
+    test('changing to an address at its limit saves it and says that no code was sent', async () => {
+      const session = asPlayer(await signUp(ctx, { username: 'Uno', email: 'uno@example.com' }));
+      for (const username of ['Due', 'Tre', 'Quattro']) {
+        await signUp(ctx, { username, email: 'busy@example.com' });
+      }
+
+      const res = await ctx.call(setEmail, { auth: session, body: { email: 'busy@example.com', password: PASSWORD } });
+
+      expect(res.data.email).toEqual({ address: 'busy@example.com', verified: false, codeSent: false });
+    });
+
+    test('someone who registered with an address that its owner has verified since cannot keep sending codes to it', async () => {
+      const squatter = asPlayer(await signUp(ctx, { username: 'Squatter' }));
+      const owner = asPlayer(await signUp(ctx, { username: 'Owner' }));
+      await ctx.call(verifyEmail, { auth: owner, body: { code: lastCode(ANNA) } });
+      jest.setSystemTime(new Date('2026-12-01T10:02:00Z'));
+
+      await expect(ctx.call(requestEmailCode, { auth: squatter })).rejects.toMatchObject({ statusCode: 409, message: 'Email already in use' });
     });
   });
 

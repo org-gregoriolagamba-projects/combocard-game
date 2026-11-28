@@ -4,7 +4,8 @@
  * The code is 6 digits; the server keeps only its hash. The message that carries it says nothing else.
  */
 
-import { generateCode, hashCode, codesEqual, buildVerificationMessage } from '../../src/services/emailCode.service.js';
+import { jest } from '@jest/globals';
+import { generateCode, hashCode, codesEqual, buildVerificationMessage, createRecipientLimiter } from '../../src/services/emailCode.service.js';
 
 describe('generateCode', () => {
   test('keeps the leading zeros', () => {
@@ -71,5 +72,58 @@ describe('buildVerificationMessage', () => {
   test('has no link, no money and nothing else of the account', () => {
     expect(text).not.toMatch(/http|www\.|euro|€/i);
     expect(text.split('\n').filter(Boolean).length).toBeLessThanOrEqual(4);
+  });
+});
+
+describe('createRecipientLimiter', () => {
+  const HOUR = 3600 * 1000;
+
+  test('lets an address have its codes up to the maximum in an hour, then says how long to wait', () => {
+    const limiter = createRecipientLimiter({ max: 3, windowMs: HOUR });
+
+    expect(limiter.take('a@example.com', 0)).toEqual({ allowed: true });
+    expect(limiter.take('a@example.com', 1000)).toEqual({ allowed: true });
+    expect(limiter.take('a@example.com', 2000)).toEqual({ allowed: true });
+    expect(limiter.take('a@example.com', 3000)).toEqual({ allowed: false, retryAfter: 3597 });
+  });
+
+  test('the refused tries do not count, and the window slides', () => {
+    const limiter = createRecipientLimiter({ max: 2, windowMs: HOUR });
+    limiter.take('a@example.com', 0);
+    limiter.take('a@example.com', 10 * 60 * 1000);
+
+    expect(limiter.take('a@example.com', 20 * 60 * 1000).allowed).toBe(false);
+    expect(limiter.take('a@example.com', 20 * 60 * 1000).allowed).toBe(false);
+    // the first one is out of the hour: one place is free again, only one
+    expect(limiter.take('a@example.com', HOUR + 1000).allowed).toBe(true);
+    expect(limiter.take('a@example.com', HOUR + 2000).allowed).toBe(false);
+  });
+
+  test('every address has its own count, whatever the case', () => {
+    const limiter = createRecipientLimiter({ max: 1, windowMs: HOUR });
+
+    expect(limiter.take('a@example.com', 0).allowed).toBe(true);
+    expect(limiter.take('A@Example.com', 1).allowed).toBe(false);
+    expect(limiter.take('b@example.com', 2).allowed).toBe(true);
+  });
+
+  test('forgets the addresses that have no code in the window, so that it does not grow without end', () => {
+    const limiter = createRecipientLimiter({ max: 1, windowMs: HOUR });
+    for (let i = 0; i < 50; i++) {
+      limiter.take(`user${i}@example.com`, 0);
+    }
+
+    limiter.take('late@example.com', 2 * HOUR);
+
+    expect(limiter.size()).toBe(1);
+  });
+
+  test('reset empties it', () => {
+    const limiter = createRecipientLimiter({ max: 1, windowMs: HOUR });
+    limiter.take('a@example.com', 0);
+
+    limiter.reset();
+
+    expect(limiter.take('a@example.com', 1).allowed).toBe(true);
   });
 });

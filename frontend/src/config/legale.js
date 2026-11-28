@@ -55,7 +55,7 @@ export const LEGALE = {
       ruolo: "invio dei messaggi con i codici di verifica",
       // Its documentation (28/11/2026): the region chosen decides where the messages are sent from, not where
       // the data are kept: account data, metadata, logs and API records stay in the United States
-      dove: "i metadati, i log e i registri restano negli Stati Uniti anche con la regione UE",
+      dove: "i metadati, i log e i registri restano negli Stati Uniti anche con la regione UE, e Resend non dichiara per quanto tempo li conserva",
       fuoriSee: true,
       documento: "https://resend.com/legal/dpa",
     },

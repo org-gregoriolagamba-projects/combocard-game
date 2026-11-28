@@ -16,6 +16,7 @@ describe('loadMailConfig', () => {
       codeTtlMinutes: 10,
       codeMaxAttempts: 5,
       codeResendSeconds: 60,
+      codeMaxPerAddress: 3,
     });
   });
 

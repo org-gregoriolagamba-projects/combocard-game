@@ -295,6 +295,8 @@ export const requestEmailCode = asyncHandler(async (req, res) => {
   if (!account?.email || account.emailVerified) {
     throw new AppError("There is no e-mail to verify", 409);
   }
+  // Another account may have verified the address since: the codes would only end in a 409
+  await assertEmailFree(req.store, account.email, playerId);
 
   let result;
   try {
@@ -303,7 +305,7 @@ export const requestEmailCode = asyncHandler(async (req, res) => {
     console.error(`❌ Could not issue the verification code of player ${playerId}: ${err.message}`);
     throw new AppError(STORAGE_UNAVAILABLE, 503);
   }
-  if (!result.sent && result.reason === "cooldown") {
+  if (!result.sent && (result.reason === "cooldown" || result.reason === "recipient")) {
     throw Object.assign(new AppError("Please wait before asking for another code", 429), { retryAfter: result.retryAfter });
   }
   if (!result.sent) {

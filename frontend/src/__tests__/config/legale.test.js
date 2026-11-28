@@ -31,6 +31,7 @@ describe('LEGALE', () => {
     });
     expect(byName.Resend.ruolo).toMatch(/codici di verifica/);
     expect(byName.Resend.dove).toMatch(/restano negli Stati Uniti anche con la regione UE/);
+    expect(byName.Resend.dove).toMatch(/non dichiara/);
     expect(byName.OVHcloud).toMatchObject({ societa: 'OVH S.r.l.', paese: 'Italia', fuoriSee: false });
     // Its DPA (17.10.2025, 6.2-6.4): group companies may process from outside the EEA, under the standard clauses
     expect(byName.OVHcloud.dove).toMatch(/fuori dallo Spazio economico europeo/);

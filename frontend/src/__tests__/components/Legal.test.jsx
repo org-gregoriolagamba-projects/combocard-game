@@ -238,6 +238,8 @@ describe('InformativaScreen', () => {
 
       const item = within(section('Quali dati trattiamo')).getByText(/indirizzo e-mail/).closest('li');
       expect(item).toHaveTextContent(/verificare l'account/);
+      // The recovery of the password is the next activity: the notice must not promise it as if it existed
+      expect(item).toHaveTextContent(/quando sarà disponibile/);
       expect(item).toHaveTextContent(/recuperare la password/);
       expect(item).toHaveTextContent(/codice di verifica/);
     });
@@ -245,7 +247,9 @@ describe('InformativaScreen', () => {
     test('is among the things done to give the service', () => {
       open();
 
-      expect(within(section('Perché e su quale base')).getByText(/verificare l'e-mail e recuperare la password/)).toBeInTheDocument();
+      expect(
+        within(section('Perché e su quale base')).getByText(/verificare l'e-mail e, quando sarà disponibile, recuperare la password/),
+      ).toBeInTheDocument();
     });
 
     test('is kept while the account exists, and the codes live 10 minutes and are kept only as a hash', () => {
@@ -256,6 +260,15 @@ describe('InformativaScreen', () => {
       const codes = within(tempi).getByText(/codici di verifica/).closest('li');
       expect(codes).toHaveTextContent(/10 minuti/);
       expect(codes).toHaveTextContent(/impronta cifrata/);
+    });
+
+    test('says that the message with the code passes through Resend, which keeps it for a time it does not declare', () => {
+      open();
+
+      const codes = within(section('Per quanto tempo li conserviamo')).getByText(/codici di verifica/).closest('li');
+      expect(codes).toHaveTextContent(/messaggio con il codice/);
+      expect(codes).toHaveTextContent(/Resend/);
+      expect(codes).toHaveTextContent(/non dichiara/);
     });
 
     test('the provider that sends it is listed outside the Area, with its document', () => {
