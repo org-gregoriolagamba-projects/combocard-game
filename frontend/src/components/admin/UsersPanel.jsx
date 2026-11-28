@@ -189,6 +189,11 @@ function UsersPanel({ onForbidden }) {
                           {user.inGame && <span className={`${tag} bg-notte-600 text-testo`}>In partita</span>}
                         </p>
                         <p className="text-sm tabular-nums text-testo-2">{`${user.credits} crediti`}</p>
+                        <p className="text-sm text-testo-2 [overflow-wrap:anywhere]">
+                          {user.email === null || user.email === undefined
+                            ? "Nessuna e-mail"
+                            : `${user.emailVerified ? "E-mail verificata" : "E-mail non verificata"}: ${user.email}`}
+                        </p>
                       </div>
                       <div className="flex flex-wrap gap-2">
                         <button

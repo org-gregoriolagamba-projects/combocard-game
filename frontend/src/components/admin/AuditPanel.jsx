@@ -35,6 +35,10 @@ export function frase(e) {
   if (e.action === "role_changed") {
     return `${chi} ha reso ${e.details.to === "admin" ? "admin" : "giocatore"} ${bersaglio}`;
   }
+  if (e.action === "email_verified" || e.action === "email_changed") {
+    const verbo = e.action === "email_verified" ? "verificato" : "cambiato";
+    return `${chi} ha ${verbo} ${suSeStesso ? "la propria e-mail" : `l'e-mail di ${bersaglio}`}`;
+  }
   if (e.action === "username_changed") {
     return `${chi} ha cambiato il nome di ${e.details.from} in ${e.details.to}`;
   }

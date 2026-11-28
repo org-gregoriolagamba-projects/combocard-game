@@ -11,6 +11,7 @@ import { generateTemporaryPassword, hashPassword, normalizeUsername } from "./au
 import { activeGameOf } from "./game.service.js";
 import { GAME_STATUS } from "../config/constants.js";
 import { INSUFFICIENT_CREDITS, INVALID_ROLE, LAST_ADMIN, USERNAME_TAKEN } from "../db/store.js";
+import { maskEmail } from "../utils/email.utils.js";
 
 const STORAGE_UNAVAILABLE = "Storage temporarily unavailable, please try again";
 
@@ -37,6 +38,9 @@ const userView = (account, gameState) => ({
   createdAt: account.createdAt,
   suspended: account.suspended,
   inGame: activeGameOf(gameState, account.playerId) !== null,
+  // The admin sees that there is an address and whether it is verified, never the address itself
+  email: maskEmail(account.email),
+  emailVerified: Boolean(account.emailVerified),
 });
 
 /**
