@@ -200,7 +200,7 @@ describeWithDb('PostgreSQL store', () => {
 
     test('getAccount gives the account as the admin area shows it, without the password hash, or null', async () => {
       await expect(store.getAccount('p2')).resolves.toEqual({
-        playerId: 'p2', username: 'Carlo Rossi', role: 'player', createdAt: expect.any(Date), suspended: false,
+        playerId: 'p2', username: 'Carlo Rossi', role: 'player', createdAt: expect.any(Date), suspended: false, email: null, emailVerified: false,
       });
       await expect(store.getAccount('ghost')).resolves.toBeNull();
     });
@@ -211,7 +211,7 @@ describeWithDb('PostgreSQL store', () => {
 
         expect(total).toBe(4);
         expect(items.map((a) => a.username)).toEqual(['Anna', 'Anna Maria', 'Carlo Rossi', 'Dario']);
-        expect(items[0]).toEqual({ playerId: 'p1', username: 'Anna', role: 'player', createdAt: expect.any(Date), suspended: false });
+        expect(items[0]).toEqual({ playerId: 'p1', username: 'Anna', role: 'player', createdAt: expect.any(Date), suspended: false, email: null, emailVerified: false });
         expect(JSON.stringify(items)).not.toMatch(/hash/);
       });
 

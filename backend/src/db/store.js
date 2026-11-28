@@ -12,6 +12,7 @@
  * it stays pending and is retried.
  */
 
+import { timingSafeEqual } from "crypto";
 import { ACCOUNT_ROLES } from "../config/constants.js";
 import { GAME_SETTING_KEYS, GAME_SETTING_LIMITS, checkGameSettings, defaultGameSettings } from "../config/gameSettings.js";
 
@@ -141,7 +142,35 @@ const authView = (account) => ({
   suspended: Boolean(account.suspendedAt),
   sessionVersion: account.sessionVersion,
   mustChangePassword: Boolean(account.mustChangePassword),
+  email: account.email ?? null,
+  emailVerified: Boolean(account.emailVerifiedAt),
 });
+
+// The purposes of the codes sent by e-mail. Only the verification of the address is handled so far
+const EMAIL_CODE_PURPOSES = ["verify_email", "password_reset"];
+
+/**
+ * Compare two hashes of a code in constant time
+ * @param {string} a - A hash
+ * @param {string} b - Another hash
+ * @returns {boolean} True if they are the same
+ */
+function sameCodeHash(a, b) {
+  const left = Buffer.from(String(a));
+  const right = Buffer.from(String(b));
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
+/**
+ * The verification of an address is the only purpose that this store handles
+ * @param {string} purpose - Purpose of the code
+ * @throws {TypeError} For any other purpose
+ */
+function assertVerificationPurpose(purpose) {
+  if (purpose !== "verify_email") {
+    throw new TypeError(`A code to ${purpose} is not handled here`);
+  }
+}
 
 /**
  * Replace the name of a player wherever a game state names them: an object with the id of the player
@@ -248,13 +277,29 @@ export function createMemoryStore({ drawCooldownSeconds } = {}) {
   const refreshTokens = new Map();
   const audit = [];
 
-  const toProfile = ({ playerId, username, role, createdAt, suspendedAt }) => ({
+  const toProfile = ({ playerId, username, role, createdAt, suspendedAt, email, emailVerifiedAt }) => ({
     playerId,
     username,
     role,
     createdAt,
     suspended: Boolean(suspendedAt),
+    email: email ?? null,
+    emailVerified: Boolean(emailVerifiedAt),
   });
+  // The codes sent by e-mail: one for each account and purpose, kept as a hash
+  const emailCodes = new Map();
+  const emailCodeKey = (playerId, purpose) => `${playerId}:${purpose}`;
+  const accountOf = (playerId) => [...accounts.values()].find((a) => a.playerId === playerId);
+  const deleteStaleCodes = (olderThanSeconds) => {
+    let removed = 0;
+    for (const [key, code] of emailCodes) {
+      if (Date.now() - code.expiresAt.getTime() > olderThanSeconds * 1000) {
+        emailCodes.delete(key);
+        removed += 1;
+      }
+    }
+    return removed;
+  };
   const activeAdmins = () => [...accounts.values()].filter((a) => a.role === "admin" && !a.suspendedAt);
   const revokeTokensOf = (playerId) => {
     for (const token of refreshTokens.values()) {
@@ -280,7 +325,7 @@ export function createMemoryStore({ drawCooldownSeconds } = {}) {
     enabled: false,
     loadState: async () => ({ players: {}, games: {} }),
     createPlayer: async () => {},
-    async createAccount(player, { username, usernameKey, passwordHash }) {
+    async createAccount(player, { username, usernameKey, passwordHash, email = null }) {
       if (accounts.has(usernameKey)) {
         throw usernameTakenError();
       }
@@ -289,6 +334,8 @@ export function createMemoryStore({ drawCooldownSeconds } = {}) {
         username: username ?? usernameKey,
         usernameKey,
         passwordHash,
+        email,
+        emailVerifiedAt: null,
         role: "player",
         createdAt: new Date(),
         suspendedAt: null,
@@ -379,6 +426,65 @@ export function createMemoryStore({ drawCooldownSeconds } = {}) {
       pushAudit(actor, "password_reset", playerId, { reason: reason.trim() });
       return { playerId };
     },
+    async emailTaken(email, { exceptPlayerId = null } = {}) {
+      return [...accounts.values()].some((a) => a.emailVerifiedAt && a.email === email && a.playerId !== exceptPlayerId);
+    },
+    async setAccountEmail(playerId, email, { actor } = {}) {
+      assertActor(actor);
+      const account = accountOf(playerId);
+      if (!account) {
+        return null;
+      }
+      if (account.email === email) {
+        return { email, changed: false };
+      }
+      const details = { hadEmail: Boolean(account.email), wasVerified: Boolean(account.emailVerifiedAt) };
+      Object.assign(account, { email, emailVerifiedAt: null });
+      emailCodes.delete(emailCodeKey(playerId, "verify_email"));
+      pushAudit(actor, "email_changed", playerId, details);
+      return { email, changed: true };
+    },
+    async issueEmailCode(playerId, purpose, { email, codeHash, ttlSeconds, cooldownSeconds }) {
+      if (!accountOf(playerId)) {
+        return null;
+      }
+      deleteStaleCodes(24 * 3600);
+      const key = emailCodeKey(playerId, purpose);
+      const previous = emailCodes.get(key);
+      const elapsed = previous ? (Date.now() - previous.createdAt.getTime()) / 1000 : Infinity;
+      if (elapsed < cooldownSeconds) {
+        return { issued: false, retryAfter: Math.ceil(cooldownSeconds - elapsed) };
+      }
+      const expiresAt = new Date(Date.now() + ttlSeconds * 1000);
+      emailCodes.set(key, { email, codeHash, attempts: 0, expiresAt, createdAt: new Date() });
+      return { issued: true, expiresAt };
+    },
+    async verifyEmailCode(playerId, purpose, { codeHash, maxAttempts, actor } = {}) {
+      assertVerificationPurpose(purpose);
+      assertActor(actor);
+      const key = emailCodeKey(playerId, purpose);
+      const code = emailCodes.get(key);
+      const account = accountOf(playerId);
+      if (!code || !account || code.expiresAt <= new Date() || code.attempts >= maxAttempts) {
+        return { status: "invalid" };
+      }
+      // The try counts even if the code is wrong
+      code.attempts += 1;
+      if (!sameCodeHash(code.codeHash, codeHash) || account.email !== code.email) {
+        return { status: "invalid" };
+      }
+      if (await this.emailTaken(code.email, { exceptPlayerId: playerId })) {
+        emailCodes.delete(key);
+        return { status: "taken" };
+      }
+      account.emailVerifiedAt = new Date();
+      emailCodes.delete(key);
+      pushAudit(actor, "email_verified", playerId, {});
+      return { status: "verified" };
+    },
+    async deleteExpiredEmailCodes({ olderThanSeconds = 24 * 3600 } = {}) {
+      return deleteStaleCodes(olderThanSeconds);
+    },
     async changeAccountPassword(playerId, passwordHash, { actor } = {}) {
       assertActor(actor);
       const account = [...accounts.values()].find((a) => a.playerId === playerId);
@@ -412,6 +518,9 @@ export function createMemoryStore({ drawCooldownSeconds } = {}) {
         throw lastAdminError();
       }
       accounts.delete(account.usernameKey);
+      for (const purpose of EMAIL_CODE_PURPOSES) {
+        emailCodes.delete(emailCodeKey(playerId, purpose));
+      }
       for (const [hash, token] of refreshTokens) {
         if (token.playerId === playerId) {
           refreshTokens.delete(hash);
