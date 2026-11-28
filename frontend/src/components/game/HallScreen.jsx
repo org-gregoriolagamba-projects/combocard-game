@@ -15,6 +15,9 @@ import { gameService } from "../../services";
 import { Modal, Button, Input, Footer } from "../common";
 import Credito from "./Credito";
 import DeleteAccountDialog from "./DeleteAccountDialog";
+import EmailBanner from "./EmailBanner";
+import VerificaEmailDialog from "./VerificaEmailDialog";
+import CambiaEmailDialog from "./CambiaEmailDialog";
 
 // The number typed in a field, NaN when it is empty or is not a whole number
 const numero = (testo) => (/^\d+$/.test(testo) ? parseInt(testo, 10) : NaN);
@@ -53,6 +56,9 @@ function HallScreen() {
   const [createErrors, setCreateErrors] = useState({});
   const [privateError, setPrivateError] = useState(null);
   const [showDelete, setShowDelete] = useState(false);
+  // The dialog of the e-mail that is open: 'verify', 'change' or none
+  const [emailDialog, setEmailDialog] = useState(null);
+  const hasEmail = useSelector((state) => Boolean(state.player.email));
   const inFlight = useRef(false);
 
   // The settings are read when the hall opens, and again when the form opens (an admin may have changed them)
@@ -223,6 +229,7 @@ function HallScreen() {
   return (
     <div className="min-h-[100dvh] tavolo p-4">
       <div className="mx-auto max-w-3xl space-y-4">
+        <EmailBanner onOpen={setEmailDialog} />
         {/* Header and the two ways into a game */}
         <section className="superficie p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -294,7 +301,14 @@ function HallScreen() {
               Esci dall&apos;account
             </button>
           </div>
-          <div className="mt-1 text-right">
+          <div className="mt-1 flex flex-wrap items-center justify-end gap-x-2 text-right">
+            <button
+              type="button"
+              onClick={() => setEmailDialog("change")}
+              className="min-h-[44px] [overflow-wrap:anywhere] rounded-lg px-3 text-sm font-bold text-testo-3 underline decoration-2 underline-offset-4"
+            >
+              {hasEmail ? "Cambia e-mail" : "Aggiungi e-mail"}
+            </button>
             <button
               type="button"
               onClick={() => setShowDelete(true)}
@@ -529,6 +543,10 @@ function HallScreen() {
       </Modal>
 
       {showDelete && <DeleteAccountDialog onClose={() => setShowDelete(false)} />}
+      {emailDialog === "verify" && <VerificaEmailDialog onClose={() => setEmailDialog(null)} />}
+      {emailDialog === "change" && (
+        <CambiaEmailDialog onClose={() => setEmailDialog(null)} onChanged={() => setEmailDialog("verify")} />
+      )}
     </div>
   );
 }
