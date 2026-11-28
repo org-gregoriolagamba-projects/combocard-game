@@ -19,9 +19,14 @@ const session = {
   },
 };
 
-const fill = (username, password) => {
+const fill = (username, password, email = 'anna@example.com') => {
   fireEvent.change(screen.getByLabelText(/nome utente/i), { target: { value: username } });
   fireEvent.change(screen.getByLabelText(/password/i), { target: { value: password } });
+  // The e-mail is asked only at the registration
+  const field = screen.queryByLabelText(/e-mail/i);
+  if (field) {
+    fireEvent.change(field, { target: { value: email } });
+  }
 };
 
 const termsBox = () => screen.getByLabelText("Ho letto l'informativa sulla privacy e accetto i termini d'uso");
@@ -79,6 +84,59 @@ describe('HomePage', () => {
     expect(global.fetch.mock.calls[0][0]).toMatch(/\/auth\/register$/);
   });
 
+  describe('the e-mail at the registration', () => {
+    test('is asked only in the registration, not in the login', () => {
+      renderWithProviders(<HomePage />);
+      expect(screen.queryByLabelText(/e-mail/i)).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
+
+      const field = screen.getByLabelText(/e-mail/i);
+      expect(field).toHaveAttribute('type', 'email');
+      expect(field).toHaveAttribute('autocomplete', 'email');
+    });
+
+    test.each(['', 'anna', 'anna@', 'anna@example', 'anna rossi@example.com'])('does not send a registration with the e-mail %j', (bad) => {
+      renderWithProviders(<HomePage />);
+      fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
+      fill('Anna', 'password1', bad);
+      fireEvent.click(termsBox());
+
+      fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
+
+      expect(screen.getByRole('alert')).toHaveTextContent('Inserisci un indirizzo e-mail valido');
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    test('the registration carries the e-mail, and the session brings it back', async () => {
+      global.fetch.mockResolvedValue(
+        jsonResponse(201, { data: { ...session.data, role: 'player', email: { address: 'anna@example.com', verified: false, codeSent: true } } }),
+      );
+      const { store } = renderWithProviders(<HomePage />);
+      fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
+      fill('Anna', 'password1', ' Anna@Example.com ');
+      fireEvent.click(termsBox());
+
+      fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
+
+      await waitFor(() => expect(store.getState().player.email).toEqual({ address: 'anna@example.com', verified: false }));
+      const body = JSON.parse(global.fetch.mock.calls[0][1].body);
+      expect(body.email).toBe('anna@example.com');
+    });
+
+    test('an address that is already in use is said in Italian', async () => {
+      global.fetch.mockResolvedValue(jsonResponse(409, { message: 'Email already in use' }));
+      renderWithProviders(<HomePage />);
+      fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
+      fill('Anna', 'password1');
+      fireEvent.click(termsBox());
+
+      fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Questo indirizzo è già in uso');
+    });
+  });
+
   describe('the acceptance of the terms at the registration', () => {
     test('the box is only in the registration, not in the login', () => {
       renderWithProviders(<HomePage />);
@@ -116,6 +174,7 @@ describe('HomePage', () => {
       expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({
         username: 'Anna',
         password: 'long enough',
+        email: 'anna@example.com',
         acceptTerms: true,
         termsVersion: '2026-1',
       });

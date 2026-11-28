@@ -8,14 +8,14 @@
  * went through.
  */
 
-const EMPTY = { isRegistering: false, username: "", password: "", accepted: false };
+const EMPTY = { isRegistering: false, username: "", password: "", email: "", accepted: false };
 
 let draft = { ...EMPTY };
 
 /** What was typed before a text was opened, or the empty form */
 export const readDraft = () => ({ ...draft });
 
-/** Keep what was typed (mode, username, password, box) */
+/** Keep what was typed (mode, username, password, e-mail, box) */
 export const saveDraft = (values) => {
   draft = { ...EMPTY, ...values };
 };

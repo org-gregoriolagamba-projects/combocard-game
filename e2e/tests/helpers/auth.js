@@ -24,10 +24,14 @@ export const TERMS = { acceptTerms: true, termsVersion: FRONTEND_TERMS_VERSION }
 export const TERMS_LABEL = "Ho letto l'informativa sulla privacy e accetto i termini d'uso";
 
 /**
- * Tick the box of the terms in the registration form
+ * Fill what the registration asks besides the name and the password, an e-mail (a new one each time) and the
+ * box of the terms. Called before pressing "Registrati".
  * @param {Page} page - Playwright page, on the registration form
  */
-export const acceptTermsOnForm = (page) => page.getByLabel(TERMS_LABEL).check();
+export const acceptTermsOnForm = async (page) => {
+  await page.getByLabel(/e-mail/i).fill(uniqueEmail('ui'));
+  await page.getByLabel(TERMS_LABEL).check();
+};
 
 let counter = 0;
 

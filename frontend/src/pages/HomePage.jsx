@@ -16,6 +16,8 @@ import { INCHIOSTRO_SEME } from "../utils";
 
 const MIN_USERNAME_LENGTH = 3;
 const MIN_PASSWORD_LENGTH = 8;
+// A first check, to save a round trip: the server does the real one
+const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 function HomePage() {
   const dispatch = useDispatch();
@@ -27,6 +29,7 @@ function HomePage() {
   const [formError, setFormError] = useState(null);
   const [username, setUsername] = useState(draft.username);
   const [password, setPassword] = useState(draft.password);
+  const [email, setEmail] = useState(draft.email);
   // The registration carries the acceptance of the terms of use and the privacy notice
   const [accepted, setAccepted] = useState(draft.accepted);
   const [termsError, setTermsError] = useState(false);
@@ -42,7 +45,7 @@ function HomePage() {
 
   // Opening a text leaves the page: keep what was typed for when the player comes back
   const openLegal = (screen) => {
-    saveDraft({ isRegistering, username, password, accepted });
+    saveDraft({ isRegistering, username, password, email, accepted });
     dispatch(showLegal(screen));
   };
 
@@ -70,6 +73,11 @@ function HomePage() {
       return;
     }
 
+    if (isRegistering && !EMAIL_FORMAT.test(email.trim())) {
+      setFormError("Inserisci un indirizzo e-mail valido");
+      return;
+    }
+
     if (isRegistering && !accepted) {
       setFormError(null);
       setTermsError(true);
@@ -81,7 +89,7 @@ function HomePage() {
 
     try {
       const action = isRegistering ? registerAccount : login;
-      const { player, mustChangePassword } = await dispatch(action({ username, password })).unwrap();
+      const { player, mustChangePassword } = await dispatch(action({ username, password, email: email.trim().toLowerCase() })).unwrap();
       clearDraft();
       // With a temporary password the server refuses the game: the app asks for a new password first
       if (!mustChangePassword) {
@@ -113,7 +121,7 @@ function HomePage() {
           <p className="mt-2 font-medium text-testo-2">Colleziona, combina, conquista!</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <div>
             <label htmlFor="username" className="mb-2 block text-sm font-bold text-testo">
               Nome utente
@@ -163,6 +171,33 @@ function HomePage() {
               </p>
             )}
           </div>
+
+          {isRegistering && (
+            <div>
+              <label htmlFor="email" className="mb-2 block text-sm font-bold text-testo">
+                E-mail
+              </label>
+              <input
+                id="email"
+                type="email"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  clearMessage();
+                }}
+                aria-invalid={message ? true : undefined}
+                aria-describedby={message ? "auth-error" : "email-hint"}
+                className={campo}
+                placeholder="nome@esempio.it"
+                autoComplete="email"
+                maxLength={254}
+                disabled={isLoading}
+              />
+              <p id="email-hint" className="mt-1 text-xs text-testo-2">
+                Ti serve per recuperare la password: ti mandiamo un codice per verificarla.
+              </p>
+            </div>
+          )}
 
           {isRegistering && (
             <div>

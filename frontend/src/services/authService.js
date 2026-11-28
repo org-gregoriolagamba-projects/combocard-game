@@ -17,12 +17,14 @@ const startSession = (session) => {
  * version of the texts the app shows.
  * @param {string} username - Username
  * @param {string} password - Password
- * @returns {Promise<Object>} { accessToken, player, role }
+ * @param {string} email - E-mail address: the server sends the code that verifies it
+ * @returns {Promise<Object>} { accessToken, player, role, email }
  */
-export const register = async (username, password) => {
+export const register = async (username, password, email) => {
   const response = await api.post("/auth/register", {
     username,
     password,
+    email,
     acceptTerms: true,
     termsVersion: LEGALE.versione,
   });
@@ -48,8 +50,44 @@ export const login = async (username, password) => {
 export const restoreSession = async () => {
   const session = await refreshSession();
   return session?.player
-    ? { ...session.player, role: session.role ?? "player", mustChangePassword: session.mustChangePassword === true }
+    ? {
+        ...session.player,
+        role: session.role ?? "player",
+        mustChangePassword: session.mustChangePassword === true,
+        email: session.email ?? null,
+      }
     : null;
+};
+
+/**
+ * Set or change the e-mail address (the password is asked again). The new address is not verified: the server
+ * sends it a code.
+ * @param {string} email - New address
+ * @param {string} password - Current password
+ * @returns {Promise<Object>} { address, verified, codeSent }
+ */
+export const setEmail = async (email, password) => {
+  const response = await api.put("/auth/email", { email, password });
+  return response.data.email;
+};
+
+/**
+ * Ask for another code to verify the address. Too soon, the error carries `retryAfter` (seconds).
+ * @returns {Promise<Object>} { address, verified, codeSent }
+ */
+export const requestEmailCode = async () => {
+  const response = await api.post("/auth/email/code");
+  return response.data.email;
+};
+
+/**
+ * Verify the address with the code that came by e-mail
+ * @param {string} code - The 6 digits
+ * @returns {Promise<Object>} { address, verified }
+ */
+export const verifyEmail = async (code) => {
+  const response = await api.post("/auth/email/verify", { code });
+  return response.data.email;
 };
 
 /**
