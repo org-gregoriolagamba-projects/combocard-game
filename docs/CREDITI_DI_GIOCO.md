@@ -23,11 +23,11 @@ Un gioco in cui la sorte decide la vincita e si può puntare o vincere denaro (o
 - Premi, tornei, classifiche o estrazioni con premi reali, anche offerti da uno sponsor.
 - Dare crediti in cambio di denaro, di un servizio o di una recensione.
 - Aggiungere una libreria o un servizio di pagamento, una rotta di pagamento o di prelievo, o un movimento «in denaro».
-- Scrivere nell'app o nel sito simboli e parole di denaro (€, euro) o promettere di «vincere»: la quota e i premi sono sempre in crediti.
+- Scrivere nell'app o nel sito simboli e parole di denaro (€, euro) o parole che sanno di scommessa («montepremi», «vincita», «puntata», «scommessa», «prelievo», «incasso», «vincere»): la quota e i premi sono sempre in crediti, e si scrive «crediti in palio» e «ottenere». Il parere dell'avvocato (28/11/2026) lo consiglia, e il test lo controlla.
 
 ## Come è protetta
 
-- **Test:** `backend/__tests__/rules/credits-rule.test.js` fa fallire i test se compare una libreria di pagamento, una rotta di pagamento, un nuovo tipo di movimento dei crediti, un simbolo di valuta nelle schermate o se questa pagina sparisce. Un test rosso qui non è un errore da zittire: è la domanda «stiamo cambiando la regola?».
+- **Test:** `backend/__tests__/rules/credits-rule.test.js` fa fallire i test se compare una libreria di pagamento, una rotta di pagamento, un nuovo tipo di movimento dei crediti, un simbolo di valuta o una delle parole sopra nelle schermate, o se questa pagina sparisce. Il controllo delle parole guarda le parole da sole: non i nomi nel codice (`collezioneVinta`, il campo `montepremi` dell'API). Un test rosso qui non è un errore da zittire: è la domanda «stiamo cambiando la regola?».
 - **Termini d'uso:** il test di `Legal.test.jsx` controlla che dicano che i crediti sono di gioco, senza valore e non rimborsabili.
 - **Istruzioni di progetto:** la sezione «Crediti di gioco» di `CLAUDE.md`.
 

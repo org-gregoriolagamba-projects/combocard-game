@@ -53,7 +53,7 @@ function InformativaScreen() {
             I <strong>crediti</strong> di gioco e i loro movimenti: il saldo, i crediti presi, le quote d&apos;ingresso, i premi e i
             rimborsi.
           </li>
-          <li>Le <strong>partite</strong> e le <strong>statistiche</strong>: le partite giocate, le collezioni vinte, gli importi.</li>
+          <li>Le <strong>partite</strong> e le <strong>statistiche</strong>: le partite giocate, le collezioni ottenute, gli importi.</li>
           <li>
             Il <strong>registro delle operazioni</strong>: se un amministratore interviene sul tuo account (per esempio una
             sospensione o una rettifica dei crediti), o se tu cambi la password o elimini l&apos;account, resta una riga con

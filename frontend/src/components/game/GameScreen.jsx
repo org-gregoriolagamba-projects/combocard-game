@@ -85,7 +85,7 @@ function GameScreen() {
     drawCooldown,
   } = useSelector((state) => state.game);
 
-  const montepremi = game?.montepremi || 0;
+  const inPalio = game?.montepremi || 0;
   const isCreator = game?.players?.[0]?.id === playerId;
   const creatorName = game?.players?.[0]?.name || "";
   const isGameFinished = game?.status === "finished";
@@ -232,7 +232,7 @@ function GameScreen() {
     }
 
     if (game?.collezioni[tipo]?.vinto) {
-      dispatch(addToast({ message: "Questa collezione è già stata vinta!", type: "warning" }));
+      dispatch(addToast({ message: "Questa collezione è già stata ottenuta!", type: "warning" }));
       return;
     }
 
@@ -398,10 +398,10 @@ function GameScreen() {
 
           <dl className="shrink-0 text-right">
             <div>
-              <dt className="text-xs leading-none text-testo-2">Montepremi</dt>
+              <dt className="text-xs leading-none text-testo-2">Crediti in palio</dt>
               <dd className="titolo flex items-center justify-end gap-1 text-base leading-tight text-testo">
                 <Credito />
-                {montepremi}
+                {inPalio}
               </dd>
             </div>
             <div>
@@ -455,7 +455,7 @@ function GameScreen() {
               possibili={jollyMode ? carteJolly : null}
               destinazione={conversione}
               evidenziate={luci}
-              vinte={Object.keys(game?.collezioni ?? {}).filter((tipo) => game.collezioni[tipo]?.vinto)}
+              ottenute={Object.keys(game?.collezioni ?? {}).filter((tipo) => game.collezioni[tipo]?.vinto)}
               onCardClick={handleSceglieCartaJolly}
             />
           </div>

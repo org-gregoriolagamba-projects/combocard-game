@@ -110,7 +110,7 @@ function Cartella({
   possibili = null,
   destinazione = null,
   evidenziate = [],
-  vinte = [],
+  ottenute = [],
   onCardClick = () => {},
 }) {
   const choosing = Boolean(jollyMode) && !jollyUsato;
@@ -135,13 +135,13 @@ function Cartella({
   // The count stops at the goal and goes away once the figure is won (by anyone): a tris is a row of
   // three and a scopa a column of five, so 6/5 or 4/3 would say nothing and a won figure has no "near"
   const perRiga = righe.map((riga) =>
-    vinte.includes("tris") ? 0 : Math.min(riga.filter((p) => p.coperta).length, 3)
+    ottenute.includes("tris") ? 0 : Math.min(riga.filter((p) => p.coperta).length, 3)
   );
   const perColonna = SEMI_IN_ORDINE.map((_, c) =>
-    vinte.includes("scopa") ? 0 : Math.min(righe.filter((riga) => riga[c].coperta).length, 5)
+    ottenute.includes("scopa") ? 0 : Math.min(righe.filter((riga) => riga[c].coperta).length, 5)
   );
   // The same count as the collections panel; a figure appears when at most two cards are missing
-  const vicine = FIGURE_TRASVERSALI.filter(({ tipo }) => !vinte.includes(tipo))
+  const vicine = FIGURE_TRASVERSALI.filter(({ tipo }) => !ottenute.includes(tipo))
     .map((figura) => ({ ...figura, ...calcolaProgresso({ cartella, coperte }, figura.tipo) }))
     .filter(({ count, total }) => count > 0 && total - count <= 2);
   const luci = new Set(evidenziate.map((p) => `${p.row}-${p.col}`));
@@ -367,7 +367,7 @@ Cartella.propTypes = {
   possibili: PropTypes.arrayOf(PropTypes.shape({ row: PropTypes.number, col: PropTypes.number })),
   destinazione: PropTypes.shape({ valore: PropTypes.string, seme: PropTypes.string }),
   evidenziate: PropTypes.arrayOf(PropTypes.shape({ row: PropTypes.number, col: PropTypes.number })),
-  vinte: PropTypes.arrayOf(PropTypes.string),
+  ottenute: PropTypes.arrayOf(PropTypes.string),
   onCardClick: PropTypes.func,
 };
 

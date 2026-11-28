@@ -168,12 +168,12 @@ export function useSocket() {
       let message;
       if (iHaveWon) {
         message = divided
-          ? `Hai vinto ${nome} insieme ad altri: +${ammontare} crediti`
-          : `Hai vinto ${nome}: +${ammontare} crediti`;
+          ? `Hai ottenuto ${nome} insieme ad altri: +${ammontare} crediti`
+          : `Hai ottenuto ${nome}: +${ammontare} crediti`;
       } else {
         message = divided
-          ? `${nome} vinta da ${winnerNames}: ${ammontare} crediti ciascuno`
-          : `${vincitore.name} ha vinto ${nome}: ${ammontare} crediti`;
+          ? `${nome} ottenuta da ${winnerNames}: ${ammontare} crediti ciascuno`
+          : `${vincitore.name} ha ottenuto ${nome}: ${ammontare} crediti`;
       }
 
       // The combocard reale ends the game, and the sound of the end says it

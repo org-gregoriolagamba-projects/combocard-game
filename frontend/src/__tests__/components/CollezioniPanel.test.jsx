@@ -85,7 +85,7 @@ describe('CollezioniPanel', () => {
     game.collezioni.tris = { vinto: true, vincitore: 'anna' };
     renderPanel({ game });
 
-    expect(row('tris')).toHaveTextContent('Vinta da Anna');
+    expect(row('tris')).toHaveTextContent('Ottenuta da Anna');
     expect(screen.queryByRole('button', { name: 'Usa il Jolly per TRIS' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Usa il Jolly per SEQUENZA' })).toBeInTheDocument();
   });
@@ -95,7 +95,7 @@ describe('CollezioniPanel', () => {
     game.collezioni.scopa = { vinto: true, vincitore: ['anna', 'carlo'] };
     renderPanel({ game });
 
-    expect(row('scopa')).toHaveTextContent('Vinta da Anna, Carlo');
+    expect(row('scopa')).toHaveTextContent('Ottenuta da Anna, Carlo');
   });
 
   test('a winner who left the game is still acknowledged', () => {
@@ -103,7 +103,7 @@ describe('CollezioniPanel', () => {
     game.collezioni.napola = { vinto: true, vincitore: 'sconosciuto' };
     renderPanel({ game });
 
-    expect(row('napola')).toHaveTextContent('Vinta da un giocatore');
+    expect(row('napola')).toHaveTextContent('Ottenuta da un giocatore');
   });
 
   test('once the jolly is used there are no jolly buttons, and the panel says so', () => {

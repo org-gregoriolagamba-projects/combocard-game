@@ -239,7 +239,7 @@ describe('Cartella', () => {
     });
 
     test('once the scopa is won the columns show no count', () => {
-      render(<Cartella cartella={[sei_coppe]} coperte={[sei_coppe.map(() => true)]} vinte={['scopa']} />);
+      render(<Cartella cartella={[sei_coppe]} coperte={[sei_coppe.map(() => true)]} ottenute={['scopa']} />);
 
       expect(screen.getByRole('columnheader', { name: /Coppe/ })).not.toHaveTextContent('/5');
     });
@@ -253,13 +253,13 @@ describe('Cartella', () => {
     });
 
     test('once the tris is won the rows show no count', () => {
-      render(<Cartella cartella={[sei]} coperte={[[true, true, true, true]]} vinte={['tris']} />);
+      render(<Cartella cartella={[sei]} coperte={[[true, true, true, true]]} ottenute={['tris']} />);
 
       expect(screen.getByRole('rowheader', { name: /Sei/ })).not.toHaveTextContent('/3');
     });
 
     test('a count of a figure not yet won is still shown', () => {
-      render(<Cartella cartella={[sei]} coperte={[[true, true, false, false]]} vinte={['scopa']} />);
+      render(<Cartella cartella={[sei]} coperte={[[true, true, false, false]]} ottenute={['scopa']} />);
 
       expect(screen.getByRole('rowheader', { name: /Sei/ })).toHaveTextContent('2/3');
     });
@@ -295,7 +295,7 @@ describe('Cartella', () => {
     });
 
     test('a figure already won is not shown, the others are', () => {
-      render(<Cartella cartella={[sequenza3]} coperte={[[true, true, true, false]]} vinte={['sequenza']} />);
+      render(<Cartella cartella={[sequenza3]} coperte={[[true, true, true, false]]} ottenute={['sequenza']} />);
 
       expect(screen.queryByText(/^SEQ /)).not.toBeInTheDocument();
       expect(screen.getByText('REALE 3/4')).toBeInTheDocument();

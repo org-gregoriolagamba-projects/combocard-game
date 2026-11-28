@@ -37,7 +37,7 @@ function InfoDialog({ onClose }) {
     <Modal isOpen onClose={onClose} title="Info e contatti">
       <p className="text-testo-2 [overflow-wrap:anywhere] [text-wrap:pretty]">
         ComboCard è un gioco di carte napoletane per più giocatori, in tempo reale: si estraggono le carte,
-        si completano le combinazioni e si vincono i premi del montepremi. Si gioca con crediti di gioco,
+        si completano le combinazioni e si ottengono i crediti in palio. Si gioca con crediti di gioco,
         senza valore reale.
       </p>
 

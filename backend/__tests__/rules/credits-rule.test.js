@@ -58,6 +58,18 @@ describe("the rule of the game credits", () => {
     expect({ found, note: READ_THE_RULE }).toEqual({ found: [], note: READ_THE_RULE });
   });
 
+  test("the screens do not use words of money or of betting: credits in palio, to obtain", () => {
+    // Words that make the credits look like money (opinion of the lawyer, 28/11/2026). Only the words alone: not a part
+    // of a name of the code (`collezioneVinta`, `game.montepremi`), a file name or a field of the API.
+    const words = /(?<![\w./?-])(montepremi|vincit[ae]|puntat[ae]|scommess[ae]|prelievi?|incass[oi]|vincere|vinci|vince|vincono|vint[oaie])(?!\w)/gi;
+    const found = filesUnder("frontend/src", [".js", ".jsx"]).flatMap((file) =>
+      read(file)
+        .split("\n")
+        .flatMap((line, index) => [...line.matchAll(words)].map((match) => `${file}:${index + 1} ${match[0]}`)),
+    );
+    expect({ found, note: READ_THE_RULE }).toEqual({ found: [], note: READ_THE_RULE });
+  });
+
   test("the page of the rule exists and the project instructions point to it", () => {
     expect(fs.existsSync(path.join(ROOT, PAGE))).toBe(true);
     expect(read("CLAUDE.md")).toContain(PAGE);

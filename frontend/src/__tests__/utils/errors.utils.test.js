@@ -5,7 +5,7 @@ describe('translateServerError', () => {
     ['Invalid username or password', 'Nome utente o password non corretti'],
     ['Username already taken', 'Questo nome utente è già in uso'],
     ['Collection not complete', 'La collezione non è ancora completa'],
-    ['Collection already won', 'Questa collezione è già stata vinta'],
+    ['Collection already won', 'Questa collezione è già stata ottenuta'],
     ['Game not found', 'Partita non trovata: controlla il codice'],
     ['Insufficient credits', 'Non hai crediti sufficienti'],
     ['Game already started', 'La partita è già iniziata'],

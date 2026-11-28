@@ -63,15 +63,15 @@ function RegoleGioco({ game = null, parametri = null }) {
     <div className="space-y-4 pb-3 text-sm leading-relaxed text-testo-2 [text-wrap:pretty]">
       <Sezione titolo="Lo scopo">
         <p>
-          Completare per primo le collezioni sulla tua cartella. Ogni collezione vinta ti porta una parte del
-          montepremi.
+          Completare per primo le collezioni sulla tua cartella. Ogni collezione ottenuta ti porta una parte dei
+          crediti in palio.
         </p>
       </Sezione>
 
       <Sezione titolo="Come funziona una partita">
         <ol className="list-decimal space-y-1 pl-5">
           <li>
-            All&apos;inizio ogni giocatore paga i crediti d&apos;ingresso: messi insieme formano il montepremi.
+            All&apos;inizio ogni giocatore paga i crediti d&apos;ingresso: messi insieme formano i crediti in palio.
           </li>
           <li>
             {giocatori} La partita parte quando il creatore la avvia, o da sola se si riempie.
@@ -86,7 +86,7 @@ function RegoleGioco({ game = null, parametri = null }) {
           </li>
           <li>
             Se la carta è sulla tua cartella si copre da sola con un sigillo: non devi fare niente. Quando una
-            collezione si completa, si vince da sola.
+            collezione si completa, si ottiene da sola.
           </li>
         </ol>
       </Sezione>
@@ -95,7 +95,7 @@ function RegoleGioco({ game = null, parametri = null }) {
         <p>
           I valori stanno nelle righe (Asso, Due, Tre, Quattro, Cinque, Sei, Sette, Fante, Cavallo, Re), i semi nelle
           colonne (Denari, Coppe, Spade, Bastoni). I posti vuoti sono le carte che non hai: se una di queste esce, il posto mostra un pallino con l&apos;anello. La posizione serve solo a
-          leggere meglio: per vincere conta quali carte sono coperte, non dove stanno. Tocca una carta, della cartella o tra quelle uscite, per ingrandirla; durante il Jolly la ingrandisci tenendola premuta.
+          leggere meglio: per completare conta quali carte sono coperte, non dove stanno. Tocca una carta, della cartella o tra quelle uscite, per ingrandirla; durante il Jolly la ingrandisci tenendola premuta.
         </p>
       </Sezione>
 
@@ -106,13 +106,13 @@ function RegoleGioco({ game = null, parametri = null }) {
             return (
               <li key={tipo}>
                 <strong className="text-testo">{nome}</strong>
-                {percento ? ` (${percento}% del montepremi)` : ""}: {regola}
+                {percento ? ` (${percento}% dei crediti in palio)` : ""}: {regola}
               </li>
             );
           })}
         </ul>
         <p>
-          Ogni collezione si vince una volta sola per partita, dal primo che la completa. Se più giocatori la
+          Ogni collezione si ottiene una volta sola per partita, dal primo che la completa. Se più giocatori la
           completano con la stessa estrazione, si dividono il premio in parti uguali.
         </p>
       </Sezione>
@@ -129,7 +129,7 @@ function RegoleGioco({ game = null, parametri = null }) {
           ))}
         </ul>
         <p>
-          Non può diventare una carta che hai già nella cartella, e non si usa su una collezione già vinta. Le carte
+          Non può diventare una carta che hai già nella cartella, e non si usa su una collezione già ottenuta. Le carte
           che puoi cambiare sono evidenziate, e prima di confermare ti dice quale carta diventa.
         </p>
       </Sezione>
@@ -137,7 +137,7 @@ function RegoleGioco({ game = null, parametri = null }) {
       <Sezione titolo="Come finisce">
         <p>
           La partita finisce quando qualcuno completa la Combocard Reale. I premi delle collezioni che nessuno ha
-          vinto si dividono in parti uguali tra tutti i giocatori. I crediti vinti restano tuoi. Se esci prima della
+          ottenuto si dividono in parti uguali tra tutti i giocatori. I crediti ottenuti restano tuoi. Se esci prima della
           fine, perdi i crediti d&apos;ingresso.
         </p>
       </Sezione>
@@ -147,7 +147,6 @@ function RegoleGioco({ game = null, parametri = null }) {
 
 RegoleGioco.propTypes = {
   game: PropTypes.shape({
-    montepremi: PropTypes.number,
     collezioniDistribuzione: PropTypes.object,
     settings: PropTypes.object,
   }),

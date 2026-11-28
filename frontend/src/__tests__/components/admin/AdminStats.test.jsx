@@ -41,8 +41,8 @@ describe('AdminScreen: the statistics', () => {
     expect(await value('Partite finite')).toBe('40');
     expect(await value('Partite annullate')).toBe('3');
     expect(await value('Crediti in circolazione')).toMatch(/9\.?000/);
-    expect(await value('Crediti nei montepremi in corso')).toBe('600');
-    expect(await value('Montepremi distribuiti')).toMatch(/12\.?000/);
+    expect(await value('Crediti in palio nelle partite in corso')).toBe('600');
+    expect(await value('Crediti in palio distribuiti')).toMatch(/12\.?000/);
   });
 
   test('"Aggiorna" asks again', async () => {

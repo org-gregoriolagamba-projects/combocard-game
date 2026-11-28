@@ -133,7 +133,7 @@ function GamesPanel({ onForbidden }) {
                           {game.players.map((p) => p.name).join(", ") || "Nessun giocatore"}
                         </p>
                         <p className="text-sm tabular-nums text-testo-2">
-                          {`Quota ${game.requiredCredits} · Montepremi ${game.montepremi}`}
+                          {`Quota ${game.requiredCredits} · Crediti in palio ${game.montepremi}`}
                         </p>
                         <time dateTime={game.createdAt} className="text-sm text-testo-2">
                           {`Creata ${new Date(game.createdAt).toLocaleString("it-IT", { dateStyle: "medium", timeStyle: "short" })}`}

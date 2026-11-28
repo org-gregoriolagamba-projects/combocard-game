@@ -31,7 +31,7 @@ describe('AdminScreen: the games', () => {
     expect(row(0)).toHaveTextContent('Anna, Carlo Rossi');
     expect(row(0)).toHaveTextContent('2 di 4 giocatori');
     expect(row(0)).toHaveTextContent('Quota 100');
-    expect(row(0)).toHaveTextContent('Montepremi 200');
+    expect(row(0)).toHaveTextContent('Crediti in palio 200');
     expect(row(0)).not.toHaveTextContent('Privata');
     expect(row(1)).toHaveTextContent('In attesa');
     expect(row(1)).toHaveTextContent('Privata');

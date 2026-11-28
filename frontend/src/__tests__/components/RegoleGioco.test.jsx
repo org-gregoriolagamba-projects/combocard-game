@@ -22,14 +22,14 @@ describe('RegoleGioco', () => {
 
     expect(screen.getByText(/Estrae una carta alla volta/)).toHaveTextContent('almeno 8 secondi');
     expect(screen.getByText(/si copre da sola con un sigillo/)).toBeInTheDocument();
-    expect(screen.getByText(/formano il montepremi/)).toBeInTheDocument();
+    expect(screen.getByText(/formano i crediti in palio/)).toBeInTheDocument();
   });
 
   test('gives the rule of each collection, with the share of the pot this game really uses', () => {
     render(<RegoleGioco game={game} />);
 
-    expect(screen.getByText(/Tris/, { selector: 'strong' }).closest('li')).toHaveTextContent('(10% del montepremi)');
-    expect(screen.getByText(/Combocard Reale/, { selector: 'strong' }).closest('li')).toHaveTextContent('(30% del montepremi)');
+    expect(screen.getByText(/Tris/, { selector: 'strong' }).closest('li')).toHaveTextContent('(10% dei crediti in palio)');
+    expect(screen.getByText(/Combocard Reale/, { selector: 'strong' }).closest('li')).toHaveTextContent('(30% dei crediti in palio)');
     expect(screen.getByText(/Dopo il Re non si riparte dall'Asso/)).toBeInTheDocument();
   });
 
@@ -37,7 +37,7 @@ describe('RegoleGioco', () => {
     render(<RegoleGioco />);
 
     expect(screen.getByText(/tre carte coperte con lo stesso valore \(una riga/)).toBeInTheDocument();
-    expect(document.body).not.toHaveTextContent('% del montepremi');
+    expect(document.body).not.toHaveTextContent('% dei crediti in palio');
   });
 
   test('says that a collection is won once, and shared when it is completed together', () => {
