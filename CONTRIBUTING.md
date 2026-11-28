@@ -176,6 +176,7 @@ Per ogni documento, controlla nel codice e non a memoria:
 | `docs/DEPLOYMENT.md` | variabili d'ambiente, passi di aggiornamento, nuove migrazioni | `backend/.env.example`, `backend/src/config/index.js`, `backend/db/migrations/` |
 | `docs/AUTH.md` | rotte di autenticazione e di amministrazione, durata dei token | `backend/src/routes/`, `backend/src/config/index.js` |
 | `docs/DATABASE.md` | tabelle, colonne, tipi di movimento, nuove migrazioni | `backend/db/migrations/`, `backend/src/db/store.js` |
+| `docs/REGISTRO_TRATTAMENTI.md` | dati trattati, fornitori, tempi di conservazione, revisione annuale: devono coincidere con l'informativa e con il codice | `frontend/src/config/legale.js`, `InformativaScreen.jsx`, `backend/db/migrations/` |
 | `TEST_SUITE.md` | numeri dei test, struttura, comandi | `npm test`, `npm run test:e2e`, `backend/__tests__/`, `e2e/tests/` |
 | `CONTRIBUTING.md` | il processo descritto è quello che si segue davvero | `.github/workflows/` |
 

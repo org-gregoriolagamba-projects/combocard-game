@@ -294,6 +294,8 @@ npm run lint:fix
 - [Authentication and admin area](docs/AUTH.md)
 - [Database](docs/DATABASE.md)
 - [Game credits rule](docs/CREDITI_DI_GIOCO.md)
+- [Register of the processing of personal data](docs/REGISTRO_TRATTAMENTI.md)
+- [Requests of the users and of the authorities](docs/RICHIESTE_UTENTI.md)
 - [Test suite](TEST_SUITE.md)
 - [Contributing](CONTRIBUTING.md)
 

@@ -227,6 +227,19 @@ const unset = [
 for (const name of unset) {
   legalValue(LEGALE_FRONT, `${name} non impostato: va indicato prima di pubblicare`);
 }
+// Il registro dei trattamenti nomina ogni fornitore dei testi legali: un fornitore nuovo nell'informativa senza il
+// registro aggiornato è un errore (si tengono insieme, come chiede il parere del 28/11/2026)
+const REGISTRO = 'docs/REGISTRO_TRATTAMENTI.md';
+const fornitori = [...legaleCode.matchAll(/\bnome:\s*"([^"]+)"/g)].map((m) => m[1]);
+const registro = tryRead(REGISTRO);
+if (!registro) {
+  error(REGISTRO, 'non esiste: il registro dei trattamenti va tenuto insieme ai testi legali');
+} else {
+  for (const nome of fornitori) {
+    if (!registro.includes(nome)) error(REGISTRO, `non nomina il fornitore ${nome} dei testi legali`);
+  }
+  if (fornitori.length === 0) error(LEGALE_FRONT, 'non trovo i fornitori: il controllo del registro non può girare');
+}
 if (/\bemail:\s*null\b/.test(withoutComments(tryRead(CONTATTI_FRONT)))) {
   legalValue(CONTATTI_FRONT, 'email non impostata: l\'informativa ne ha bisogno prima di pubblicare');
 }
