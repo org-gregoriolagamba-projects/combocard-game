@@ -17,6 +17,7 @@ import cookieParser from "cookie-parser";
 import { Server as SocketIO } from "socket.io";
 
 import config, { assertAuthConfig } from "./config/index.js";
+import mailConfig, { assertMailConfig } from "./config/mail.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import { requestLogger } from "./middleware/requestLogger.js";
 import { apiLimiter } from "./middleware/rateLimiter.middleware.js";
@@ -161,6 +162,10 @@ initializeSocketHandlers(io, gameState, () => store);
 const startServer = async () => {
   try {
     assertAuthConfig();
+    assertMailConfig();
+    if (mailConfig.provider === "memory") {
+      console.warn("⚠️ MAIL_PROVIDER=memory: the codes sent by e-mail can be read by anyone through /api/test/outbox. Only for the end-to-end tests.");
+    }
   } catch (err) {
     console.error(`❌ Invalid configuration: ${err.message}`);
     process.exit(1);
