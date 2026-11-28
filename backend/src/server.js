@@ -24,6 +24,7 @@ import { apiLimiter } from "./middleware/rateLimiter.middleware.js";
 
 // Import routes
 import { adminRoutes, authRoutes, playerRoutes, gameRoutes, healthRoutes, meRoutes, settingsRoutes, statusRoutes } from "./routes/index.js";
+import { mountTestRoutes } from "./routes/test.routes.js";
 
 // Import socket handlers
 import { initializeSocketHandlers } from "./sockets/index.js";
@@ -123,6 +124,8 @@ app.use("/api/settings", settingsRoutes);
 app.use("/api/status", statusRoutes);
 app.use("/api/players", playerRoutes);
 app.use("/api/games", gameRoutes);
+// The outbox of the end-to-end tests: only with MAIL_PROVIDER=memory
+mountTestRoutes(app, mailConfig.provider);
 
 // Legacy route support (for backward compatibility)
 app.use("/api/player", playerRoutes);
@@ -175,6 +178,8 @@ const startServer = async () => {
     store = await initializePersistence(gameState);
     await loadSettings(store, gameState);
     await loadNotices(store, gameState);
+    // The codes that expired long ago are of no use to anybody
+    await store.deleteExpiredEmailCodes();
   } catch (err) {
     console.error(`❌ Could not initialize the database: ${err.message}`);
     process.exit(1);
