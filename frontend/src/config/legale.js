@@ -78,6 +78,7 @@ export const LEGALE = {
   conservazioneCloudflare: "non conserviamo i log delle richieste: non ne abbiamo attivato nessuno nel nostro account",
   // How long Neon keeps the history of the database for the restore: the free plan keeps 6 hours of it
   conservazioneBackup: "6 ore (la cronologia del piano gratuito di Neon, che poi viene eliminata)",
-  // The day the texts came into force, for example "1 dicembre 2026": set when the site is published
-  vigenteDal: null,
+  // The day the texts came into force, written as the texts show it (28 November 2026, said by the owner).
+  // If the site is published later, change it and the version of the texts if they changed.
+  vigenteDal: "28 novembre 2026",
 };
