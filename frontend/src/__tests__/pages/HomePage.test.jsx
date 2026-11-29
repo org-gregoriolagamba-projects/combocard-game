@@ -380,6 +380,41 @@ describe('HomePage', () => {
     });
   });
 
+  describe('the eye of the password', () => {
+    test('the login can show what is written in the password, and hide it again', () => {
+      renderWithProviders(<HomePage />);
+      fireEvent.change(screen.getByLabelText(/password/i), { target: { value: 'segreta123' } });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Mostra la password' }));
+      expect(screen.getByLabelText(/password/i)).toHaveAttribute('type', 'text');
+      expect(screen.getByLabelText(/password/i)).toHaveValue('segreta123');
+      expect(screen.getByRole('button', { name: 'Mostra la password' })).toHaveAttribute('aria-pressed', 'true');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Mostra la password' }));
+      expect(screen.getByLabelText(/password/i)).toHaveAttribute('type', 'password');
+    });
+
+    test('the registration has it too, and sending the form hides the password again', () => {
+      renderWithProviders(<HomePage />);
+      fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
+      fireEvent.click(screen.getByRole('button', { name: 'Mostra la password' }));
+      expect(screen.getByLabelText(/password/i)).toHaveAttribute('type', 'text');
+
+      fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
+
+      expect(screen.getByLabelText(/password/i)).toHaveAttribute('type', 'password');
+    });
+
+    test('the eye does not send the form and does not add a second label to the field', () => {
+      renderWithProviders(<HomePage />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Mostra la password' }));
+
+      expect(global.fetch).not.toHaveBeenCalled();
+      expect(screen.getAllByLabelText(/password/i)).toHaveLength(1);
+    });
+  });
+
   describe('every problem under its own field', () => {
     const goToRegistration = () => {
       renderWithProviders(<HomePage />);
