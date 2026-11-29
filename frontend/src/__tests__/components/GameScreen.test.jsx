@@ -4,6 +4,7 @@ import '@testing-library/jest-dom';
 import { GameScreen } from '../../components/game';
 import { renderWithProviders, mockGameState } from '../test-utils';
 import * as gameService from '../../services/gameService';
+import { setConnessione } from '../../store/slices/uiSlice';
 
 vi.mock('../../services/gameService');
 
@@ -60,6 +61,27 @@ describe('GameScreen', () => {
 
       expect(screen.getAllByRole('button', { name: /Estrai Carta/ })[0]).toBeEnabled();
       expect(screen.getAllByTestId('conto-turno')[0]).toHaveTextContent(/0:(39|40)/);
+    });
+
+    test('without a connection the draw is off with the reason, the count is the last data and nothing is sent', () => {
+      const { store } = renderWithProviders(<GameScreen />, { preloadedState: withTurn('carlo', { playerId: 'carlo' }) });
+
+      act(() => {
+        store.dispatch(setConnessione({ stato: 'riprovo', tentativo: 2 }));
+      });
+
+      const button = screen.getAllByRole('button', { name: /Sei offline: aspetta di ricollegarti/ })[0];
+      expect(button).toBeDisabled();
+      fireEvent.click(button);
+      expect(gameService.drawCard).not.toHaveBeenCalled();
+      expect(screen.getAllByTestId('conto-turno')[0]).toHaveAttribute('data-offline', 'true');
+
+      act(() => {
+        store.dispatch(setConnessione({ stato: 'ok' }));
+      });
+
+      expect(screen.getAllByRole('button', { name: /Estrai Carta/ })[0]).toBeEnabled();
+      expect(screen.getAllByTestId('conto-turno')[0]).toHaveAttribute('data-offline', 'false');
     });
 
     test('the creator who is not on turn does not draw: he sees who does', () => {

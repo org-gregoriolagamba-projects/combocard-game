@@ -21,7 +21,7 @@ import { HallScreen, LobbyScreen, GameScreen, RegoleScreen, ChangePasswordScreen
 import { AdminScreen } from "./components/admin";
 import { LoadingSpinner } from "./components/common";
 import { InformativaScreen, TerminiScreen, TerminiGate } from "./components/legal";
-import { AvvisoBanner, ManutenzioneScreen } from "./components/notices";
+import { AvvisoBanner, BandaConnessione, ManutenzioneScreen } from "./components/notices";
 import { fetchStatus } from "./store/slices/noticeSlice";
 
 // How often a visitor without a session asks again whether the maintenance is over
@@ -161,6 +161,7 @@ function AppContent() {
 
   return (
     <>
+      <BandaConnessione />
       <AvvisoBanner />
       {renderMain()}
     </>

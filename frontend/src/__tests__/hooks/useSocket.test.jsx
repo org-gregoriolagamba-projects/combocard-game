@@ -1,10 +1,11 @@
 import React from 'react';
-import { act } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 import { useSocket } from '../../hooks/useSocket';
 import socketService from '../../services/socketService';
 import { suona, setPartitaConSuoni } from '../../services/soundService';
 import * as statusService from '../../services/statusService';
 import { renderWithProviders, mockGameState } from '../test-utils';
+import * as gameService from '../../services/gameService';
 
 vi.mock('../../services/gameService');
 vi.mock('../../services/soundService');
@@ -346,5 +347,61 @@ describe('the events of the notices', () => {
     emit('connect');
 
     expect(statusService.getStatus).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the state of the connection', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    socketService.disconnect();
+  });
+
+  test('every change of the service is copied into the store', () => {
+    const { store } = arrange();
+
+    act(() => socketService.impostaStato('riprovo', 2));
+
+    expect(store.getState().ui.connessione).toMatchObject({ stato: 'riprovo', tentativo: 2 });
+
+    act(() => socketService.impostaStato('persa', 9));
+
+    expect(store.getState().ui.connessione).toMatchObject({ stato: 'persa', tentativo: 9 });
+  });
+
+  test('coming back after a few seconds says so and reads the game again, for what was missed while offline', async () => {
+    gameService.getGame.mockResolvedValue(mockGameState.game);
+    const { store } = arrange();
+    const now = vi.spyOn(Date, 'now');
+    now.mockReturnValue(10_000);
+    act(() => socketService.impostaStato('riprovo', 1));
+    now.mockReturnValue(16_000);
+
+    act(() => socketService.impostaStato('ok', 0));
+
+    expect(store.getState().ui.toasts.map((t) => t.message)).toContain('Sei di nuovo connesso');
+    await waitFor(() => expect(gameService.getGame).toHaveBeenCalledWith(mockGameState.currentGameId));
+    expect(store.getState().ui.connessione.stato).toBe('ok');
+  });
+
+  test('a lapse of a second is not told (the banner did not even show), but the game is read again', async () => {
+    gameService.getGame.mockResolvedValue(mockGameState.game);
+    const { store } = arrange();
+    const now = vi.spyOn(Date, 'now');
+    now.mockReturnValue(10_000);
+    act(() => socketService.impostaStato('riprovo', 0));
+    now.mockReturnValue(10_800);
+
+    act(() => socketService.impostaStato('ok', 0));
+
+    expect(store.getState().ui.toasts.map((t) => t.message)).not.toContain('Sei di nuovo connesso');
+    await waitFor(() => expect(gameService.getGame).toHaveBeenCalled());
+  });
+
+  test('the first connection is not a return: nothing is told', () => {
+    const { store } = arrange();
+
+    act(() => socketService.impostaStato('ok', 0));
+
+    expect(store.getState().ui.toasts).toHaveLength(0);
   });
 });

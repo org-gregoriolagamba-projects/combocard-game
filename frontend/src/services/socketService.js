@@ -2,6 +2,11 @@
  * WebSocket Service
  * 
  * Manages Socket.IO connection for real-time game features.
+ *
+ * The connection never gives up by itself, and the service says in which state it is: "ok", "riprovo" (the
+ * connection was lost and it tries again, with the number of the attempt) or "persa" (more than 30 seconds
+ * without a connection: the screen offers "Ricollegati", and the attempts go on). Whoever is interested
+ * listens with onStato.
  */
 
 import { io } from "socket.io-client";
@@ -38,11 +43,80 @@ const getSocketUrl = () => {
   return `${protocol}//${host}:${defaultPort}`;
 };
 
+// After this long without a connection the state is "persa": the screen offers to connect again
+const MS_PER_PERSA = 30_000;
+
 class SocketService {
   constructor() {
     this.socket = null;
     this.listeners = new Map();
     this.renewing = false;
+    this.stato = { stato: "ok", tentativo: 0 };
+    this.ascoltatoriStato = new Set();
+    this.timerPersa = null;
+  }
+
+  /**
+   * The state of the connection
+   * @returns {{stato: string, tentativo: number}} ok, riprovo or persa, and the number of the attempt
+   */
+  getStato() {
+    return this.stato;
+  }
+
+  /**
+   * Listen to the changes of the state of the connection
+   * @param {Function} callback - Called with { stato, tentativo } at every change
+   * @returns {Function} The function that stops listening
+   */
+  onStato(callback) {
+    this.ascoltatoriStato.add(callback);
+    return () => this.ascoltatoriStato.delete(callback);
+  }
+
+  // A state that is the same as before is not told again
+  impostaStato(stato, tentativo = 0) {
+    if (this.stato.stato === stato && this.stato.tentativo === tentativo) {
+      return;
+    }
+    this.stato = { stato, tentativo };
+    this.ascoltatoriStato.forEach((callback) => callback(this.stato));
+  }
+
+  // The connection is lost: from now on the clock to "persa" runs
+  inizioProblema() {
+    if (this.timerPersa === null) {
+      this.timerPersa = setTimeout(() => {
+        this.timerPersa = null;
+        if (this.stato.stato !== "ok") {
+          this.impostaStato("persa", this.stato.tentativo);
+        }
+      }, MS_PER_PERSA);
+    }
+    if (this.stato.stato === "ok") {
+      this.impostaStato("riprovo", 0);
+    }
+  }
+
+  fineProblema() {
+    clearTimeout(this.timerPersa);
+    this.timerPersa = null;
+    this.impostaStato("ok", 0);
+  }
+
+  /**
+   * The player asks to connect again at once, from a clean socket
+   */
+  riconnetti() {
+    if (!this.socket) {
+      return;
+    }
+    clearTimeout(this.timerPersa);
+    this.timerPersa = null;
+    this.impostaStato("riprovo", 0);
+    this.inizioProblema();
+    this.socket.disconnect();
+    this.socket.connect();
   }
 
   /**
@@ -58,8 +132,11 @@ class SocketService {
     this.socket = io(socketUrl, {
       autoConnect: true,
       reconnection: true,
-      reconnectionAttempts: 5,
+      // No end to the attempts: a phone on a bad network must find the game again when the network comes back.
+      // The wait grows from 1 to 10 seconds, so the server is not hammered
+      reconnectionAttempts: Infinity,
       reconnectionDelay: 1000,
+      reconnectionDelayMax: 10000,
       // A function, so that each new attempt sends the current token
       auth: (cb) => cb({ token: getAccessToken() }),
     });
@@ -67,11 +144,21 @@ class SocketService {
     this.socket.on("connect", () => {
       // eslint-disable-next-line no-console
       console.log("🔌 Socket connected:", this.socket.id);
+      this.fineProblema();
     });
 
     this.socket.on("disconnect", (reason) => {
       // eslint-disable-next-line no-console
       console.log("🔌 Socket disconnected:", reason);
+      // The app asked for it (logout): nothing is wrong
+      if (reason === "io client disconnect") {
+        return;
+      }
+      this.inizioProblema();
+      // The server closed the connection: the socket does not try again by itself, so it is done here
+      if (reason === "io server disconnect") {
+        this.socket?.connect();
+      }
     });
 
     this.socket.on("connect_error", (error) => {
@@ -80,6 +167,13 @@ class SocketService {
         return;
       }
       console.error("Socket connection error:", error.message);
+      this.inizioProblema();
+    });
+
+    // The attempts of the reconnection are told by the manager of the connection, not by the socket
+    this.socket.io?.on?.("reconnect_attempt", (tentativo) => {
+      this.inizioProblema();
+      this.impostaStato(this.stato.stato === "persa" ? "persa" : "riprovo", tentativo);
     });
 
     return this.socket;
@@ -118,6 +212,8 @@ class SocketService {
       this.socket = null;
       this.listeners.clear();
     }
+    // Closed on purpose (logout): there is no problem to wait for
+    this.fineProblema();
   }
 
   /**

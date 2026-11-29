@@ -28,6 +28,10 @@ const initialState = {
   
   // Loading states
   isLoading: false,
+
+  // The connection of the game: ok, riprovo (lost, trying again) or persa (more than 30 seconds); `dal` is the
+  // moment the problem began (it lets the screen wait a moment before showing it, and the return say how long)
+  connessione: { stato: "ok", tentativo: 0, dal: null },
 };
 
 let toastId = 0;
@@ -66,6 +70,15 @@ const uiSlice = createSlice({
       state.currentScreen = state.legalReturn ?? "home";
       state.legalReturn = null;
     },
+    setConnessione: {
+      reducer: (state, action) => {
+        const { stato, tentativo, ora } = action.payload;
+        const dal = stato === "ok" ? null : state.connessione.dal ?? ora;
+        state.connessione = { stato, tentativo, dal };
+      },
+      // The moment is added here: a reducer does not read the clock
+      prepare: ({ stato, tentativo = 0 }) => ({ payload: { stato, tentativo, ora: Date.now() } }),
+    },
     openModal: (state, action) => {
       state.modals[action.payload] = true;
     },
@@ -92,6 +105,7 @@ export const showInfo = (message) => addToast({ message, type: "info" });
 export const showWarning = (message) => addToast({ message, type: "warning" });
 
 export const {
+  setConnessione,
   addToast,
   removeToast,
   clearToasts,

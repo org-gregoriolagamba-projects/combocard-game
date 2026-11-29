@@ -18,6 +18,61 @@ const base = {
 };
 
 describe('BarraAzione', () => {
+  describe('without a connection', () => {
+    test('the draw button is off, and says why', () => {
+      const onDraw = vi.fn();
+      render(<BarraAzione {...base} offline onDraw={onDraw} />);
+
+      const button = screen.getByRole('button', { name: /Sei offline: aspetta di ricollegarti/ });
+      fireEvent.click(button);
+
+      expect(button).toBeDisabled();
+      expect(onDraw).not.toHaveBeenCalled();
+      expect(screen.queryByRole('button', { name: /Estrai Carta/ })).not.toBeInTheDocument();
+    });
+
+    test('the confirmation of the jolly is off too', () => {
+      const onConfirmJolly = vi.fn();
+      render(
+        <BarraAzione
+          {...base}
+          offline
+          jollyMode="tris"
+          jollyPending={{ valore: 'Due', seme: 'Spade' }}
+          onConfirmJolly={onConfirmJolly}
+        />,
+      );
+
+      const confirm = screen.getByRole('button', { name: /Usa Jolly/ });
+      fireEvent.click(confirm);
+
+      expect(confirm).toBeDisabled();
+      expect(onConfirmJolly).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'Cambia carta' })).toBeEnabled();
+    });
+
+    test('the countdown of the turn is the last data, not a clock that goes on', () => {
+      render(<BarraAzione {...base} offline turno={{ scadenza: Date.now() + 30_000, sospeso: false, restanteMs: 30_000 }} />);
+
+      expect(screen.getByTestId('conto-turno')).toHaveAttribute('data-offline', 'true');
+    });
+
+    test('a player who does not draw sees the same: the count of the turn is the last data', () => {
+      render(
+        <BarraAzione {...base} offline puoEstrarre={false} turno={{ scadenza: Date.now() + 30_000, sospeso: false, restanteMs: 30_000 }} />,
+      );
+
+      expect(screen.getByTestId('conto-turno')).toHaveAttribute('data-offline', 'true');
+    });
+
+    test('online nothing changes', () => {
+      render(<BarraAzione {...base} />);
+
+      expect(screen.getByRole('button', { name: /Estrai Carta/ })).toBeEnabled();
+      expect(screen.queryByText(/Sei offline/)).not.toBeInTheDocument();
+    });
+  });
+
   describe('creator of the game', () => {
     test('can draw a card', () => {
       const onDraw = vi.fn();
