@@ -23,7 +23,7 @@ async function signIn(page, player) {
 }
 
 test.describe('Rules confirmation @rules', () => {
-  test('a new player must read the rules to the end before declaring, and then goes on', async ({ page }) => {
+  test('a new player sees the essential, can declare at once without scrolling, and then goes on', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: /crea un account/i }).click();
     await page.getByLabel(/nome utente/i).fill(uniqueUsername('Nuovo'));
@@ -32,13 +32,18 @@ test.describe('Rules confirmation @rules', () => {
     await page.getByRole('button', { name: /registrati/i }).click();
 
     await expect(rulesHeading(page)).toBeVisible({ timeout: 10000 });
-    const declaration = page.getByLabel(/Ho letto e compreso le regole/);
+    await expect(page.getByRole('heading', { name: "L'essenziale" })).toBeVisible();
+    const declaration = page.getByLabel(/Ho letto l'essenziale delle regole/);
     const proceed = page.getByRole('button', { name: 'Confermo e continuo' });
-    await expect(declaration).toBeDisabled();
+    await expect(declaration).toBeEnabled();
     await expect(proceed).toBeDisabled();
 
-    await page.getByTestId('fine-regole').scrollIntoViewIfNeeded();
-    await expect(declaration).toBeEnabled();
+    // The whole rules are closed under a button, and the confirmation is within two screens (no wall of text)
+    await expect(page.getByRole('button', { name: 'Leggi tutte le regole' })).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByRole('heading', { name: 'Come funziona una partita' })).toBeHidden();
+    const scrollHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+    expect(scrollHeight).toBeLessThan(844 * 2);
+
     await declaration.check();
     await proceed.click();
 
@@ -49,8 +54,7 @@ test.describe('Rules confirmation @rules', () => {
     const player = await registerPlayer(request, API_URL, 'Ritorno', { acceptRules: false });
     await signIn(page, player);
     await expect(rulesHeading(page)).toBeVisible({ timeout: 10000 });
-    await page.getByTestId('fine-regole').scrollIntoViewIfNeeded();
-    await page.getByLabel(/Ho letto e compreso le regole/).check();
+    await page.getByLabel(/Ho letto l'essenziale delle regole/).check();
     await page.getByRole('button', { name: 'Confermo e continuo' }).click();
     await expect(page.getByRole('heading', { name: 'Hall' })).toBeVisible({ timeout: 10000 });
 

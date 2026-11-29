@@ -19,8 +19,7 @@ async function signUpAndAcceptRules(page) {
   await acceptTermsOnForm(page);
   await page.getByRole('button', { name: /registrati/i }).click();
   await expect(page.getByRole('heading', { name: 'Prima di giocare: le regole' })).toBeVisible({ timeout: 10000 });
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await page.getByLabel(/Ho letto e compreso le regole/).check();
+  await page.getByLabel(/Ho letto l'essenziale delle regole/).check();
   await page.getByRole('button', { name: 'Confermo e continuo' }).click();
   await expect(page.getByRole('heading', { name: /hall/i })).toBeVisible({ timeout: 10000 });
 }

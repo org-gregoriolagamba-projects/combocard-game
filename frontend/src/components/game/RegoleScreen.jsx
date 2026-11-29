@@ -1,24 +1,25 @@
 /**
  * RegoleScreen Component
  *
- * The first time a player uses the game, they must read the rules and declare that they
- * read and understood them. The declaration can be made only after the end of the rules has
- * been on screen. The game does not start until every new player of it has confirmed.
+ * The first time a player uses the game, they see the essential of the rules in a few lines and declare that
+ * they read it. The whole rules are on the same screen, closed under "Leggi tutte le regole", and can be read
+ * again at any time with the button "Le regole". The declaration can be made at once: nothing has to be scrolled.
+ * The game does not start until every new player of it has confirmed.
  */
 
 import React, { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { acceptRules, logout } from "../../store/slices/playerSlice";
 import { fetchSettings } from "../../store/slices/settingsSlice";
+import { Disclosure } from "../common";
+import RegoleEssenziali from "./RegoleEssenziali";
 import RegoleGioco from "./RegoleGioco";
 
 function RegoleScreen() {
   const dispatch = useDispatch();
   const { id: playerId, name: playerName, error } = useSelector((state) => state.player);
   const { values: settings, status: settingsStatus, error: settingsError } = useSelector((state) => state.settings);
-  const fine = useRef(null);
   const inFlight = useRef(false);
-  const [lette, setLette] = useState(() => typeof window.IntersectionObserver !== "function");
   const [dichiarato, setDichiarato] = useState(false);
 
   // The numbers of the rules are the ones of the server: read them if the screen does not have them yet
@@ -28,18 +29,6 @@ function RegoleScreen() {
     }
     // Only once, when the screen opens: the retry is the button
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // The declaration opens when the end of the rules has been on screen
-  useEffect(() => {
-    if (typeof window.IntersectionObserver !== "function" || !fine.current) return undefined;
-    const osservatore = new window.IntersectionObserver((voci) => {
-      if (voci.some((v) => v.isIntersecting)) {
-        setLette(true);
-      }
-    });
-    osservatore.observe(fine.current);
-    return () => osservatore.disconnect();
   }, []);
 
   // A double tap must not send two confirmations: the ref answers at once, the state would not
@@ -61,11 +50,15 @@ function RegoleScreen() {
         <main className="superficie p-5 max-[359px]:p-3 sm:p-8">
           <h1 className="titolo text-2xl text-testo sm:text-3xl">Prima di giocare: le regole</h1>
           <p className="mt-2 [overflow-wrap:anywhere] text-testo-2 [text-wrap:pretty]">
-            Ciao {playerName}! Leggi con calma come funziona il gioco. La partita non inizia finché tutti i giocatori
-            nuovi non hanno confermato di aver letto e capito le regole: così partiamo tutti sapendo come si gioca.
+            Ciao {playerName}! Ecco come funziona il gioco. La partita non inizia finché tutti i giocatori
+            nuovi non hanno confermato di aver letto l&apos;essenziale: così partiamo tutti sapendo come si gioca.
           </p>
 
           <div className="mt-5 border-t border-linea pt-5">
+            <RegoleEssenziali />
+          </div>
+
+          <Disclosure title="Leggi tutte le regole" className="mt-4 border-t border-linea pt-2">
             {settingsStatus === "error" && !settings && (
               <div role="alert" className="mb-4 space-y-2 rounded-xl border border-linea-forte p-3 text-sm text-testo">
                 <p>{settingsError}</p>
@@ -79,26 +72,19 @@ function RegoleScreen() {
               </div>
             )}
             <RegoleGioco game={null} parametri={settings} />
-          </div>
-
-          <div ref={fine} data-testid="fine-regole" aria-hidden="true" className="h-px" />
+          </Disclosure>
 
           <div className="mt-4 border-t border-linea pt-5">
-            <label
-              className={`flex min-h-[44px] items-start gap-3 ${lette ? "cursor-pointer text-testo" : "text-testo-3"}`}
-            >
+            <label className="flex min-h-[44px] cursor-pointer items-start gap-3 text-testo">
               <input
                 type="checkbox"
                 checked={dichiarato}
-                disabled={!lette}
                 onChange={(e) => setDichiarato(e.target.checked)}
                 className="mt-1 h-5 w-5 shrink-0"
               />
-              <span className="min-w-0 [overflow-wrap:anywhere] font-bold">Ho letto e compreso le regole e le meccaniche del gioco</span>
+              <span className="min-w-0 [overflow-wrap:anywhere] font-bold">Ho letto l&apos;essenziale delle regole</span>
             </label>
-            {!lette && (
-              <p className="mt-1 text-sm text-testo-2">Scorri fino in fondo alle regole per poter confermare.</p>
-            )}
+            <p className="mt-1 text-sm text-testo-2">Le regole complete le rileggi quando vuoi con «Le regole».</p>
 
             {error && (
               <p role="alert" className="mt-3 text-sm font-bold text-coppe">{error}</p>

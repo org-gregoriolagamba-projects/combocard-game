@@ -11,11 +11,10 @@ const usernameInput = (page) => page.getByLabel(/nome utente/i);
 const passwordInput = (page) => page.getByLabel(/password/i);
 const hallHeading = (page) => page.getByRole('heading', { name: /hall/i });
 
-/** The rules every new player reads: scroll to the end, declare, continue */
+/** The rules every new player sees: the essential in a few lines, declare, continue */
 async function confirmRules(page) {
   await expect(page.getByRole('heading', { name: 'Prima di giocare: le regole' })).toBeVisible({ timeout: 10000 });
-  await page.getByTestId('fine-regole').scrollIntoViewIfNeeded();
-  await page.getByLabel(/Ho letto e compreso le regole/).check();
+  await page.getByLabel(/Ho letto l'essenziale delle regole/).check();
   await page.getByRole('button', { name: 'Confermo e continuo' }).click();
 }
 
