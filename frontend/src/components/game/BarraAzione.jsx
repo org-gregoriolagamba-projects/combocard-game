@@ -13,7 +13,7 @@
 
 import React from "react";
 import PropTypes from "prop-types";
-import { Clock, Dices, Pause, Sparkles } from "lucide-react";
+import { Clock, Dices, Pause, Sparkles, WifiOff } from "lucide-react";
 import ConteggioJolly from "./ConteggioJolly";
 import ConteggioTurno from "./ConteggioTurno";
 
@@ -40,6 +40,8 @@ function BarraAzione({
   // The time to choose the jolly card of the game, in seconds: the count never shows more
   durataJolly,
   variant = "bar",
+  // Without a connection the actions that need the server are off, and the count of the turn is the last data
+  offline = false,
   onDraw,
   onCancelJolly,
   onConfirmJolly,
@@ -64,7 +66,7 @@ function BarraAzione({
     );
   }
 
-  const canDraw = status === "playing" && drawCooldown === 0 && !pausa;
+  const canDraw = status === "playing" && drawCooldown === 0 && !pausa && !offline;
   const tipo = jollyMode ? jollyMode.toUpperCase().replace("_", " ") : "";
 
   // Esc takes one step back: from the question to the choice, from the choice out of the mode
@@ -97,7 +99,8 @@ function BarraAzione({
                   type="button"
                   autoFocus
                   onClick={onConfirmJolly}
-                  className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-inchiostro-900 px-3 text-sm font-bold text-testo transition hover:bg-notte-600"
+                  disabled={offline}
+                  className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-inchiostro-900 px-3 text-sm font-bold text-testo transition hover:bg-notte-600 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <Sparkles size={16} aria-hidden="true" />
                   Usa Jolly
@@ -174,7 +177,12 @@ function BarraAzione({
             />
           )}
           <span className="relative flex items-center justify-center gap-2 tabular-nums">
-            {pausa ? (
+            {offline ? (
+              <>
+                <WifiOff size={20} aria-hidden="true" />
+                Sei offline: aspetta di ricollegarti
+              </>
+            ) : pausa ? (
               <>
                 <Pause size={20} aria-hidden="true" />
                 Estrazione in pausa
@@ -191,7 +199,7 @@ function BarraAzione({
               </>
             )}
           </span>
-          {turno && <ConteggioTurno {...contoProps(turno)} className="absolute right-3 top-1/2 -translate-y-1/2 text-sm" />}
+          {turno && <ConteggioTurno {...contoProps(turno)} offline={offline} className="absolute right-3 top-1/2 -translate-y-1/2 text-sm" />}
         </button>
       ) : (
         <p
@@ -200,7 +208,7 @@ function BarraAzione({
         >
           <Clock size={20} aria-hidden="true" />
           <span>Estrae {chiEstrae}</span>
-          {turno && <ConteggioTurno {...contoProps(turno)} className="ml-auto text-sm" />}
+          {turno && <ConteggioTurno {...contoProps(turno)} offline={offline} className="ml-auto text-sm" />}
         </p>
       )}
 
@@ -215,6 +223,7 @@ function BarraAzione({
 
 BarraAzione.propTypes = {
   puoEstrarre: PropTypes.bool.isRequired,
+  offline: PropTypes.bool,
   chiEstrae: PropTypes.string,
   turno: PropTypes.shape({
     scadenza: PropTypes.number,

@@ -170,6 +170,16 @@ The screen therefore lays the sheet out like a tombola sheet: the deck as a tabl
   the backend must allow that origin in its CORS configuration; otherwise, the UI may load but live updates
   (draws, covers, token changes) may not propagate correctly.
 
+### The state of the connection
+
+The real-time connection never gives up by itself, and the player is told in which state it is (`socketService`, `uiSlice.connessione`):
+
+- **`ok`:** nothing is shown.
+- **`riprovo`:** the connection was lost and it tries again, with a wait that grows from 1 to 10 seconds and no end to the attempts. After **two seconds** (a lapse of a moment is not worth a banner) a band at the top says "Connessione persa, riprovo… (tentativo N)". If the server closes the connection, the client connects again by hand.
+- **`persa`:** after **30 seconds** without a connection the band says "Non riesco a ricollegarmi: controlla la rete." and offers **Ricollegati** (a clean socket at once); the attempts go on.
+- **Back online:** the band goes away, the game is **read again** (for the cards drawn while the player was offline) and, if the band had shown, "Sei di nuovo connesso" is told.
+- **In a game while offline:** the countdown of the turn stops on its last value, dim, with "ultimo dato", and the beeps are silent; "Estrai Carta", the Jolly and its confirmation are off, with "Sei offline: aspetta di ricollegarti". No action is queued: when the connection is back the turn may have passed.
+
 ### 5. Winning and the end
 - Collections are won automatically, as soon as they are complete (see above)
 - The game ends when someone completes the **Combocard Reale**

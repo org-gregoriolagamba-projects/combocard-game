@@ -12,6 +12,7 @@ import uiReducer, {
   clearVittoriaRecente,
   showLegal,
   closeLegal,
+  setConnessione,
 } from '../../store/slices/uiSlice';
 
 describe('uiSlice', () => {
@@ -27,10 +28,28 @@ describe('uiSlice', () => {
       joinPrivate: false,
     },
     isLoading: false,
+    connessione: { stato: 'ok', tentativo: 0, dal: null },
   };
 
   test('should return initial state', () => {
     expect(uiReducer(undefined, { type: 'unknown' })).toEqual(initialState);
+  });
+
+  describe('connessione', () => {
+    test('a problem keeps the moment it began, while it lasts, and forgets it when the connection is back', () => {
+      const first = uiReducer(initialState, setConnessione({ stato: 'riprovo', tentativo: 0 }));
+      expect(first.connessione).toMatchObject({ stato: 'riprovo', tentativo: 0 });
+      expect(typeof first.connessione.dal).toBe('number');
+
+      const later = uiReducer(first, setConnessione({ stato: 'riprovo', tentativo: 4 }));
+      expect(later.connessione.dal).toBe(first.connessione.dal);
+      expect(later.connessione.tentativo).toBe(4);
+
+      const lost = uiReducer(later, setConnessione({ stato: 'persa', tentativo: 4 }));
+      expect(lost.connessione.dal).toBe(first.connessione.dal);
+
+      expect(uiReducer(lost, setConnessione({ stato: 'ok', tentativo: 0 })).connessione).toEqual({ stato: 'ok', tentativo: 0, dal: null });
+    });
   });
 
   describe('vittoriaRecente', () => {

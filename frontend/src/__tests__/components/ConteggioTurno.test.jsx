@@ -42,6 +42,39 @@ describe('ConteggioTurno', () => {
     expect(screen.getByTestId('conto-turno')).toHaveTextContent('0:00');
   });
 
+  test('offline it stops on the last value, dim, and says it is the last data: it does not pretend', () => {
+    const { rerender } = render(<ConteggioTurno scadenza={Date.now() + 20_000} />);
+    act(() => {
+      vi.advanceTimersByTime(4_000);
+    });
+    expect(screen.getByTestId('conto-turno')).toHaveTextContent('0:16');
+
+    rerender(<ConteggioTurno scadenza={Date.now() + 16_000} offline />);
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
+
+    expect(screen.getByTestId('conto-turno')).toHaveTextContent('0:16');
+    expect(screen.getByTestId('conto-turno')).toHaveTextContent('ultimo dato');
+    expect(screen.getByTestId('conto-turno')).toHaveAttribute('data-offline', 'true');
+  });
+
+  test('back online it runs again from the clock', () => {
+    const { rerender } = render(<ConteggioTurno scadenza={Date.now() + 30_000} offline />);
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
+
+    rerender(<ConteggioTurno scadenza={Date.now() + 20_000} />);
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
+
+    expect(screen.getByTestId('conto-turno')).toHaveTextContent('0:15');
+    expect(screen.getByTestId('conto-turno')).not.toHaveTextContent('ultimo dato');
+    expect(screen.getByTestId('conto-turno')).toHaveAttribute('data-offline', 'false');
+  });
+
   test('stays still while the turn is stopped', () => {
     render(<ConteggioTurno scadenza={Date.now() + 54_000} sospeso restanteMs={41_000} />);
 
