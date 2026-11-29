@@ -219,7 +219,7 @@ Already done: persistence on PostgreSQL, accounts with sessions, player history 
 
 - [ ] Add in-game chat
 - [ ] Global leaderboards
-- [ ] Password recovery
+- [x] Password recovery (with a code sent to the verified e-mail)
 - [ ] Private rooms created and managed by the users
 - [ ] Other game parameters changeable by an admin: the six of the game settings are done (API, app and admin screen); the time limit of a turn and the prize shares are still to do
 - [ ] Tournament mode

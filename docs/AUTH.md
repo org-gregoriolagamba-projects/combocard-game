@@ -33,7 +33,7 @@ Si elimina un account per le richieste di cancellazione dei dati, gli abusi o gl
 
 ### E-mail dell'account
 
-Ogni account ha un'e-mail, obbligatoria alla registrazione. Serve a verificare l'account e, con il recupero della password (#44), a recuperare l'accesso: un codice di recupero partirà **solo verso un'e-mail verificata**. Chi ha l'indirizzo non ancora verificato **gioca lo stesso**: in hall vede una barra che lo invita a verificarlo. Gli account di prima non hanno l'e-mail e la aggiungono dalla hall («Aggiungi e-mail»).
+Ogni account ha un'e-mail, obbligatoria alla registrazione. Serve a verificare l'account e a recuperare la password (vedi «Recupero della password»): un codice di recupero parte **solo verso un'e-mail verificata**. Chi ha l'indirizzo non ancora verificato **gioca lo stesso**: in hall vede una barra che lo invita a verificarlo. Gli account di prima non hanno l'e-mail e la aggiungono dalla hall («Aggiungi e-mail»).
 
 - **Indirizzo:** si salva tagliato e in minuscolo. L'unicità vale solo tra gli indirizzi **verificati**: chi si registra con l'indirizzo di un altro non lo occupa, lo ottiene chi lo verifica per primo (l'altro riceve `409` alla verifica).
 - **Codice:** 6 cifre da `crypto.randomInt`, salvate solo come HMAC-SHA256 (con una chiave derivata da `JWT_SECRET`, il giocatore e lo scopo) e confrontate a tempo costante. Vale 10 minuti, ha 5 tentativi (anche uno sbagliato conta, con richieste in parallelo), un codice nuovo sostituisce il vecchio e tra due invii allo stesso account passano almeno 60 secondi. Cambiare l'indirizzo cancella il codice in attesa. Il codice si cancella quando si usa o con l'account; quelli scaduti da più di un giorno si cancellano a ogni invio e all'avvio del server.
@@ -41,7 +41,17 @@ Ogni account ha un'e-mail, obbligatoria alla registrazione. Serve a verificare l
 - **Cosa non esce mai:** né il codice né l'indirizzo compaiono nei log, nel registro (`email_verified` e `email_changed` dicono solo che è successo, e se c'era un indirizzo e se era verificato), negli errori o negli eventi in tempo reale. Le risposte che portano l'indirizzo o riguardano un codice hanno `Cache-Control: no-store`. L'admin vede l'indirizzo **mascherato** (`a***@gmail.com`) e se è verificato.
 - **Risposta del giocatore:** le sessioni (registrazione, accesso, rinnovo, cambio password) e le route sopra hanno `email: { address, verified, codeSent? } | null`, accanto al ruolo; è l'indirizzo di chi chiede.
 - **Eliminazione dell'account:** cancella l'indirizzo con l'account e i codici nella stessa transazione.
-- **Limite noto:** la registrazione con un indirizzo già verificato da un altro account risponde `409`, quindi rivela che quell'indirizzo ha un account (lo limita `strictLimiter`); lo stesso vale per `PUT /api/auth/email` e per `POST /api/auth/email/code`. Il recupero della password risponderà invece in modo identico per indirizzi che esistono e non esistono.
+- **Limite noto:** la registrazione con un indirizzo già verificato da un altro account risponde `409`, quindi rivela che quell'indirizzo ha un account (lo limita `strictLimiter`); lo stesso vale per `PUT /api/auth/email` e per `POST /api/auth/email/code`. Il recupero della password risponde invece in modo identico per indirizzi che esistono e non esistono.
+
+### Recupero della password
+
+Chi ha dimenticato la password la recupera da solo, con l'e-mail verificata dell'account: dal login, «Password dimenticata?».
+
+1. **`POST /api/auth/password/forgot`** `{ email }`: risponde **sempre allo stesso modo** (stesso `200`, stesso testo, stessa intestazione `no-store`) per un indirizzo che ha un account e per uno che non ce l'ha, e **risponde prima di lavorare**, così neppure il tempo dice qualcosa. Dopo la risposta, e solo se l'indirizzo è **verificato** da un account **non sospeso**, manda il codice. Gli stessi limiti dei codici di verifica: un codice per account e scopo, 60 secondi tra due invii, al massimo 3 codici all'ora per indirizzo (`EMAIL_CODE_MAX_PER_ADDRESS`), e `strictLimiter` per indirizzo IP. L'e-mail dice «Il tuo codice per reimpostare la password di ComboCard», senza collegamenti.
+2. **`POST /api/auth/password/reset`** `{ email, code, newPassword }` (il codice di 6 cifre, la password da 8 a 128 caratteri come alla registrazione). In **una transazione** controlla il codice (5 tentativi, anche in parallelo; vale 10 minuti), cambia la password (argon2id), toglie `must_change_password`, **chiude ogni sessione** (versione delle sessioni e refresh token), cancella il codice e scrive `password_recovered` nel registro (senza codice né indirizzo). Un codice sbagliato, scaduto, già usato, mai chiesto, oltre i tentativi, di un indirizzo che nessuno ha verificato o di un account sospeso dà sempre lo **stesso** `400` «Invalid or expired code». La nuova password si calcola sempre per prima, così un indirizzo sconosciuto costa lo stesso tempo. Alle connessioni dell'utente arriva `sessionEnded` con `reason: "revoked"` e vengono chiuse. Con `loginLimiter` (contano solo i tentativi falliti).
+3. **Nessuno entra da solo**: dopo il recupero si accede con la password nuova.
+
+Il codice del recupero ha un altro scopo (`password_reset`) nella tabella `email_codes`: quello che verifica l'indirizzo (`verify_email`) non serve a recuperare una password, e viceversa.
 
 ### Password provvisoria
 
@@ -50,7 +60,7 @@ Quando un admin reimposta una password (`POST /api/admin/users/:playerId/passwor
 - L'account ha `must_change_password`: la vecchia password non vale più, le sue sessioni si chiudono (versione delle sessioni e refresh token, come nella sospensione) e le sue connessioni vengono chiuse.
 - Con la password provvisoria il login riesce e risponde `mustChangePassword: true` (come il rinnovo della sessione), ma **ogni altra route risponde `403 You must change your password first`** e il tempo reale rifiuta la connessione: l'unica route aperta è `POST /api/auth/password`, con `requireAuthToChangePassword`.
 - Il frontend mostra solo la schermata "Scegli una nuova password" (prima anche delle regole) e non apre il socket: i tentativi rifiutati rinnoverebbero la sessione e si scontrerebbero con il cambio.
-- Cambiata la password, l'obbligo cade e la sessione nuova è quella normale. Lo stesso percorso serve a chi vuole cambiare la propria password senza reset (il frontend non ha ancora una schermata per questo) e potrà servire al recupero della #44.
+- Cambiata la password, l'obbligo cade e la sessione nuova è quella normale. Lo stesso percorso serve a chi vuole cambiare la propria password senza reset, e chi ha dimenticato la password la recupera con il codice (vedi «Recupero della password»).
 
 ### Sospensione e chiusura delle sessioni
 
@@ -213,4 +223,4 @@ Senza `DATABASE_URL` anche gli account stanno in memoria e si perdono al riavvio
 
 ## Limiti noti
 
-- Manca il recupero della password con il codice (#44, seconda parte): chi la dimentica dipende ancora dall'amministrazione (password provvisoria).
+- Chi ha dimenticato la password e **non ha un'e-mail verificata** (o ha cambiato indirizzo e non l'ha verificato) non può recuperarla da solo: dipende ancora dall'amministrazione, che gli dà una password provvisoria.
