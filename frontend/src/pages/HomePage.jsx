@@ -12,6 +12,7 @@ import { showLegal } from "../store/slices/uiSlice";
 import { clearDraft, readDraft, saveDraft } from "../utils/formDraft";
 import Seme from "../components/game/Seme";
 import RecuperaPasswordDialog from "../components/game/RecuperaPasswordDialog";
+import MostraPasswordButton, { useMostraPassword } from "../components/common/MostraPasswordButton";
 import { Footer } from "../components/common";
 import { INCHIOSTRO_SEME } from "../utils";
 import { ADULT_MESSAGE, TERMS_MESSAGE, fieldMessage, refusalByField } from "../utils/errors.utils";
@@ -38,6 +39,8 @@ function HomePage() {
   // The registration also carries the declaration that the player is an adult
   const [adult, setAdult] = useState(draft.adult);
   const adultBox = useRef(null);
+  // The eye of the password: shown or hidden, hidden again when the form is sent
+  const [mostraPassword, flipPassword] = useMostraPassword();
   const usernameField = useRef(null);
   const passwordField = useRef(null);
   const emailField = useRef(null);
@@ -203,9 +206,10 @@ function HomePage() {
             <label htmlFor="password" className="mb-2 block text-sm font-bold text-testo">
               Password
             </label>
+            <div className="relative">
             <input
               id="password"
-              type="password"
+              type={mostraPassword ? "text" : "password"}
               value={password}
               ref={passwordField}
               onChange={(e) => {
@@ -214,12 +218,14 @@ function HomePage() {
               }}
               aria-invalid={errors.password ? true : undefined}
               aria-describedby={errors.password ? "password-error" : isRegistering ? "password-hint" : undefined}
-              className={campo}
+              className={`${campo} pr-14`}
               placeholder={isRegistering ? `Almeno ${MIN_PASSWORD_LENGTH} caratteri` : "Inserisci la password"}
               autoComplete={isRegistering ? "new-password" : "current-password"}
               maxLength={128}
               disabled={isLoading}
             />
+            <MostraPasswordButton mostra={mostraPassword} onToggle={flipPassword} controls="password" />
+            </div>
             {errors.password && (
               <p id="password-error" role="alert" className="mt-1 text-sm font-bold text-coppe">{errors.password}</p>
             )}
