@@ -37,26 +37,28 @@ describe('the footer', () => {
     gameService.getLobby.mockResolvedValue([]);
   });
 
-  test('names the app with its trademark, the copyright and the version', () => {
+  test('names the app with its trademark and the version', () => {
     renderWithProviders(<Footer />);
 
     const footer = screen.getByRole('contentinfo');
     expect(footer).toHaveTextContent('ComboCard™');
-    expect(footer).toHaveTextContent('© 2026 Gregorio La Gamba');
     expect(footer).toHaveTextContent('v2.4.0');
+  });
+
+  test('leaves only the trademark: no copyright sign, year or author', () => {
+    renderWithProviders(<Footer />);
+
+    const text = screen.getByRole('contentinfo').textContent;
+    expect(text).not.toContain('©');
+    expect(text).not.toMatch(/copyright/i);
+    expect(text).not.toContain('Gregorio La Gamba');
+    expect(text).not.toMatch(/\b20\d\d\b/);
   });
 
   test('never claims a registered trademark: the sign is ™, not ®', () => {
     renderWithProviders(<Footer />);
 
     expect(screen.getByRole('contentinfo').textContent).not.toContain('®');
-  });
-
-  test('the year follows the build: from the first year to the year of the build', () => {
-    build.date = '2027-02-01T10:00:00.000Z';
-    renderWithProviders(<Footer />);
-
-    expect(screen.getByRole('contentinfo')).toHaveTextContent('© 2026–2027 Gregorio La Gamba');
   });
 
   test('has the links to the privacy notice and to the terms of use, that remember where to go back', () => {

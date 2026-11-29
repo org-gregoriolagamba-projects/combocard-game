@@ -2,8 +2,8 @@
  * Footer
  *
  * At the foot of the login screen and of the hall: the name of the app with its trademark sign,
- * the copyright, the version, the link to the "Info e contatti" dialog and the links to the privacy
- * notice and to the terms of use.
+ * the version, the link to the "Info e contatti" dialog and the links to the privacy notice and to
+ * the terms of use. Only the trademark: no copyright sign, year or author.
  * The sign is ™ and not ®, because the trademark is not registered.
  */
 
@@ -11,8 +11,8 @@ import React, { useState } from "react";
 import { useDispatch } from "react-redux";
 import InfoDialog from "./InfoDialog";
 import { showLegal } from "../../store/slices/uiSlice";
-import { APP_VERSION, BUILD_DATE, copyrightYears } from "../../config/buildInfo";
-import { CONTATTI, MARCHIO } from "../../config/contatti";
+import { APP_VERSION } from "../../config/buildInfo";
+import { MARCHIO } from "../../config/contatti";
 
 const LINK =
   "min-h-[44px] rounded-lg px-2 font-bold text-testo-2 underline decoration-2 underline-offset-4 hover:text-testo";
@@ -25,8 +25,6 @@ function Footer() {
     <footer className="mt-4 border-t border-linea pt-3 text-center text-xs text-testo-2">
       <p className="[overflow-wrap:anywhere]">
         <span className="font-bold text-testo">{MARCHIO.nome}™</span>
-        {" · "}
-        © {copyrightYears(MARCHIO.annoInizio, BUILD_DATE)} {CONTATTI.autore}
       </p>
       <p className="flex flex-wrap items-center justify-center gap-x-2">
         <button type="button" onClick={() => setShowInfo(true)} className={LINK}>

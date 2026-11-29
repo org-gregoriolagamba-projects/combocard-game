@@ -12,10 +12,9 @@ export const CONTATTI = {
   email: "info@combocard.it",
 };
 
-/** The name of the app and the first year of the copyright (the year of the first commit) */
+/** The name of the app, shown in the footer with the sign of the trademark (™, never ®: it is not registered) */
 export const MARCHIO = {
   nome: "ComboCard",
-  annoInizio: 2026,
 };
 
 /** Where the deck of the cards comes from (the full credits are in public/carte/CREDITI.md) */

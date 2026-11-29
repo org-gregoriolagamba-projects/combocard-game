@@ -26,7 +26,7 @@ test.describe('Info e contatti @mobile', () => {
     await page.goto('/');
     const footer = page.getByRole('contentinfo');
     await expect(footer).toContainText('ComboCard™');
-    await expect(footer).toContainText(/© 2026(–\d{4})? Gregorio La Gamba/);
+    await expect(footer).not.toContainText('©');
     await expect(footer).toContainText(/v\d+\.\d+\.\d+/);
     await expect(footer).not.toContainText('®');
     await footer.getByRole('button', { name: 'Info e contatti' }).click();
