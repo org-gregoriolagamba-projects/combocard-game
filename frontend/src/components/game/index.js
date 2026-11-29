@@ -14,6 +14,7 @@ export { default as GuidaPrimaPartita } from './GuidaPrimaPartita';
 export { default as RivelazioneCarta } from './RivelazioneCarta';
 export { default as StoricoCarte } from './StoricoCarte';
 export { default as RegoleGioco } from './RegoleGioco';
+export { default as RegoleLink } from './RegoleLink';
 export { default as RegoleScreen } from './RegoleScreen';
 export { default as ChangePasswordScreen } from './ChangePasswordScreen';
 export { default as EmailBanner } from './EmailBanner';

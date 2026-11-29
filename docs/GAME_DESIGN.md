@@ -140,6 +140,7 @@ The screen therefore lays the sheet out like a tombola sheet: the deck as a tabl
 - **"Password dimenticata?"** in the login: a code is sent to the verified e-mail and the player chooses a new password with it (see [AUTH.md](AUTH.md)).
 - Starts with 0 credits (credits are taken with **Prendi crediti** (play money))
 - A player who is already registered (an account older than the texts, or with an old version) sees "Prima di continuare" at the next access, before the rules, and accepts there. Until then the server refuses to create a game, join one or take credits.
+- The rules can be read again at any time: the button **Le regole** in the hall and in the lobby opens them in a dialog (the same text, nothing to accept), and inside a game they are under **Come si gioca**.
 
 ### 1b. The rules
 - The first time a player uses the game, a screen shows the full rules ("Prima di giocare: le regole"). The player must scroll to the end, tick "Ho letto e compreso le regole e le meccaniche del gioco" and continue. The date is saved with the player (`players.rules_accepted_at`) and the question is not asked again. Existing accounts confirm at their next access.
