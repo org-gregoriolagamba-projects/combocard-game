@@ -29,7 +29,7 @@ describe('LEGALE', () => {
       fuoriSee: true,
       documento: 'https://resend.com/legal/dpa',
     });
-    expect(byName.Resend.ruolo).toMatch(/codici di verifica/);
+    expect(byName.Resend.ruolo).toMatch(/codici di verifica e di recupero della password/);
     expect(byName.Resend.dove).toMatch(/restano negli Stati Uniti anche con la regione UE/);
     expect(byName.Resend.dove).toMatch(/non dichiara/);
     expect(byName.OVHcloud).toMatchObject({ societa: 'OVH S.r.l.', paese: 'Italia', fuoriSee: false });

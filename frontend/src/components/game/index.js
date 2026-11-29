@@ -19,6 +19,7 @@ export { default as ChangePasswordScreen } from './ChangePasswordScreen';
 export { default as EmailBanner } from './EmailBanner';
 export { default as VerificaEmailDialog } from './VerificaEmailDialog';
 export { default as CambiaEmailDialog } from './CambiaEmailDialog';
+export { default as RecuperaPasswordDialog } from './RecuperaPasswordDialog';
 export { default as Coriandoli } from './Coriandoli';
 export { default as HallScreen } from './HallScreen';
 export { default as StoricoScreen } from './StoricoScreen';

@@ -104,6 +104,26 @@ export const changePassword = async (currentPassword, newPassword) => {
 };
 
 /**
+ * A player who has forgotten the password asks for a code. The answer is the same for any address: it does not
+ * say if there is an account, so there is nothing to return.
+ * @param {string} email - The address of the account
+ * @returns {Promise<void>}
+ */
+export const forgotPassword = async (email) => {
+  await api.post("/auth/password/forgot", { email });
+};
+
+/**
+ * Choose a new password with the code that came by e-mail. Every session of the account ends and nobody is
+ * logged in: the player logs in with the new password.
+ * @param {Object} recovery - { email, code, newPassword }
+ * @returns {Promise<void>}
+ */
+export const resetPassword = async ({ email, code, newPassword }) => {
+  await api.post("/auth/password/reset", { email, code, newPassword });
+};
+
+/**
  * Delete the own account, for good, with the password. The token is forgotten: it is no longer worth anything.
  * @param {string} password - Current password
  * @returns {Promise<Object>} { playerId, credits }

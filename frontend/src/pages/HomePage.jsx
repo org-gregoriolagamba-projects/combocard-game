@@ -11,6 +11,7 @@ import { enterGameOrHall } from "../store/sessionThunks";
 import { showLegal } from "../store/slices/uiSlice";
 import { clearDraft, readDraft, saveDraft } from "../utils/formDraft";
 import Seme from "../components/game/Seme";
+import RecuperaPasswordDialog from "../components/game/RecuperaPasswordDialog";
 import { Footer } from "../components/common";
 import { INCHIOSTRO_SEME } from "../utils";
 import { LEGALE } from "../config/legale";
@@ -39,6 +40,8 @@ function HomePage() {
   const [adult, setAdult] = useState(draft.adult);
   const [adultError, setAdultError] = useState(false);
   const adultBox = useRef(null);
+  // The dialog to recover a forgotten password
+  const [showRecovery, setShowRecovery] = useState(false);
 
   // The message is shown in the form, once: server errors arrive already in Italian
   const message = formError ?? error;
@@ -296,6 +299,16 @@ function HomePage() {
             {isLoading && "Caricamento..."}
             {!isLoading && (isRegistering ? "Registrati" : "Accedi")}
           </button>
+
+          {!isRegistering && (
+            <button
+              type="button"
+              onClick={() => setShowRecovery(true)}
+              className="min-h-[44px] w-full rounded-lg px-2 text-sm font-bold text-testo underline decoration-2 underline-offset-4"
+            >
+              Password dimenticata?
+            </button>
+          )}
         </form>
 
         <button
@@ -313,6 +326,10 @@ function HomePage() {
 
         <Footer />
       </div>
+
+      {showRecovery && (
+        <RecuperaPasswordDialog onClose={() => setShowRecovery(false)} onRecovered={() => setShowRecovery(false)} />
+      )}
     </div>
   );
 }

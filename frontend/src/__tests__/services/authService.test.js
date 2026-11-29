@@ -111,3 +111,24 @@ describe('authService: the e-mail', () => {
     expect(api.post).toHaveBeenCalledWith('/auth/email/verify', { code: '123456' });
   });
 });
+
+describe('authService: the recovery of the password', () => {
+  test('forgotPassword sends the address to ask for the code', async () => {
+    api.post.mockResolvedValue({ status: 'success' });
+
+    await authService.forgotPassword('anna@example.com');
+
+    expect(api.post).toHaveBeenCalledWith('/auth/password/forgot', { email: 'anna@example.com' });
+  });
+
+  test('resetPassword sends the address, the code and the new password, and keeps no token', async () => {
+    api.post.mockResolvedValue({ data: { recovered: true } });
+    setAccessToken.mockClear();
+
+    await expect(authService.resetPassword({ email: 'anna@example.com', code: '123456', newPassword: 'long enough' })).resolves.toBeUndefined();
+
+    expect(api.post).toHaveBeenCalledWith('/auth/password/reset', { email: 'anna@example.com', code: '123456', newPassword: 'long enough' });
+    // Nobody is logged in by a recovery: the sessions are over and the player logs in with the new password
+    expect(setAccessToken).not.toHaveBeenCalled();
+  });
+});
