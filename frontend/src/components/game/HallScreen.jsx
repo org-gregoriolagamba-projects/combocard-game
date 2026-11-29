@@ -8,7 +8,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { History, Plus, ShieldCheck } from "lucide-react";
 import { takeCredits, logout } from "../../store/slices/playerSlice";
-import { fetchLobby, createGame, joinGame, setGame, clearGame } from "../../store/slices/gameSlice";
+import { fetchLobby, createGame, joinGame, joinGameByCode, setGame, clearGame } from "../../store/slices/gameSlice";
 import { fetchSettings } from "../../store/slices/settingsSlice";
 import { setScreen, addToast } from "../../store/slices/uiSlice";
 import { gameService } from "../../services";
@@ -19,6 +19,7 @@ import EmailBanner from "./EmailBanner";
 import VerificaEmailDialog from "./VerificaEmailDialog";
 import RegoleLink from "./RegoleLink";
 import CambiaEmailDialog from "./CambiaEmailDialog";
+import { cancellaCodiceInvito, formattaCodice, leggiCodiceInvito } from "../../utils/codicePartita";
 
 // The number typed in a field, NaN when it is empty or is not a whole number
 const numero = (testo) => (/^\d+$/.test(testo) ? parseInt(testo, 10) : NaN);
@@ -52,8 +53,14 @@ function HallScreen() {
   // A field the user has written in is not given a new starting value when the settings change
   const toccati = useRef({ crediti: false, giocatori: false });
   const maxPlayers = numero(maxPlayersTesto);
-  const [showJoinPrivate, setShowJoinPrivate] = useState(false);
-  const [privateGameCode, setPrivateGameCode] = useState("");
+  // A code that came with a link (?codice=) opens the dialog already filled: it is read here, and forgotten right after
+  // (the effect below), so that the dialog opens once
+  const [invito] = useState(leggiCodiceInvito);
+  useEffect(() => {
+    cancellaCodiceInvito();
+  }, []);
+  const [showJoinPrivate, setShowJoinPrivate] = useState(Boolean(invito));
+  const [privateGameCode, setPrivateGameCode] = useState(invito ?? "");
   const [createErrors, setCreateErrors] = useState({});
   const [privateError, setPrivateError] = useState(null);
   const [showDelete, setShowDelete] = useState(false);
@@ -179,10 +186,11 @@ function HallScreen() {
     }
   };
 
-  // Joins a game and opens its lobby; resolves to an error message, or null when it worked
-  const entraInPartita = async (targetGameId) => {
+  // Joins a game and opens its lobby; resolves to an error message, or null when it worked. `entra` is the join:
+  // by the id of a game of the list, or by the code that a friend gave (the answer names the game)
+  const entraInPartita = async (entra) => {
     try {
-      await dispatch(joinGame({ gameId: targetGameId })).unwrap();
+      const { gameId: targetGameId } = await entra();
       const gameData = await gameService.getGame(targetGameId);
       dispatch(setGame(gameData));
       dispatch(setScreen("lobby"));
@@ -203,7 +211,7 @@ function HallScreen() {
       return;
     }
 
-    const errore = await entraInPartita(targetGameId);
+    const errore = await entraInPartita(() => dispatch(joinGame({ gameId: targetGameId })).unwrap().then(() => ({ gameId: targetGameId })));
     if (errore) {
       dispatch(addToast({ message: errore, type: "error" }));
     }
@@ -217,7 +225,7 @@ function HallScreen() {
       return;
     }
 
-    const errore = await entraInPartita(codice);
+    const errore = await entraInPartita(() => dispatch(joinGameByCode({ code: codice })).unwrap());
     if (errore) {
       setPrivateError(errore);
       return;
@@ -532,11 +540,15 @@ function HallScreen() {
             type="text"
             value={privateGameCode}
             onChange={(e) => {
-              setPrivateGameCode(e.target.value);
+              setPrivateGameCode(formattaCodice(e.target.value));
               setPrivateError(null);
             }}
             error={privateError ?? undefined}
-            placeholder="Inserisci il codice"
+            placeholder="AB-123-CD"
+            autoCapitalize="characters"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
           />
           <Button onClick={handleUniscitiPrivata} className="w-full">
             Unisciti

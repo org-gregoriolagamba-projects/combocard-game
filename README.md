@@ -167,6 +167,7 @@ All the routes below require `Authorization: Bearer <access token>`. The acting 
 | POST | `/api/games` | Create a new game |
 | GET | `/api/games/:gameId` | Get a game you created or joined |
 | POST | `/api/games/:gameId/join` | Join a game |
+| POST | `/api/games/join-by-code` | Join a game with its short code (`AB-123-CD`) or with its id; the failed attempts are limited |
 | POST | `/api/games/:gameId/start` | Start the game (creator only) |
 | POST | `/api/games/:gameId/draw` | Draw a card (the creator, or the player on turn when the game is played by turns) |
 | POST | `/api/games/:gameId/claim` | Claim a collection |

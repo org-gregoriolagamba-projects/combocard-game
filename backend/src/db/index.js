@@ -9,6 +9,7 @@ import pg from "pg";
 import config from "../config/index.js";
 import { runMigrations } from "./migrate.js";
 import { createMemoryStore, createPostgresStore } from "./store.js";
+import { assignMissingCodes } from "../utils/gameCode.js";
 
 /**
  * Create the connection pool from the configuration
@@ -26,6 +27,21 @@ export function createPool() {
   });
 
   return pool;
+}
+
+/**
+ * The games that were saved before the codes get one, and the change is saved: the code is the same after the
+ * next restart
+ * @param {Object} store - Store with saveGame
+ * @param {Object} games - The restored games by id
+ * @returns {Promise<number>} How many games were given a code
+ */
+export async function giveCodesToRestoredGames(store, games) {
+  const changed = assignMissingCodes(games);
+  for (const game of changed) {
+    await store.saveGame(game);
+  }
+  return changed.length;
 }
 
 /**
@@ -51,6 +67,10 @@ export async function initializePersistence(gameState) {
     const { players, games } = await store.loadState();
     Object.assign(gameState.players, players);
     Object.assign(gameState.games, games);
+    const withNewCode = await giveCodesToRestoredGames(store, gameState.games);
+    if (withNewCode > 0) {
+      console.log(`🗄️ ${withNewCode} games received a short code`);
+    }
 
     console.log(
       `🗄️ Restored ${Object.keys(players).length} players and ${Object.keys(games).length} active games`,

@@ -7,6 +7,7 @@
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { sendSuccess, sendCreated } from "../utils/response.utils.js";
 import { AppError } from "../utils/AppError.js";
+import { findGameByCode, generateGameCode } from "../utils/gameCode.js";
 import { generateId, generaCartella, generaMazzo, shuffleArray } from "../utils/card.utils.js";
 import {
   activeGameOf,
@@ -111,9 +112,12 @@ export const createGame = asyncHandler(async (req, res) => {
   }
 
   const gameId = generateId();
+  // The code the players say to each other: different from the one of every game that exists
+  const code = generateGameCode(new Set(Object.values(req.gameState.games).map((g) => g.code).filter(Boolean)));
 
   req.gameState.games[gameId] = {
     id: gameId,
+    code,
     createdBy: playerId,
     players: [],
     requiredCredits: credits,
@@ -187,7 +191,7 @@ export const joinGame = asyncHandler(async (req, res) => {
   // charged at the start and the prizes fixed, so a late player would share them for free.
   const existingPlayer = game.players.find((p) => p.id === playerId);
   if (existingPlayer && game.status === GAME_STATUS.PLAYING) {
-    return sendSuccess(res, { success: true, player: existingPlayer, autoStarted: true });
+    return sendSuccess(res, { success: true, gameId, player: existingPlayer, autoStarted: true });
   }
 
   if (game.status !== GAME_STATUS.WAITING) {
@@ -246,12 +250,28 @@ export const joinGame = asyncHandler(async (req, res) => {
 
   // Respond BEFORE auto-start to avoid race condition
   const willAutoStart = game.players.length === game.maxPlayers;
-  sendSuccess(res, { success: true, player: gamePlayer, willAutoStart });
+  sendSuccess(res, { success: true, gameId, player: gamePlayer, willAutoStart });
 
   // Auto-start AFTER responding
   if (willAutoStart) {
     setTimeout(() => autoStartGame(game, gameId, req.io, req.gameState, req.store), 100);
   }
+});
+
+/**
+ * Join a game with its short code (or with the id of before)
+ * POST /api/games/join-by-code
+ *
+ * Every code that points to no game is the same answer, whatever is wrong with it: the failed attempts
+ * are counted by the limiter of the route, and nothing says how close a guess was.
+ */
+export const joinGameByCode = asyncHandler(async (req, res, next) => {
+  const game = findGameByCode(req.gameState.games, req.body?.code);
+  if (!game) {
+    throw new AppError("Game not found", 404);
+  }
+  req.params = { ...req.params, gameId: game.id };
+  return joinGame(req, res, next);
 });
 
 /**

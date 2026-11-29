@@ -84,6 +84,31 @@ export const emailLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// The short code of a game has 456 million combinations: it is a way in that can be guessed in theory, so
+// the route that takes it counts the failed attempts, and the ones that succeed do not count
+export const JOIN_CODE_LIMIT = 10;
+export const JOIN_CODE_WINDOW_MS = 15 * 60 * 1000;
+
+const joinCodeLimiter = (keyGenerator) => rateLimit({
+  windowMs: JOIN_CODE_WINDOW_MS,
+  limit: JOIN_CODE_LIMIT,
+  skipSuccessfulRequests: true,
+  ...(keyGenerator ? { keyGenerator } : {}),
+  skip: () => config.nodeEnv === "test" || config.rateLimitDisabled,
+  message: {
+    status: "error",
+    message: "Too many wrong codes, please try again later.",
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+/**
+ * Limit on the wrong game codes: ten in 15 minutes for each player, and the same for each address (a
+ * person with many accounts does not get more tries)
+ */
+export const joinCodeLimiters = [joinCodeLimiter(emailLimitKey), joinCodeLimiter()];
+
 /**
  * Limit on the tries of a code: per player (the code itself has its own few tries)
  */

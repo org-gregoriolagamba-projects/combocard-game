@@ -20,6 +20,35 @@ const preloaded = (regoleAccettateIl, screen = 'hall') => ({
   game: { lobbies: [], currentGameId: null, game: null, currentPlayer: null },
 });
 
+describe('AppContent: an invitation in the link', () => {
+  beforeEach(() => {
+    authService.restoreSession.mockResolvedValue(null);
+    gameService.getLobby.mockResolvedValue([]);
+    window.sessionStorage.clear();
+  });
+  afterEach(() => {
+    window.history.replaceState(null, '', '/');
+  });
+
+  test('?codice= is kept for after the login, and the address goes back clean', async () => {
+    window.history.replaceState(null, '', '/?codice=ab123cd');
+
+    renderWithProviders(<AppContent />, { preloadedState: preloaded(null, 'home') });
+
+    await waitFor(() => expect(window.sessionStorage.getItem('combocard.codice-invito')).toBe('AB-123-CD'));
+    expect(window.location.search).toBe('');
+  });
+
+  test('something that is not a code is ignored', async () => {
+    window.history.replaceState(null, '', '/?codice=hello');
+
+    renderWithProviders(<AppContent />, { preloadedState: preloaded(null, 'home') });
+
+    await waitFor(() => expect(window.location.search).toBe(''));
+    expect(window.sessionStorage.getItem('combocard.codice-invito')).toBeNull();
+  });
+});
+
 describe('AppContent: the rules come first', () => {
   beforeEach(() => {
     authService.restoreSession.mockResolvedValue(null);
