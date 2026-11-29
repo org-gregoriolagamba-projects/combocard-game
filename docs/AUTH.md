@@ -108,6 +108,10 @@ Sono state rimosse `POST /api/players/register` e `GET /api/players`.
 |---|---|---|
 | `POST /api/players/:playerId/accept-terms` | Token, solo se stessi | `{ version }`. Accetta i termini d'uso con la versione dei testi che il giocatore ha visto. `409` con `code: "TERMS_VERSION_OUTDATED"` se non è la versione corrente; una ripetizione risponde `200` senza riscrivere. `503` se il salvataggio fallisce |
 
+### Quale campo è sbagliato
+
+Un corpo rifiutato dalla validazione (`400`) risponde con il solito `message` (le frasi di Joi in inglese, unite) e con `fields`: un elenco `[{ "field": "email", "type": "string.email" }]`, una voce per ogni campo che non va. `type` è la regola che non è stata rispettata (`string.min`, `string.email`, `any.required`, `string.pattern.base`, `any.only`…). Non contiene il messaggio di Joi né il valore inviato: solo il nome del campo e la regola. Lo usa il modulo di registrazione e di accesso per scrivere ogni problema sotto il campo giusto, in italiano (`fieldMessage` e `refusalByField` in `frontend/src/utils/errors.utils.js`). Chi non conosce `fields` ignora il campo: `message` non cambia.
+
 ## Accettazione dei termini
 
 L'informativa sulla privacy e i termini d'uso sono due schermate pubbliche dell'app. L'informativa **informa** (la base giuridica è l'esecuzione del servizio); i termini si **accettano**, con una casella che dice «Ho letto l'informativa sulla privacy e accetto i termini d'uso».

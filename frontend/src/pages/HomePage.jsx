@@ -14,6 +14,7 @@ import Seme from "../components/game/Seme";
 import RecuperaPasswordDialog from "../components/game/RecuperaPasswordDialog";
 import { Footer } from "../components/common";
 import { INCHIOSTRO_SEME } from "../utils";
+import { ADULT_MESSAGE, TERMS_MESSAGE, fieldMessage, refusalByField } from "../utils/errors.utils";
 import { LEGALE } from "../config/legale";
 
 const MIN_USERNAME_LENGTH = 3;
@@ -28,27 +29,55 @@ function HomePage() {
   // What was typed before the player opened a text from this form (an empty form otherwise)
   const [draft] = useState(readDraft);
   const [isRegistering, setIsRegistering] = useState(draft.isRegistering);
-  const [formError, setFormError] = useState(null);
   const [username, setUsername] = useState(draft.username);
   const [password, setPassword] = useState(draft.password);
   const [email, setEmail] = useState(draft.email);
   // The registration carries the acceptance of the terms of use and the privacy notice
   const [accepted, setAccepted] = useState(draft.accepted);
-  const [termsError, setTermsError] = useState(false);
   const termsBox = useRef(null);
   // The registration also carries the declaration that the player is an adult
   const [adult, setAdult] = useState(draft.adult);
-  const [adultError, setAdultError] = useState(false);
   const adultBox = useRef(null);
+  const usernameField = useRef(null);
+  const passwordField = useRef(null);
+  const emailField = useRef(null);
+  // What is wrong, each under its own field: { username, password, email, terms, adult } with the message of each
+  const [errors, setErrors] = useState({});
+  const termsError = Boolean(errors.terms);
+  const adultError = Boolean(errors.adult);
   // The dialog to recover a forgotten password
   const [showRecovery, setShowRecovery] = useState(false);
 
-  // The message is shown in the form, once: server errors arrive already in Italian
-  const message = formError ?? error;
+  // The message of the form is for what is not the mistake of a field (wrong credentials, network, too many
+  // requests): server errors arrive already in Italian. A mistake of a field is under its field.
+  const message = error;
 
   const clearMessage = () => {
-    setFormError(null);
+    setErrors({});
     dispatch(clearError());
+  };
+
+  // Changing a field takes away its own error, and the message of the form; the other fields keep theirs
+  const clearField = (name) => {
+    setErrors((current) => {
+      if (!(name in current)) return current;
+      const rest = { ...current };
+      delete rest[name];
+      return rest;
+    });
+    dispatch(clearError());
+  };
+
+  // The cursor goes to the first field that is wrong, in the order of the form
+  const focusFirst = (found) => {
+    const order = [
+      ["username", usernameField],
+      ["password", passwordField],
+      ["email", emailField],
+      ["terms", termsBox],
+      ["adult", adultBox],
+    ];
+    order.find(([name]) => found[name])?.[1].current?.focus();
   };
 
   // Opening a text leaves the page: keep what was typed for when the player comes back
@@ -59,60 +88,65 @@ function HomePage() {
 
   const handleToggleMode = () => {
     setIsRegistering((value) => !value);
-    setTermsError(false);
-    setAdultError(false);
     clearMessage();
+  };
+
+  // Every mistake of the form at once, each with its message (the registration asks more than the login)
+  const mistakes = () => {
+    const found = {};
+    if (username.trim().length === 0) {
+      found.username = isRegistering ? "Inserisci un nome utente" : "Inserisci il nome utente";
+    } else if (isRegistering && username.trim().length < MIN_USERNAME_LENGTH) {
+      found.username = fieldMessage("username", "string.min");
+    }
+    if (password.length === 0) {
+      found.password = "Inserisci la password";
+    } else if (isRegistering && password.length < MIN_PASSWORD_LENGTH) {
+      found.password = fieldMessage("password", "string.min");
+    }
+    if (isRegistering) {
+      if (email.trim().length === 0) {
+        found.email = fieldMessage("email", "string.empty");
+      } else if (!EMAIL_FORMAT.test(email.trim())) {
+        found.email = "Inserisci un indirizzo e-mail valido";
+      }
+      if (!accepted) found.terms = TERMS_MESSAGE;
+      if (!adult) found.adult = ADULT_MESSAGE;
+    }
+    return found;
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (username.trim().length === 0 || password.length === 0) {
-      setFormError("Inserisci nome utente e password");
+    const found = mistakes();
+    setErrors(found);
+    if (Object.keys(found).length > 0) {
+      dispatch(clearError());
+      focusFirst(found);
       return;
     }
 
-    if (isRegistering && username.trim().length < MIN_USERNAME_LENGTH) {
-      setFormError(`Il nome utente deve avere almeno ${MIN_USERNAME_LENGTH} caratteri`);
-      return;
-    }
+    const action = isRegistering ? registerAccount : login;
+    const result = await dispatch(action({ username, password, email: email.trim().toLowerCase() }));
 
-    if (isRegistering && password.length < MIN_PASSWORD_LENGTH) {
-      setFormError(`La password deve avere almeno ${MIN_PASSWORD_LENGTH} caratteri`);
-      return;
-    }
-
-    if (isRegistering && !EMAIL_FORMAT.test(email.trim())) {
-      setFormError("Inserisci un indirizzo e-mail valido");
-      return;
-    }
-
-    if (isRegistering && !accepted) {
-      setFormError(null);
-      setTermsError(true);
-      termsBox.current?.focus();
-      return;
-    }
-
-    if (isRegistering && !adult) {
-      setFormError(null);
-      setAdultError(true);
-      adultBox.current?.focus();
-      return;
-    }
-
-    setFormError(null);
-
-    try {
-      const action = isRegistering ? registerAccount : login;
-      const { player, mustChangePassword } = await dispatch(action({ username, password, email: email.trim().toLowerCase() })).unwrap();
-      clearDraft();
-      // With a temporary password the server refuses the game: the app asks for a new password first
-      if (!mustChangePassword) {
-        await dispatch(enterGameOrHall(player));
+    if (action.rejected.match(result)) {
+      // A refusal that names the fields is said under them; any other stays a message of the form
+      const { found: refused } = refusalByField(result.meta?.fields, result.payload);
+      if (Object.keys(refused).length > 0) {
+        setErrors(refused);
+        // A refusal that names only fields is not also the message of the form (the slice did not keep it)
+        if (result.meta?.underFields) dispatch(clearError());
+        focusFirst(refused);
       }
-    } catch {
-      // The reason is in the state of the player and is shown in the form
+      return;
+    }
+
+    const { player, mustChangePassword } = result.payload;
+    clearDraft();
+    // With a temporary password the server refuses the game: the app asks for a new password first
+    if (!mustChangePassword) {
+      await dispatch(enterGameOrHall(player));
     }
   };
 
@@ -146,12 +180,13 @@ function HomePage() {
               id="username"
               type="text"
               value={username}
+              ref={usernameField}
               onChange={(e) => {
                 setUsername(e.target.value);
-                clearMessage();
+                clearField("username");
               }}
-              aria-invalid={message ? true : undefined}
-              aria-describedby={message ? "auth-error" : undefined}
+              aria-invalid={errors.username ? true : undefined}
+              aria-describedby={errors.username ? "username-error" : undefined}
               className={campo}
               placeholder="Inserisci il tuo nome utente"
               autoComplete="username"
@@ -159,6 +194,9 @@ function HomePage() {
               autoFocus
               disabled={isLoading}
             />
+            {errors.username && (
+              <p id="username-error" role="alert" className="mt-1 text-sm font-bold text-coppe">{errors.username}</p>
+            )}
           </div>
 
           <div>
@@ -169,19 +207,23 @@ function HomePage() {
               id="password"
               type="password"
               value={password}
+              ref={passwordField}
               onChange={(e) => {
                 setPassword(e.target.value);
-                clearMessage();
+                clearField("password");
               }}
-              aria-invalid={message ? true : undefined}
-              aria-describedby={message ? "auth-error" : "password-hint"}
+              aria-invalid={errors.password ? true : undefined}
+              aria-describedby={errors.password ? "password-error" : isRegistering ? "password-hint" : undefined}
               className={campo}
               placeholder={isRegistering ? `Almeno ${MIN_PASSWORD_LENGTH} caratteri` : "Inserisci la password"}
               autoComplete={isRegistering ? "new-password" : "current-password"}
               maxLength={128}
               disabled={isLoading}
             />
-            {isRegistering && (
+            {errors.password && (
+              <p id="password-error" role="alert" className="mt-1 text-sm font-bold text-coppe">{errors.password}</p>
+            )}
+            {isRegistering && !errors.password && (
               <p id="password-hint" className="mt-1 text-xs text-testo-2">
                 Almeno {MIN_PASSWORD_LENGTH} caratteri.
               </p>
@@ -197,18 +239,22 @@ function HomePage() {
                 id="email"
                 type="email"
                 value={email}
+                ref={emailField}
                 onChange={(e) => {
                   setEmail(e.target.value);
-                  clearMessage();
+                  clearField("email");
                 }}
-                aria-invalid={message ? true : undefined}
-                aria-describedby={message ? "auth-error" : "email-hint"}
+                aria-invalid={errors.email ? true : undefined}
+                aria-describedby={errors.email ? "email-error" : "email-hint"}
                 className={campo}
                 placeholder="nome@esempio.it"
                 autoComplete="email"
                 maxLength={254}
                 disabled={isLoading}
               />
+              {errors.email && (
+                <p id="email-error" role="alert" className="mt-1 text-sm font-bold text-coppe">{errors.email}</p>
+              )}
               <p id="email-hint" className="mt-1 text-xs text-testo-2">
                 Ti serve per recuperare la password: ti mandiamo un codice per verificarla.
               </p>
@@ -224,7 +270,7 @@ function HomePage() {
                   checked={accepted}
                   onChange={(e) => {
                     setAccepted(e.target.checked);
-                    setTermsError(false);
+                    clearField("terms");
                   }}
                   aria-invalid={termsError ? true : undefined}
                   aria-describedby={termsError ? "terms-error" : undefined}
@@ -253,7 +299,7 @@ function HomePage() {
               </p>
               {termsError && (
                 <p id="terms-error" role="alert" className="text-sm font-bold text-coppe">
-                  Per registrarti devi accettare l&apos;informativa e i termini d&apos;uso
+                  {errors.terms}
                 </p>
               )}
             </div>
@@ -268,7 +314,7 @@ function HomePage() {
                   checked={adult}
                   onChange={(e) => {
                     setAdult(e.target.checked);
-                    setAdultError(false);
+                    clearField("adult");
                   }}
                   aria-invalid={adultError ? true : undefined}
                   aria-describedby={adultError ? "adult-error" : undefined}
@@ -281,7 +327,7 @@ function HomePage() {
               </label>
               {adultError && (
                 <p id="adult-error" role="alert" className="text-sm font-bold text-coppe">
-                  Per registrarti devi dichiarare di avere almeno {LEGALE.etaMinima} anni
+                  {errors.adult}
                 </p>
               )}
             </div>

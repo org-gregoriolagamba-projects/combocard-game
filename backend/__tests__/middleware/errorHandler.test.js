@@ -51,6 +51,14 @@ describe('errorHandler', () => {
     expect(res.body).toMatchObject({ message: 'You must accept the terms of use first', code: 'TERMS_REQUIRED' });
   });
 
+  test('an error with fields sends them in the body, and one without has none', () => {
+    const withFields = new AppError('"email" must be a valid email', 400);
+    withFields.fields = [{ field: 'email', type: 'string.email' }];
+
+    expect(respond(withFields).body.fields).toEqual([{ field: 'email', type: 'string.email' }]);
+    expect(respond(new AppError('Not found', 404)).body).not.toHaveProperty('fields');
+  });
+
   test('an error without a code has none in the body', () => {
     expect(respond(new AppError('Game not found', 404)).body).not.toHaveProperty('code');
   });

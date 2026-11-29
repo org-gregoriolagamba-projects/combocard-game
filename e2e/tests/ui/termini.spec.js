@@ -21,7 +21,8 @@ test.describe('Terms of use on screen @terms', () => {
 
     await page.getByRole('button', { name: /registrati/i }).click();
 
-    await expect(page.getByRole('alert')).toContainText("Per registrarti devi accettare l'informativa e i termini d'uso");
+    // Both declarations are missing: each is said under its own box
+    await expect(page.getByRole('alert').filter({ hasText: "Per registrarti devi accettare l'informativa e i termini d'uso" })).toBeVisible();
     await expect(page.getByLabel(TERMS_LABEL)).toBeFocused();
 
     await page.getByLabel(TERMS_LABEL).check();

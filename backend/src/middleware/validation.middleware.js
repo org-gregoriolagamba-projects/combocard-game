@@ -23,7 +23,11 @@ export const validate = (schema, property = "body") => {
       const errorMessage = error.details
         .map((detail) => detail.message)
         .join(", ");
-      return next(new AppError(errorMessage, 400));
+      const refusal = new AppError(errorMessage, 400);
+      // Which field failed and which rule it broke, so that a form can show the problem under the field.
+      // Only the name and the rule: never the message of Joi (it can carry the value that was sent).
+      refusal.fields = error.details.map((detail) => ({ field: detail.path.join("."), type: detail.type }));
+      return next(refusal);
     }
     
     // In Express 5 req.query is a getter on the prototype: it cannot be assigned, only shadowed
