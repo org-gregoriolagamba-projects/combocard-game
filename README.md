@@ -29,8 +29,13 @@ Each player has one Jolly card that can be converted to any card needed to compl
 - **Sounds**: the creator can switch the game sounds on or off, and each player can mute them
 - **Zoom** of the cards of the sheet and of the drawn ones, and an **history and personal statistics** page for each player
 - **Remaining prize distribution**: undistributed prizes are split evenly at game end
-- **Cash register** with preset cuts and reset
+- **Take credits** ("Prendi crediti", play money) with preset cuts and reset: the credits are free and have no real value ([the rule](docs/CREDITI_DI_GIOCO.md))
 - **Real-time player list** and live token updates
+
+### Accounts and information
+- **Registration** with a name, a password, an **e-mail verified with a code** (sent with Resend) and the declaration of being **at least 18 years old**; the privacy notice and the terms of use are accepted at the registration (and again when their version changes)
+- **Forgotten password**: recovered by the player with a code sent to the verified e-mail; an admin can still reset it with a temporary password
+- **Announcements** to all the players and a **maintenance mode** that an admin turns on from the Amministrazione screen ("Avvisi" tab)
 
 ## 🏗️ Architecture
 
