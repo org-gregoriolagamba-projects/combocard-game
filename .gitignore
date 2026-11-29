@@ -145,3 +145,6 @@ vite.config.ts.timestamp-*
 
 # IntelliJ IDEA files
 .idea/
+
+# Preview of the e-mail of the service (npm run mail:preview)
+backend/mail-preview/

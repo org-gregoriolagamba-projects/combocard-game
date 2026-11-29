@@ -71,7 +71,46 @@ describe('buildVerificationMessage', () => {
 
   test('has no link, no money and nothing else of the account', () => {
     expect(text).not.toMatch(/http|www\.|euro|€/i);
-    expect(text.split('\n').filter(Boolean).length).toBeLessThanOrEqual(4);
+    expect(text.split('\n').filter(Boolean).length).toBeLessThanOrEqual(7);
+  });
+
+  test('warns not to give the code to anybody, in the text and in the page', () => {
+    const { text: plain, html } = buildVerificationMessage({ code: '123456', ttlMinutes: 10 });
+
+    expect(plain).toMatch(/non dare questo codice a nessuno/i);
+    expect(html).toMatch(/non dare questo codice a nessuno/i);
+  });
+
+  describe('the page (HTML)', () => {
+    const { subject: s, text: plain, html } = buildVerificationMessage({ code: '123456', ttlMinutes: 10 });
+
+    test('has the same things as the text: the code, how long it lasts and what to do if it was not asked for', () => {
+      expect(html).toContain('123456');
+      expect(html).toContain('10 minuti');
+      expect(html).toMatch(/se non sei stato tu, ignora questo messaggio/i);
+      expect(html).toContain('Verifica la tua e-mail');
+      expect(s).toBe('Il tuo codice di verifica ComboCard');
+      expect(plain).toContain('123456');
+    });
+
+    test('the code is in the page once: not in the preview (the line that is read on the lock screen) and not in the title', () => {
+      expect(html.split('123456')).toHaveLength(2);
+      expect(html).toMatch(/display:none;[^"]*">Il tuo codice di verifica ComboCard(?:&#8204;|<)/);
+      expect(html).toContain('<title>Verifica la tua e-mail</title>');
+    });
+
+    test('says nothing of the account and has nothing on the web: no link, no image, no money', () => {
+      expect(html).not.toMatch(/https?:\/\/|<img|<script|euro|€/i);
+      expect(html).not.toMatch(/nome utente|username|@example/i);
+    });
+
+    test('shows the minutes of the setting, and escapes what it is given', () => {
+      const other = buildVerificationMessage({ code: '<x>', ttlMinutes: 15 });
+
+      expect(other.html).toContain('15 minuti');
+      expect(other.html).toContain('&lt;x&gt;');
+      expect(other.html).not.toContain('<x>');
+    });
   });
 });
 
@@ -138,6 +177,19 @@ describe('the message of the recovery of the password', () => {
     expect(text).toMatch(/se non sei stato tu, ignora questo messaggio/i);
     expect(text).not.toMatch(/http|www\.|euro|€/i);
     expect(subject).not.toContain('654321');
+  });
+
+  test('has a page of its own: the title says the password, and the password does not change if it was not asked for', () => {
+    const { html, text } = buildPasswordResetMessage({ code: '654321', ttlMinutes: 10 });
+
+    expect(html).toContain('Reimposta la password');
+    expect(html).toContain('654321');
+    expect(html.split('654321')).toHaveLength(2);
+    expect(html).toMatch(/la tua password non cambia/i);
+    expect(html).toMatch(/non dare questo codice a nessuno/i);
+    expect(html).toMatch(/display:none;[^"]*">Il tuo codice per reimpostare la password di ComboCard(?:&#8204;|<)/);
+    expect(text).toMatch(/non dare questo codice a nessuno/i);
+    expect(html).not.toMatch(/https?:\/\/|<img|<script/i);
   });
 
   test('is not the message of the verification of the address', () => {

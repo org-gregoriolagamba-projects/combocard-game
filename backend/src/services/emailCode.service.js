@@ -1,14 +1,15 @@
 /**
  * E-mail Code Service
  *
- * The codes that verify an e-mail address (and, later, recover a password): 6 digits, kept only as a hash,
- * compared in constant time.
+ * The codes that verify an e-mail address and recover a password: 6 digits, kept only as a hash, compared in
+ * constant time, and the messages that carry them (text and page).
  */
 
 import { createHmac, randomInt, timingSafeEqual } from "crypto";
 import config from "../config/index.js";
 import mailConfig from "../config/mail.js";
 import { sendMail } from "./mail.service.js";
+import { renderCodeBox, renderHeading, renderMailLayout, renderParagraph } from "./mailLayout.js";
 
 const CODE_DIGITS = 6;
 
@@ -46,38 +47,64 @@ export function codesEqual(a, b) {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
+// What every message of a code says at the end: not to give it to anybody (a stranger who asks for it is the
+// way an account is lost) and what the service is
+const WARNING = "Non dare questo codice a nessuno: ComboCard non te lo chiederà mai.";
+const FOOT = "ComboCard · crediti di gioco, senza pagamenti e senza valore reale.";
+
 /**
- * The message that carries a code. It says what it is, how long it lasts and what to do if it was not
- * asked for: no link, no name, nothing else.
- * @param {Object} options - { code, ttlMinutes }
- * @returns {{ subject: string, text: string }} The message
+ * A message that carries a code, in its two versions: the text and the page (HTML, with the layout of the
+ * service). Both say the same: what the code is, how long it lasts, what to do if it was not asked for and not to
+ * give it away. No link, no name, nothing of the account; the preview of the page is neutral, so that the code is
+ * not read on the lock screen of a phone.
+ * @param {Object} message - { subject, title, intro, code, ttlMinutes, ignore }
+ * @returns {{ subject: string, text: string, html: string }} The message
  */
-export function buildVerificationMessage({ code, ttlMinutes }) {
-  return {
-    subject: "Il tuo codice di verifica ComboCard",
-    text: [
-      `Il tuo codice di verifica è ${code}.`,
-      `Vale ${ttlMinutes} minuti.`,
-      "Se non sei stato tu, ignora questo messaggio.",
-    ].join("\n"),
-  };
+function buildCodeMessage({ subject, title, intro, code, ttlMinutes, ignore }) {
+  const validity = `Vale ${ttlMinutes} minuti.`;
+  const text = [`${intro} ${code}.`, validity, ignore, WARNING, FOOT].join("\n");
+  const bodyHtml = [
+    renderHeading(title),
+    renderParagraph(`${intro}:`),
+    renderCodeBox(code),
+    renderParagraph(validity),
+    renderParagraph(ignore),
+    renderParagraph(WARNING, { muted: true, small: true }),
+  ].join("\n");
+
+  return { subject, text, html: renderMailLayout({ title, preheader: subject, bodyHtml }) };
 }
 
 /**
- * The message that carries the code to recover a password: what it is, how long it lasts and what to do if it
- * was not asked for. It does not say anything about the account.
+ * The message that verifies an e-mail address
  * @param {Object} options - { code, ttlMinutes }
- * @returns {{ subject: string, text: string }} The message
+ * @returns {{ subject: string, text: string, html: string }} The message
+ */
+export function buildVerificationMessage({ code, ttlMinutes }) {
+  return buildCodeMessage({
+    subject: "Il tuo codice di verifica ComboCard",
+    title: "Verifica la tua e-mail",
+    intro: "Il tuo codice di verifica è",
+    code,
+    ttlMinutes,
+    ignore: "Se non sei stato tu, ignora questo messaggio.",
+  });
+}
+
+/**
+ * The message that carries the code to recover a password: it does not say anything about the account.
+ * @param {Object} options - { code, ttlMinutes }
+ * @returns {{ subject: string, text: string, html: string }} The message
  */
 export function buildPasswordResetMessage({ code, ttlMinutes }) {
-  return {
+  return buildCodeMessage({
     subject: "Il tuo codice per reimpostare la password di ComboCard",
-    text: [
-      `Il tuo codice per reimpostare la password è ${code}.`,
-      `Vale ${ttlMinutes} minuti.`,
-      "Se non sei stato tu, ignora questo messaggio: la tua password non cambia.",
-    ].join("\n"),
-  };
+    title: "Reimposta la password",
+    intro: "Il tuo codice per reimpostare la password è",
+    code,
+    ttlMinutes,
+    ignore: "Se non sei stato tu, ignora questo messaggio: la tua password non cambia.",
+  });
 }
 
 // The message of each purpose of a code
