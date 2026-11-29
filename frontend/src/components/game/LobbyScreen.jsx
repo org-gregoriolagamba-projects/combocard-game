@@ -150,13 +150,13 @@ function LobbyScreen() {
 
           <div className="mb-4 border-y-2 border-linea py-4">
             <p className="text-sm font-bold text-testo-2">Codice partita</p>
-            <p className="titolo select-all break-all text-4xl tracking-wide text-testo">{codice}</p>
+            <p className="titolo select-all break-all text-4xl tracking-wide text-testo max-[259px]:text-3xl">{codice}</p>
             <div className="mt-2 flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={handleCopiaCodice}
                 aria-label="Copia il codice della partita"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border-2 border-linea-forte bg-notte-700 px-4 font-bold text-testo hover:bg-notte-600"
+                className="inline-flex min-h-[44px] max-w-full items-center gap-2 rounded-lg border-2 border-linea-forte bg-notte-700 px-4 font-bold text-testo hover:bg-notte-600 max-[259px]:px-2 [overflow-wrap:anywhere]"
               >
                 <Copy size={18} aria-hidden="true" />
                 Copia codice
@@ -164,7 +164,7 @@ function LobbyScreen() {
               <button
                 type="button"
                 onClick={handleCondividi}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-oro px-4 font-bold text-inchiostro-900 hover:bg-oro-dark"
+                className="inline-flex min-h-[44px] max-w-full items-center gap-2 rounded-lg bg-oro px-4 font-bold text-inchiostro-900 hover:bg-oro-dark max-[259px]:px-2 [overflow-wrap:anywhere]"
               >
                 <Share2 size={18} aria-hidden="true" />
                 Condividi

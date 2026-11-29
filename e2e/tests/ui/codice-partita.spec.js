@@ -62,7 +62,8 @@ test.describe('The short code of a game @codice', () => {
     const field = page.getByLabel('Codice Partita');
     await field.fill(code.replaceAll('-', '').toLowerCase());
     await expect(field).toHaveValue(code);
-    await page.getByRole('button', { name: 'Unisciti', exact: true }).click();
+    // In the dialog: the hall lists the waiting games of the other tests, each with its own "Unisciti"
+    await page.getByRole('dialog').getByRole('button', { name: 'Unisciti', exact: true }).click();
 
     await expect(page.getByText(code, { exact: true })).toBeVisible({ timeout: 10000 });
     await expect(page.getByText(creator.name)).toBeVisible();
@@ -76,7 +77,8 @@ test.describe('The short code of a game @codice', () => {
     await signIn(page, friend);
     await page.getByRole('button', { name: /Unisciti a Partita Privata/ }).click();
     await page.getByLabel('Codice Partita').fill('qq000zz');
-    await page.getByRole('button', { name: 'Unisciti', exact: true }).click();
+    // In the dialog: the hall lists the waiting games of the other tests, each with its own "Unisciti"
+    await page.getByRole('dialog').getByRole('button', { name: 'Unisciti', exact: true }).click();
 
     await expect(page.getByLabel('Codice Partita')).toHaveAccessibleDescription('Partita non trovata: controlla il codice');
     await expect(page.getByLabel('Codice Partita')).toHaveValue('QQ-000-ZZ');
@@ -93,7 +95,8 @@ test.describe('The short code of a game @codice', () => {
     await signIn(page, friend);
 
     await expect(page.getByLabel('Codice Partita')).toHaveValue(code);
-    await page.getByRole('button', { name: 'Unisciti', exact: true }).click();
+    // In the dialog: the hall lists the waiting games of the other tests, each with its own "Unisciti"
+    await page.getByRole('dialog').getByRole('button', { name: 'Unisciti', exact: true }).click();
     await expect(page.getByText(code, { exact: true })).toBeVisible({ timeout: 10000 });
   });
 });
