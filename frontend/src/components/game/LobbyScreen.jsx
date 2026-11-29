@@ -147,6 +147,9 @@ function LobbyScreen() {
               Lascia la partita
             </button>
           </div>
+          <p className="-mt-2 mb-4 text-sm text-testo-2 [text-wrap:pretty]">
+            Uscire ora non costa niente: la quota d&apos;ingresso si paga quando la partita parte.
+          </p>
 
           <div className="mb-4 border-y-2 border-linea py-4">
             <p className="text-sm font-bold text-testo-2">Codice partita</p>
