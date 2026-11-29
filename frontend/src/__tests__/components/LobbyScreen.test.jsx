@@ -71,6 +71,12 @@ describe('LobbyScreen', () => {
     await waitFor(() => expect(store.getState().ui.toasts.at(-1).message).toMatch(/codice copiato/i));
   });
 
+  test('says that leaving a game that has not started costs nothing', () => {
+    renderWithProviders(<LobbyScreen />, { preloadedState: state() });
+
+    expect(screen.getByText(/Uscire ora non costa niente: la quota d'ingresso si paga quando la partita parte/)).toBeInTheDocument();
+  });
+
   test('shows the short code, big, and not the id of the game', () => {
     renderWithProviders(<LobbyScreen />, { preloadedState: state() });
 

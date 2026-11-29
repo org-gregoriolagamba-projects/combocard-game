@@ -252,9 +252,55 @@ describe('GameScreen', () => {
       leave();
 
       const dialog = screen.getByRole('dialog', { name: 'Uscire dalla partita?' });
-      expect(dialog).toHaveTextContent('perdi i crediti spesi per partecipare');
+      expect(dialog).toHaveTextContent('perdi');
+      expect(dialog).toHaveTextContent('non potrai rientrare');
       expect(window.confirm).not.toHaveBeenCalled();
       expect(gameService.leaveGame).not.toHaveBeenCalled();
+    });
+
+    test('says how many credits are lost: the entry fee of this game, which is already paid', () => {
+      const state = stateFor('carlo');
+      state.game.game = { ...state.game.game, requiredCredits: 150 };
+      renderWithProviders(<GameScreen />, { preloadedState: state });
+
+      leave();
+
+      expect(screen.getByRole('dialog', { name: 'Uscire dalla partita?' })).toHaveTextContent(
+        'perdi i 150 crediti che hai pagato per partecipare e non potrai rientrare',
+      );
+    });
+
+    test('says what stays: the balance of the player is kept', () => {
+      const state = stateFor('carlo');
+      state.game.currentPlayer = { ...state.game.currentPlayer, gettoni: 30 };
+      renderWithProviders(<GameScreen />, { preloadedState: state });
+
+      leave();
+
+      expect(screen.getByRole('dialog')).toHaveTextContent('I tuoi 30 crediti restano tuoi: vengono salvati');
+    });
+
+    test('with no credits left it says so, and does not promise a number', () => {
+      const state = stateFor('carlo');
+      state.game.currentPlayer = { ...state.game.currentPlayer, gettoni: 0 };
+      renderWithProviders(<GameScreen />, { preloadedState: state });
+
+      leave();
+
+      expect(screen.getByRole('dialog')).toHaveTextContent('Non ti restano crediti da salvare');
+      expect(screen.getByRole('dialog')).not.toHaveTextContent('restano tuoi');
+    });
+
+    test('a credit is said in the singular when it is one', () => {
+      const state = stateFor('carlo');
+      state.game.game = { ...state.game.game, requiredCredits: 1 };
+      state.game.currentPlayer = { ...state.game.currentPlayer, gettoni: 1 };
+      renderWithProviders(<GameScreen />, { preloadedState: state });
+
+      leave();
+
+      expect(screen.getByRole('dialog')).toHaveTextContent('perdi il credito che hai pagato');
+      expect(screen.getByRole('dialog')).toHaveTextContent('Il tuo credito resta tuo: viene salvato');
     });
 
     test('"Resta in partita" closes the dialog and stays', () => {

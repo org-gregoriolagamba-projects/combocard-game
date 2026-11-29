@@ -246,7 +246,9 @@ test.describe('Game screen on a phone @mobile', () => {
 
     await page.getByRole('button', { name: 'Lascia la partita' }).click();
     const dialog = page.getByRole('dialog', { name: 'Uscire dalla partita?' });
-    await expect(dialog).toContainText('perdi i crediti spesi per partecipare');
+    // The credits lost are the entry fee of the game (100 in this one); the player took 500, so 400 are left and saved
+    await expect(dialog).toContainText('perdi i 100 crediti che hai pagato per partecipare');
+    await expect(dialog).toContainText('I tuoi 400 crediti restano tuoi: vengono salvati');
     await expect(dialog).toBeFocused();
 
     await page.keyboard.press('Escape');
