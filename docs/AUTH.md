@@ -207,7 +207,7 @@ Lo script esce con `0` se è andato a buon fine, `1` se l'utente non esiste, se 
 | `REFRESH_REUSE_GRACE_SECONDS` | `10` | Tempo in cui un refresh token già sostituito viene accettato |
 | `COOKIE_SECURE` | `true` in produzione | Invia il cookie solo su HTTPS |
 | `COOKIE_SAMESITE` | `strict` | Usa `none`, con `COOKIE_SECURE=true`, solo se frontend e backend stanno su domini diversi |
-| `TRUST_PROXY` | `0` | Numero di reverse proxy davanti al server. Serve per riconoscere l'IP reale nei limiti di tentativi |
+| `TRUST_PROXY` | `0` | Numero di reverse proxy davanti al server. Serve per riconoscere l'IP reale nei limiti di tentativi: `1` dietro Nginx, `3` su Render dietro Cloudflare. Deve essere esatto (vedi `docs/DEPLOYMENT.md`) |
 
 Fuori produzione, senza `JWT_SECRET` ne viene generato uno a ogni avvio: gli access token smettono di valere al riavvio, ma il frontend li rinnova da solo.
 

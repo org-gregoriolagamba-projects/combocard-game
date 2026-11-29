@@ -246,7 +246,7 @@ chmod 600 backend/.env
 | Setting | Why it matters |
 |---------|----------------|
 | `CORS_ORIGIN` | Without it, the server refuses requests coming from your own site |
-| `TRUST_PROXY=1` | Without it, every user appears to have the IP of Nginx and they all share the same request and login attempt limits |
+| `TRUST_PROXY` | The number of proxies between the visitor and the server: `1` behind Nginx, **`3` on Render behind Cloudflare** (see [TRUST_PROXY](#trust_proxy-behind-proxies)). Without it every user appears to have the IP of the first proxy and they all share the same request and login attempt limits |
 | `COOKIE_SECURE` | Not needed: it is already on in production |
 | `MAIL_PROVIDER`, `RESEND_API_KEY`, `MAIL_FROM` | The server **does not start** in production without them: every new account is asked for an e-mail and gets a code by mail. See [E-mail](#e-mail-resend) |
 
@@ -387,6 +387,20 @@ No route makes an admin: it is done from the terminal of the server, after the f
 
 The same command is the way out if no admin is left, and `--demote` makes an admin a player again (the last admin cannot be demoted). Every change is written in the audit log as done by the system. The script needs a shell on the server, or a one-off command of the hosting platform, with the production `DATABASE_URL`: there is no other way to create an admin. If the server has not been restarted since the update, run `npm run db:migrate` first. Details in [AUTH.md](AUTH.md).
 
+### TRUST_PROXY behind proxies
+
+The limits of requests and of login attempts count by IP address, and the log of the server and the registration limit use it too. Behind a proxy the server sees the address of the proxy, not the one of the visitor, unless `TRUST_PROXY` says how many proxies to believe: the server then reads the address from the `X-Forwarded-For` header, skipping that many hops from its side.
+
+| Setup | `TRUST_PROXY` |
+|-------|---------------|
+| Directly on the internet, no proxy (also the default) | `0` |
+| Behind Nginx (see [Going Live](#going-live-on-the-internet)) | `1` |
+| **Render behind Cloudflare** (the setup of combocard.it: visitor → Cloudflare → Render → server) | **`3`** |
+
+**The number must be exact.** Too low, and every visitor looks like a proxy address: all of them share the same limits, and "Too many failed login attempts" appears for everybody. Too high, and the server believes an address that the visitor wrote in `X-Forwarded-For`: anybody could change its IP at will and walk round the limits.
+
+The value `3` was measured on the real site on 29 November 2026 (with a temporary endpoint that was then removed). **Measure it again if the chain changes**: Cloudflare turned to "DNS only", another proxy or CDN, a change of host. How: deploy a temporary, unmerged branch with an endpoint that answers `req.ip`, `req.ips`, `X-Forwarded-For` and `CF-Connecting-IP`, call it from a browser whose public address you know (for example from a search of "my IP"), and choose the `TRUST_PROXY` for which `req.ip` is that address. Never leave that endpoint on the site, and delete the branch afterwards.
+
 ### E-mail (Resend)
 
 The server sends one kind of message: the code of 6 digits that verifies the e-mail of an account and the one that recovers a forgotten password. It sends it with [Resend](https://resend.com) over HTTPS, because Render and many hosts block the SMTP ports.
@@ -408,6 +422,7 @@ An admin turns the maintenance on from the Amministrazione screen, tab "Avvisi" 
 ### Before Opening to the Public
 
 - **Legal texts:** the privacy notice and the terms of use show "[da indicare]" for what is not set yet. The e-mail of the app (`email` in `frontend/src/config/contatti.js`, `info@combocard.it`) and the one for the privacy (`emailPrivacy` in `frontend/src/config/legale.js`, `privacy@combocard.it`) are set, and so are the providers (`fornitori`: Render, Neon, Cloudflare and OVHcloud, with country, role and where the data is) and how long Render keeps the server logs (`conservazioneLog`, 7 days). What Cloudflare keeps (`conservazioneCloudflare`: no log of the requests, free plan, none switched on) and how long Neon keeps the history of the database for the restore (`conservazioneBackup`: 6 hours, free plan) are set too: if the plan or the settings change, change them. The day the texts come into force is set too (`vigenteDal` in `legale.js`, 28 November 2026): if the site is published later, change it, then build the frontend again. When the app starts to send e-mails (#44) add Resend to `fornitori` and update the notice. `node .claude/skills/controllo-documentazione-release/scripts/check-docs.mjs --release` stops the release while one is missing. The texts do not replace a legal opinion: have them reviewed.
+- **TRUST_PROXY:** `TRUST_PROXY=3` on Render (behind Cloudflare), see [TRUST_PROXY](#trust_proxy-behind-proxies). Without it, all the visitors share the limits of one address.
 - **Compliance documents:** the register of the processing ([REGISTRO_TRATTAMENTI.md](REGISTRO_TRATTAMENTI.md)) and the procedure for the requests of the users and of the authorities ([RICHIESTE_UTENTI.md](RICHIESTE_UTENTI.md)). Before publishing, check that the data processing agreement of each provider is **active and saved** (Render, Neon, Cloudflare, Resend, OVHcloud), confirm the criteria of the yearly review and read the terms of Neon. Once a year, by 28 November, do the review that the register describes (the privacy notice promises it).
 - **Players already registered:** at the first access after the update they see a screen to accept the terms of use before they can create or join a game or take credits; a game in progress is not interrupted.
 - **Free credits:** the cash desk adds credits without any payment, which is fine only as long as they have no real value.
@@ -734,7 +749,7 @@ The browser is discarding the refresh cookie. The site must use HTTPS. To try a 
 
 #### 8. All Users Get "Too Many Failed Login Attempts"
 
-Set `TRUST_PROXY` to the number of reverse proxies in front of the server, usually `1`.
+Set `TRUST_PROXY` to the number of reverse proxies in front of the server: `1` behind Nginx, `3` on Render behind Cloudflare (see [TRUST_PROXY](#trust_proxy-behind-proxies)).
 
 #### 9. Players Get HTTP 429 During Normal Use
 
