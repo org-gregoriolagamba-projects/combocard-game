@@ -70,8 +70,12 @@ export function checkSendConfig(cfg) {
     ];
   }
   const missing = [];
-  if (!cfg.resendApiKey) missing.push("RESEND_API_KEY is not set.");
-  if (!cfg.from) missing.push("MAIL_FROM is not set (an address of the domain verified on Resend).");
+  if (!cfg.resendApiKey) {
+    missing.push("RESEND_API_KEY is not set.");
+  }
+  if (!cfg.from) {
+    missing.push("MAIL_FROM is not set (an address of the domain verified on Resend).");
+  }
   return missing;
 }
 
