@@ -97,8 +97,25 @@ describe('the admin area: users, credits, audit', () => {
       expect(page).toMatchObject({ total: 4, page: 1, limit: 20 });
       expect(page.items[0]).toEqual({
         playerId: 'p1', username: 'Anna', role: 'player', credits: 100, createdAt: expect.any(Date), inGame: false, suspended: false,
+        email: null, emailVerified: false,
       });
       expect(page.items.map((u) => u.username)).toEqual(['Anna', 'Anna Maria', 'Carlo Rossi', 'Dario']);
+    });
+
+    test('shows the e-mail masked and whether it is verified, never the whole address', async () => {
+      await store.setAccountEmail('p1', 'anna.rossi@gmail.com', { actor: admin });
+      await store.issueEmailCode('p1', 'verify_email', { email: 'anna.rossi@gmail.com', codeHash: 'h', ttlSeconds: 600, cooldownSeconds: 0 });
+      await store.verifyEmailCode('p1', 'verify_email', { codeHash: 'h', maxAttempts: 5, actor: { type: 'player', id: 'p1' } });
+      await store.setAccountEmail('p2', 'carlo.rossi@example.com', { actor: admin });
+
+      const page = await listUsers(store, gameState, {});
+      const byId = Object.fromEntries(page.items.map((u) => [u.playerId, u]));
+
+      expect(byId.p1).toMatchObject({ email: 'a***@gmail.com', emailVerified: true });
+      expect(byId.p2).toMatchObject({ email: 'c***@example.com', emailVerified: false });
+      expect(byId.p3).toMatchObject({ email: null, emailVerified: false });
+      expect(JSON.stringify(page)).not.toMatch(/anna\.rossi|carlo\.rossi/);
+      expect(JSON.stringify(await getUser(store, gameState, 'p1'))).not.toContain('anna.rossi');
     });
 
     test('searches without caring about capital letters or spaces at the ends, and filters by role', async () => {

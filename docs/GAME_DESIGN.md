@@ -2,8 +2,8 @@
 
 ## 🎮 Game Overview
 
-ComboCard is a multiplayer Italian card game where players compete to complete card collections and win prizes from a shared pot.
-Key gameplay features include private games, configurable max players with auto-start, Jolly conversion, draw cooldown, and end-of-game prize splitting.
+ComboCard is a multiplayer Italian card game where players compete to complete card collections and obtain prizes from a shared pot (in the app it is called **Crediti in palio**: the credits are play money, see [CREDITI_DI_GIOCO.md](CREDITI_DI_GIOCO.md)).
+Key gameplay features include private games, configurable max players with auto-start, Jolly conversion, drawing by turns, draw cooldown, sounds, and end-of-game prize splitting. Each player can also see their history of movements and personal statistics.
 
 ## 🃏 Italian Deck
 
@@ -88,13 +88,35 @@ Choosing the card takes time, and a card drawn meanwhile could change what the J
 The creator chooses who draws when creating the game (`estrazione` in `POST /api/games`): `"tutti"` (every player in turn; the screen proposes it) or `"creatore"` (only the creator, the classic mode; it is what a request without the field gets, so existing clients keep working).
 
 - **The round.** The server shuffles the players and gives each one a turn before anyone has a second one, then shuffles again; the last of a round does not open the next. The creator has no privilege. A player who is not connected, or has a red card, is skipped; if nobody at all is connected the server cannot tell who is away and skips nobody. If the player on turn leaves, the turn goes to another one.
-- **The wait.** The server keeps the 8 seconds between draws (`DRAW_COOLDOWN_SECONDS`): drawing too soon is a 409, drawing out of turn a 403. In the classic mode the wait stays in the client only, as before.
+- **The wait.** The server keeps the wait between draws (8 seconds by default, `drawCooldownSeconds` of the game settings): drawing too soon is a 429 with the seconds left (`retryAfter`, and the `Retry-After` header), drawing out of turn a 403. The classic mode keeps the same wait on the server (`game.attesaFino`); the pause of the Jolly does not make it shorter or longer.
 - **The time limit.** The player on turn has `DRAW_TURN_SECONDS` (60 by default). Everybody sees who draws and a countdown. When it runs out the card is **drawn by itself** and the player gets a **yellow card**; the second time a **red card**, and he no longer draws until the end of the game (he goes on playing). If nobody can draw any more, the server draws by itself after the wait.
 - **The warning.** In the last five seconds of a turn everybody hears a beep for each second (5, 4, 3, 2, 1) and a siren at 0:00, when the server draws the card (`useSegnaliTurno`). They follow the sound rules (the game's choice, the player's mute) and go with the countdown on the screen; nothing sounds while the turn is stopped, and a screen opened on a turn that is already over stays quiet.
 - **The jolly.** The time limit stops while a player chooses the card for the jolly and goes on from where it stopped (also if the choice runs out of time).
 - **State.** `game.turno` (`playerId`, `attesaFino`, `scadenza`, `sospesoDa`), the round (`codaEstrattori`, `ultimoEstrattore`, kept on the server) and, for each player, `ammonizioni` and `espulso` (public: the others see who is warned) are saved with the game. The timers are not: at startup `riarmaTurni` arms them again for the games in progress.
 - **What the clients get.** `GET /api/games/:id` carries `turno` with the times in milliseconds *left* (`attesaIn`, `scadenzaIn`, `sospeso`), so a clock that is off cannot show an absurd time. Events: `turnoEstrazione` (a new turn) and `ammonizione` (`playerId`, `colore` `gialla` or `rossa`, `ammonizioni`).
 - **Fairness.** The card is always the one the server draws from the shuffled deck: whoever draws only asks for it and cannot influence which one comes out.
+
+## ⚙️ Game settings
+
+Six parameters of the game are not constants of the code: an admin changes them (`PATCH /api/admin/settings`, with a reason, see [AUTH.md](AUTH.md)) and they are stored in the `game_settings` table ([DATABASE.md](DATABASE.md)).
+
+| Key | Default | Allowed |
+|---|---|---|
+| `minPlayers` | 2 | 2–10 |
+| `maxPlayers` | 10 | 2–20, never below `minPlayers` |
+| `requiredCredits` | 100 | 1–10,000 |
+| `jollyHoldSeconds` | 30 | 10–120 |
+| `jollyMaxDeclarations` | 3 | 1–10 |
+| `drawCooldownSeconds` | 8 | 3–30 |
+
+- **A value outside its interval is refused** (`400`), never corrected. The intervals are in `backend/src/config/gameSettings.js`; the database repeats them in `CHECK` constraints.
+- **A game keeps the settings it was created with.** `game.settings` is a copy taken at the creation and saved with the game: a change reaches the games created afterwards, never the ones waiting or in progress. A game saved before the settings existed uses the values of today.
+- **The creator's choices stay inside the settings.** The fee of a game is from 1 to 10,000 (without it, the current `requiredCredits`) and its maximum of players is from the current `minPlayers` to the current `maxPlayers`; a fee of 0 is a `400`.
+- **Where the server reads them.** `gameState.settings` is loaded at startup and changed only after the store has written the change. Every logged-in user reads them from `GET /api/settings`, with the limits and the defaults.
+- **The app reads them, it does not repeat them.** After the login, and every time the hall or the new game form opens, the app reads `GET /api/settings` (the `settings` slice): the form takes the interval of the players and the limits of the fee from there (the old minimum of 10 credits is gone: the server accepts from 1), and the rules say the players and the wait they really have. A game is played by its own copy (`game.settings`, which the view of the game always carries): the wait after a draw, the time to choose the Jolly and the players needed to start come from it. If the settings cannot be read the screens say so and offer "Riprova": no number is invented.
+- **The admin changes them from the admin screen.** The "Parametri" tab of the Amministrazione screen is one form with the six parameters (the current value, the interval and the default of each, a "Ripristina" for each field) and one reason, which is required and goes in the audit log. It sends only the values that changed; the minimum and the maximum of the players can be changed together. A notice says that a change is for the games created after it. If the server refuses, the fields stay as written and the saved values do not change. Every change is a sentence in the "Registro" tab.
+- **A draw that comes too soon** is answered with `429` and `retryAfter`: the screen starts the wait again from those seconds, so it stays aligned with the server even after a pause of the Jolly.
+- **Without a database** the settings start from the defaults (the wait from `DRAW_COOLDOWN_SECONDS`, if it is inside its interval) and are lost at restart.
 
 ## 🔊 Sounds
 
@@ -113,8 +135,11 @@ The screen therefore lays the sheet out like a tombola sheet: the deck as a tabl
 ## 🎲 Game Flow
 
 ### 1. Registration
-- Player enters their name
+- Player enters their name, **e-mail** and password and ticks two boxes: "Ho letto l'informativa sulla privacy e accetto i termini d'uso" (with the links to the two texts, which are public) and "Dichiaro di avere almeno 18 anni". Nothing is sent without them. The acceptance is saved with the date and the version of the texts.
+- A code of 6 digits is sent to the e-mail. The player **can play before verifying it**: a notice in the hall asks to verify the address (and to add one, for the accounts that had none). Without a verified address the password cannot be recovered by the player.
+- **"Password dimenticata?"** in the login: a code is sent to the verified e-mail and the player chooses a new password with it (see [AUTH.md](AUTH.md)).
 - Starts with 0 credits (credits are taken with **Prendi crediti** (play money))
+- A player who is already registered (an account older than the texts, or with an old version) sees "Prima di continuare" at the next access, before the rules, and accepts there. Until then the server refuses to create a game, join one or take credits.
 
 ### 1b. The rules
 - The first time a player uses the game, a screen shows the full rules ("Prima di giocare: le regole"). The player must scroll to the end, tick "Ho letto e compreso le regole e le meccaniche del gioco" and continue. The date is saved with the player (`players.rules_accepted_at`) and the question is not asked again. Existing accounts confirm at their next access.
@@ -122,20 +147,20 @@ The screen therefore lays the sheet out like a tombola sheet: the deck as a tabl
 
 ### 2. Hall (Game List)
 - View available public games waiting for players
-- Create a new game (choose required credits, max players, and public/private)
+- Create a new game (choose required credits, max players, public/private, who draws the cards and whether the sounds are on)
 - Join a public game or use a **private code** to join a private game. The code is the id of the game: a random UUID (36 characters) made with a secure source (`crypto.randomUUID`), so it cannot be guessed. The lobby shows it with a "Copia codice" button, and the field to join accepts a pasted code. The deck and the grids are shuffled with `crypto.randomInt`, never `Math.random`. A player is in **one game at a time** (the entry fee is checked when joining and charged at the start, so with two games the same credits would be promised twice): joining or creating a game while in another one, still waiting or in progress, is refused until the player leaves it or it finishes. A game accepts new players **only while it is waiting**: once it has started, the entry fees are charged and the prizes fixed, so nobody can join late (and a player who leaves a game in progress cannot come back). Someone already in the game who repeats the request gets the same answer, so a retry after the automatic start is harmless. The entry fee is charged only if every player still has it: otherwise the start is refused (the creator is told) or, for a full game that starts by itself, postponed, and nobody is charged. A balance never goes below zero
-- Take credits with **Prendi crediti** (preset cuts + reset, max purchase 10,000)
+- Take credits with **Prendi crediti** (preset cuts + reset, at most 10,000 at a time)
 
 ### 3. Lobby (Pre-game)
-- Wait for other players (2–10 players per game)
+- Wait for other players (from `minPlayers` to `maxPlayers` per game, 2 to 10 by default: see "Game settings")
 - Creator can start game when ready
 - **Auto-start** triggers when the max player limit is reached
 
 ### 4. Game
 - Each player gets a sheet of 25 random, different cards (a 5x5 grid on the server, shown as a tombola sheet, see above)
-- One shared deck is drawn from by the game creator
+- One shared deck is drawn from by the creator or, if the creator chose so, by every player in turn (see "Drawing by turns")
 - When a card is drawn, all players who have it in their grid get it "covered"
-- **Draw cooldown**: 8 seconds between draws
+- **Draw cooldown**: 8 seconds between draws by default (see "Game settings")
 - Players race to complete collections
 
 ### Real-time Multiplayer (Functional Notes)
@@ -157,9 +182,10 @@ The screen therefore lays the sheet out like a tombola sheet: the deck as a tabl
 backend/src/
 ├── config/              # Environment & game constants
 ├── controllers/         # HTTP request handlers
+├── db/                  # Stores (memory and PostgreSQL), migrations, admin script
 ├── middleware/          # Express middleware (auth, validation, logging)
 ├── routes/              # API route definitions
-├── services/            # Business logic (game, jolly, player)
+├── services/            # Business logic (game, jolly, turns, settings, player, account, admin)
 ├── sockets/             # Socket.IO real-time handlers
 ├── utils/               # Utilities (errors, responses, cards)
 └── server.js            # Entry point
@@ -172,7 +198,7 @@ frontend/src/
 │   ├── common/         # Reusable UI (Button, Modal, Toast)
 │   └── game/           # Game screens (Hall, Lobby, Game)
 ├── config/             # API & app configuration
-├── hooks/              # Custom hooks (useSocket, useToast)
+├── hooks/              # Custom hooks (useSocket, useToast, useSegnaliTurno)
 ├── pages/              # Page components
 ├── services/           # API abstraction layer
 ├── store/              
@@ -182,12 +208,21 @@ frontend/src/
 └── App.jsx             # Main app with Redux Provider
 ```
 
+## 📣 Announcements and maintenance
+
+An admin can talk to all the players and stop what is new, from the "Avvisi" tab of the Amministrazione screen (see [AUTH.md](AUTH.md)).
+
+- **Announcement.** One at a time, text only, up to 280 characters, with a severity (`info` or `importante`) and an optional start and end. It shows as a banner at the top of every screen to who is connected (at once) and to who comes in; the player can close it and does not see it again until the admin publishes another one.
+- **Maintenance.** While it is on, nobody new registers, nobody creates or joins a game, and a game that is waiting does not start (not even by itself when it fills): the games in progress finish, the registered players still log in and an admin works as always. A player who is not in a game sees a maintenance screen with the message of the admin and, if there is one, the time it should end; a player in a game sees a banner. When the admin turns it off, the games that were full and waiting start.
+
 ## 🔧 Future Enhancements
 
-- [ ] Add database for persistence (MongoDB/PostgreSQL)
-- [ ] Implement user authentication (JWT)
+Already done: persistence on PostgreSQL, accounts with sessions, player history and statistics.
+
 - [ ] Add in-game chat
-- [ ] Player statistics and history
 - [ ] Global leaderboards
+- [x] Password recovery (with a code sent to the verified e-mail)
+- [ ] Private rooms created and managed by the users
+- [ ] Other game parameters changeable by an admin: the six of the game settings are done (API, app and admin screen); the time limit of a turn and the prize shares are still to do
 - [ ] Tournament mode
 - [ ] Mobile app (React Native)

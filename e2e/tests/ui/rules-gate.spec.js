@@ -7,7 +7,7 @@
  */
 
 import { test, expect } from '@playwright/test';
-import { registerPlayer, PASSWORD, uniqueUsername } from '../helpers/auth.js';
+import { acceptTermsOnForm, registerPlayer, PASSWORD, uniqueUsername } from '../helpers/auth.js';
 
 const API_URL = process.env.E2E_API_URL || 'http://localhost:3001';
 
@@ -28,6 +28,7 @@ test.describe('Rules confirmation @rules', () => {
     await page.getByRole('button', { name: /crea un account/i }).click();
     await page.getByLabel(/nome utente/i).fill(uniqueUsername('Nuovo'));
     await page.getByLabel(/password/i).fill(PASSWORD);
+    await acceptTermsOnForm(page);
     await page.getByRole('button', { name: /registrati/i }).click();
 
     await expect(rulesHeading(page)).toBeVisible({ timeout: 10000 });
@@ -63,7 +64,7 @@ test.describe('Rules confirmation @rules', () => {
     const creator = await registerPlayer(request, API_URL, 'Creatore');
     const guest = await registerPlayer(request, API_URL, 'Lettore', { acceptRules: false });
     for (const player of [creator, guest]) {
-      await request.post(`${API_URL}/api/players/${player.id}/buy-credits`, { headers: player.headers, data: { amount: 500 } });
+      await request.post(`${API_URL}/api/players/${player.id}/take-credits`, { headers: player.headers, data: { amount: 500 } });
     }
     const created = await request.post(`${API_URL}/api/games`, { headers: creator.headers, data: { requiredCredits: 100, maxPlayers: 4 } });
     const { gameId } = (await created.json()).data;

@@ -11,6 +11,7 @@ import React, { useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Modal, Button, Input } from "../common";
 import { adminService } from "../../services";
+import { HINT_MOTIVO } from "../../config/motivo";
 
 function AccessDialog({ user, onClose, onDone, onDelete }) {
   const [reason, setReason] = useState("");
@@ -101,7 +102,7 @@ function AccessDialog({ user, onClose, onDone, onDelete }) {
             setReason(e.target.value);
             setProblem(null);
           }}
-          hint="Resta nel registro delle azioni."
+          hint={HINT_MOTIVO}
           error={problem}
         />
 

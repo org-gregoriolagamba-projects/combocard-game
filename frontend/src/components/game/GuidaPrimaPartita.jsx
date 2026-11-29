@@ -18,7 +18,7 @@ function GuidaPrimaPartita({ onClose }) {
       <p className="titolo text-base">Come si gioca</p>
       <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm [text-wrap:pretty]">
         <li>Quando esce una carta, la tua cartella si copre da sola con un sigillo.</li>
-        <li>Completa una figura, per esempio una riga o una colonna: la collezione si vince da sola.</li>
+        <li>Completa una figura, per esempio una riga o una colonna: la collezione si ottiene da sola.</li>
         <li>Il Jolly serve quando a una collezione manca una sola carta.</li>
       </ol>
       <button

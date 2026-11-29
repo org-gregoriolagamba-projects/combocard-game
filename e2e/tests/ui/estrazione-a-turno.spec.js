@@ -20,7 +20,7 @@ async function startedGame(request, body = { estrazione: 'tutti' }) {
   const creator = await registerPlayer(request, API_URL, 'Creatore');
   const guest = await registerPlayer(request, API_URL, 'Ospite');
   for (const player of [creator, guest]) {
-    await request.post(`${API_URL}/api/players/${player.id}/buy-credits`, { headers: player.headers, data: { amount: 500 } });
+    await request.post(`${API_URL}/api/players/${player.id}/take-credits`, { headers: player.headers, data: { amount: 500 } });
   }
   const created = await request.post(`${API_URL}/api/games`, {
     headers: creator.headers,
@@ -68,7 +68,7 @@ test.describe('Drawing by turns @turni', () => {
     const notYourTurn = await request.post(`${API_URL}/api/games/${gameId}/draw`, { headers: other.headers });
     expect(notYourTurn.status()).toBe(403);
     const tooSoon = await request.post(`${API_URL}/api/games/${gameId}/draw`, { headers: onTurn.headers });
-    expect(tooSoon.status()).toBe(409);
+    expect(tooSoon.status()).toBe(429);
 
     await new Promise((resolve) => setTimeout(resolve, game.turno.attesaIn + 300));
     const drawn = await request.post(`${API_URL}/api/games/${gameId}/draw`, { headers: onTurn.headers });

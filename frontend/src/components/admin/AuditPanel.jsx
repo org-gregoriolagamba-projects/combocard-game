@@ -8,6 +8,7 @@ import React, { useEffect, useState } from "react";
 import PropTypes from "prop-types";
 import { Button } from "../common";
 import { adminService } from "../../services";
+import { fraseCambio } from "../../config/parametri";
 import Pager from "./Pager";
 
 const PAGE_SIZE = 20;
@@ -34,6 +35,13 @@ export function frase(e) {
   if (e.action === "role_changed") {
     return `${chi} ha reso ${e.details.to === "admin" ? "admin" : "giocatore"} ${bersaglio}`;
   }
+  if (e.action === "password_recovered") {
+    return `${chi} ha recuperato ${suSeStesso ? "la propria password" : `la password di ${bersaglio}`} con il codice`;
+  }
+  if (e.action === "email_verified" || e.action === "email_changed") {
+    const verbo = e.action === "email_verified" ? "verificato" : "cambiato";
+    return `${chi} ha ${verbo} ${suSeStesso ? "la propria e-mail" : `l'e-mail di ${bersaglio}`}`;
+  }
   if (e.action === "username_changed") {
     return `${chi} ha cambiato il nome di ${e.details.from} in ${e.details.to}`;
   }
@@ -42,6 +50,22 @@ export function frase(e) {
     const rimborsati = refunds.reduce((total, r) => total + r.amount, 0);
     const stato = previousStatus === "playing" ? "in corso" : "in attesa";
     return `${chi} ha annullato una partita ${stato}: «${reason}»${rimborsati > 0 ? `, rimborsati ${crediti(rimborsati)}` : ""}`;
+  }
+  if (e.action === "settings_changed") {
+    const cambi = Object.entries(e.details.changes ?? {}).map(([chiave, { from, to }]) => fraseCambio(chiave, from, to));
+    return `${chi} ha cambiato i parametri di gioco: ${cambi.length > 0 ? `${cambi.join("; ")}: ` : ""}«${e.details.reason}»`;
+  }
+  if (e.action === "announcement_published") {
+    return `${chi} ha pubblicato un avviso${e.details?.message ? `: «${e.details.message}»` : ""}`;
+  }
+  if (e.action === "announcement_withdrawn") {
+    return `${chi} ha ritirato l'avviso`;
+  }
+  if (e.action === "maintenance_enabled") {
+    return `${chi} ha acceso la manutenzione${e.details?.message ? `: «${e.details.message}»` : ""}`;
+  }
+  if (e.action === "maintenance_disabled") {
+    return `${chi} ha spento la manutenzione`;
   }
   if (e.action === "user_suspended") {
     return `${chi} ha sospeso ${bersaglio}: «${e.details.reason}»`;

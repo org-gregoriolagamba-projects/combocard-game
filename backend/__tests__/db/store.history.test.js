@@ -54,12 +54,12 @@ describeWithDb('history and statistics, from the database', () => {
   });
 
   beforeEach(async () => {
-    await pool.query('DROP TABLE IF EXISTS audit_log, refresh_tokens, user_accounts, credit_transactions, games, players, schema_migrations');
+    await pool.query('DROP TABLE IF EXISTS email_codes, announcement, maintenance, game_settings, audit_log, refresh_tokens, user_accounts, credit_transactions, games, players, schema_migrations');
     await runMigrations(pool);
     store = createPostgresStore(pool);
     await store.createPlayer(player('p1', 'Anna'));
     await store.createPlayer(player('p2', 'Bruno'));
-    // Bruno has the credits for the fees, without any movement of purchase to count
+    // Bruno has the credits for the fees, without any movement of credits taken to count
     await pool.query("UPDATE players SET credits = 10000 WHERE id = 'p2'");
   });
 
@@ -84,7 +84,7 @@ describeWithDb('history and statistics, from the database', () => {
 
   describe('the movements', () => {
     beforeEach(async () => {
-      await store.recordPurchase('p1', 1000);
+      await store.recordCreditsTaken('p1', 1000);
       await playGame('g1');
       await playGame('g2', { anna: [], payout: 0 });
     });
@@ -97,10 +97,10 @@ describeWithDb('history and statistics, from the database', () => {
         ['game_entry', -100, 950],
         ['game_payout', 150, 1050],
         ['game_entry', -100, 900],
-        ['purchase', 1000, 1000],
+        ['credits_taken', 1000, 1000],
       ]);
       expect(items[0]).toMatchObject({ tipo: 'game_entry', importo: -100, partita: { id: 'g2', creatore: 'Anna' } });
-      expect(items.at(-1)).toMatchObject({ tipo: 'purchase', importo: 1000, partita: null });
+      expect(items.at(-1)).toMatchObject({ tipo: 'credits_taken', importo: 1000, partita: null });
       expect(new Date(items[0].data).getTime()).not.toBeNaN();
     });
 
@@ -122,12 +122,12 @@ describeWithDb('history and statistics, from the database', () => {
     });
 
     test('can be filtered by period', async () => {
-      await pool.query("UPDATE credit_transactions SET created_at = '2026-01-10T10:00:00Z' WHERE type = 'purchase'");
+      await pool.query("UPDATE credit_transactions SET created_at = '2026-01-10T10:00:00Z' WHERE type = 'credits_taken'");
 
       const old = await store.listPlayerMovements('p1', { limit: 20, offset: 0, to: '2026-01-31T23:59:59Z' });
       const recent = await store.listPlayerMovements('p1', { limit: 20, offset: 0, from: '2026-02-01T00:00:00Z' });
 
-      expect(old.items.map((m) => m.tipo)).toEqual(['purchase']);
+      expect(old.items.map((m) => m.tipo)).toEqual(['credits_taken']);
       expect(recent.total).toBe(3);
     });
 
@@ -176,7 +176,7 @@ describeWithDb('history and statistics, from the database', () => {
     });
 
     test('count the games played and won, the collections, the credits and the best prize', async () => {
-      await store.recordPurchase('p1', 1000);
+      await store.recordCreditsTaken('p1', 1000);
       await playGame('g1'); // tris and reale, 150
       await playGame('g2', { anna: ['scopa'], payout: 80 }); // one collection, 80
       await playGame('g3', { anna: [], payout: 0 }); // nothing
@@ -196,7 +196,7 @@ describeWithDb('history and statistics, from the database', () => {
     });
 
     test('a game cancelled by an admin and refunded is not a game played, and its fee is not spent', async () => {
-      await store.recordPurchase('p1', 500);
+      await store.recordCreditsTaken('p1', 500);
       await playGame('g1', { refund: true });
       await playGame('g2');
 
@@ -207,7 +207,7 @@ describeWithDb('history and statistics, from the database', () => {
     });
 
     test('the credits bought or adjusted by an admin are not winnings nor expenses', async () => {
-      await store.recordPurchase('p1', 500);
+      await store.recordCreditsTaken('p1', 500);
       await store.adjustCredits('p1', 70, { actor: { type: 'player', id: 'admin' }, reason: 'x' });
 
       const stats = await store.playerStats('p1');
@@ -217,7 +217,7 @@ describeWithDb('history and statistics, from the database', () => {
     });
 
     test('are the own ones: the other player of the same games has his own', async () => {
-      await store.recordPurchase('p1', 500);
+      await store.recordCreditsTaken('p1', 500);
       await playGame('g1');
 
       const bruno = await store.playerStats('p2');

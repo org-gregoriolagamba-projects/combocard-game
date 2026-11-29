@@ -4,7 +4,7 @@
  * Implements rate limiting to prevent abuse.
  */
 
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import config from "../config/index.js";
 
 /**
@@ -40,6 +40,61 @@ export const strictLimiter = rateLimit({
   message: {
     status: "error",
     message: "Too many requests, please try again later.",
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+/**
+ * Limit on the changes of the game settings: the admin changes them rarely
+ */
+export const settingsLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  limit: 10,
+  skip: () => config.nodeEnv === "test" || config.rateLimitDisabled,
+  message: {
+    status: "error",
+    message: "Too many changes to the settings, please try again later.",
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+/**
+ * What the e-mail routes count by: the player (a school or a café shares one address among many players),
+ * or the address when there is no token
+ * @param {Object} req - Express request
+ * @returns {string} The key of the limit
+ */
+export const emailLimitKey = (req) => (req.auth?.playerId ? `player:${req.auth.playerId}` : ipKeyGenerator(req.ip));
+
+/**
+ * Limit on the requests that send an e-mail (an address to verify, a new code): per player
+ */
+export const emailLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  limit: 10,
+  keyGenerator: emailLimitKey,
+  skip: () => config.nodeEnv === "test" || config.rateLimitDisabled,
+  message: {
+    status: "error",
+    message: "Too many requests for an e-mail, please try again later.",
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+/**
+ * Limit on the tries of a code: per player (the code itself has its own few tries)
+ */
+export const emailVerifyLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  limit: 10,
+  keyGenerator: emailLimitKey,
+  skip: () => config.nodeEnv === "test" || config.rateLimitDisabled,
+  message: {
+    status: "error",
+    message: "Too many tries, please try again later.",
   },
   standardHeaders: true,
   legacyHeaders: false,

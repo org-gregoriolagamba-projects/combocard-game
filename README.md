@@ -9,22 +9,33 @@ ComboCard is a multiplayer card game using the Italian deck (40 cards with suits
 ### Collections
 | Collection | Description | Prize |
 |------------|-------------|-------|
-| **Tris** 🎯 | 3 cards of same value | 20% of pot |
-| **Sequenza** 📊 | 4 consecutive cards | 20% of pot |
-| **Scopa** 🎴 | 5 cards of same suit | 25% of pot |
+| **Tris** 🎯 | 3 cards of same value | 10% of pot |
+| **Sequenza** 📊 | 4 consecutive cards | 15% of pot |
+| **Scopa** 🎴 | 5 cards of same suit | 20% of pot |
 | **Napola** 💎 | Tris + Pair (full house) | 25% of pot |
-| **Combocard Reale** 👑 | 4 consecutive same suit | 100% - WIN! |
+| **Combocard Reale** 👑 | 4 consecutive same suit | 30% of pot, ends the game |
+
+The shares are the defaults and can be changed with the `PRIZE_*` variables (see `backend/.env.example`).
 
 ### Jolly System
-Each player has one Jolly card that can be converted to any card needed to complete a collection. Use it strategically!
+Each player has one Jolly card that can be converted to any card needed to complete a collection, as long as that card is not already in the player's sheet. While a player chooses, the draws are paused. Use it strategically!
 
 ### Additional Gameplay Features
 - **Private games** with join-by-code support
 - **Max players** per game (2–10) with **auto-start** when the table is full
-- **Draw cooldown**: 8-second delay between card draws
+- **Drawing by turns**: the creator chooses who draws, every player in turn (default in the app) or only the creator. The player on turn has 60 seconds, with a countdown for everybody and beeps in the last five seconds; if the time runs out the card is drawn automatically and the player gets a yellow card, then a red card (no more draws until the end of the game)
+- **Draw cooldown**: 8-second delay between card draws, kept by the server (a draw too soon gets a 429)
+- **Game settings** (players, entry fee, Jolly, wait between draws) changeable by an admin from the Amministrazione screen ("Parametri" tab), with a reason and an audit trail; each game keeps the settings it was created with; the app reads them from the server (new game form, wait between draws, Jolly countdown, rules) and never repeats the numbers
+- **Sounds**: the creator can switch the game sounds on or off, and each player can mute them
+- **Zoom** of the cards of the sheet and of the drawn ones, and an **history and personal statistics** page for each player
 - **Remaining prize distribution**: undistributed prizes are split evenly at game end
-- **Cash register** with preset cuts and reset
+- **Take credits** ("Prendi crediti", play money) with preset cuts and reset: the credits are free and have no real value ([the rule](docs/CREDITI_DI_GIOCO.md))
 - **Real-time player list** and live token updates
+
+### Accounts and information
+- **Registration** with a name, a password, an **e-mail verified with a code** (sent with Resend) and the declaration of being **at least 18 years old**; the privacy notice and the terms of use are accepted at the registration (and again when their version changes)
+- **Forgotten password**: recovered by the player with a code sent to the verified e-mail; an admin can still reset it with a temporary password
+- **Announcements** to all the players and a **maintenance mode** that an admin turns on from the Amministrazione screen ("Avvisi" tab)
 
 ## 🏗️ Architecture
 
@@ -77,7 +88,7 @@ combocard-game/
 ### Frontend
 - **Framework**: React 19
 - **State Management**: Redux Toolkit
-- **Routing**: React Router v6
+- **Routing**: screens switched by the app state (no router library)
 - **Styling**: Tailwind CSS 3
 - **Icons**: Lucide React
 - **Real-time**: Socket.IO Client
@@ -97,7 +108,7 @@ combocard-game/
 git clone <repository-url>
 cd combocard-game
 
-# Install all dependencies (root, backend, frontend)
+# Install all dependencies (root, backend, frontend, e2e)
 npm run install:all
 ```
 
@@ -127,10 +138,17 @@ npm start
 ### Auth Routes
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/api/auth/register` | Create an account and start a session |
+| POST | `/api/auth/register` | Create an account (with an e-mail and the acceptance of the terms of use) and start a session |
 | POST | `/api/auth/login` | Start a session |
 | POST | `/api/auth/refresh` | Get a new access token from the refresh cookie |
 | POST | `/api/auth/logout` | End the session on this device |
+| POST | `/api/auth/password` | Change your password (needed after an admin reset it) |
+| PUT | `/api/auth/email` | Set or change your e-mail address (asks for the password); the new one is not verified until the code that is sent to it comes back |
+| POST | `/api/auth/email/code` | Send another code to verify the address (not before 60 seconds) |
+| POST | `/api/auth/email/verify` | Verify the address with the code that came by e-mail |
+| POST | `/api/auth/password/forgot` | Ask for the code to recover a forgotten password (the answer is always the same) |
+| POST | `/api/auth/password/reset` | Choose a new password with the code: every session of the account ends |
+| DELETE | `/api/auth/account` | Delete your own account (asks for the password) |
 
 All the routes below require `Authorization: Bearer <access token>`. The acting player always comes from the token. See [docs/AUTH.md](docs/AUTH.md).
 
@@ -139,7 +157,8 @@ All the routes below require `Authorization: Bearer <access token>`. The acting 
 |--------|----------|-------------|
 | GET | `/api/players/:playerId` | Get your own player |
 | POST | `/api/players/:playerId/accept-rules` | Confirm that you read and understood the rules (once; a game does not start until all its players have) |
-| POST | `/api/players/:playerId/buy-credits` | Buy credits for your own player |
+| POST | `/api/players/:playerId/accept-terms` | Accept the terms of use, with the version of the texts you saw (creating or joining a game and taking credits need it) |
+| POST | `/api/players/:playerId/take-credits` | Take game credits (play money) for your own player |
 
 ### Game Routes
 | Method | Endpoint | Description |
@@ -149,17 +168,38 @@ All the routes below require `Authorization: Bearer <access token>`. The acting 
 | GET | `/api/games/:gameId` | Get a game you created or joined |
 | POST | `/api/games/:gameId/join` | Join a game |
 | POST | `/api/games/:gameId/start` | Start the game (creator only) |
-| POST | `/api/games/:gameId/draw` | Draw a card (creator only) |
+| POST | `/api/games/:gameId/draw` | Draw a card (the creator, or the player on turn when the game is played by turns) |
 | POST | `/api/games/:gameId/claim` | Claim a collection |
 | POST | `/api/games/:gameId/jolly/start` | Declare the jolly for a collection: draws are paused for up to 30 seconds while the player chooses the card |
 | POST | `/api/games/:gameId/jolly/cancel` | Give the jolly choice up (only the player who is choosing) |
 | POST | `/api/games/:gameId/jolly` | Use the jolly card (ends the pause) |
 | POST | `/api/games/:gameId/leave` | Leave a game |
 
+### Settings Routes
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/settings` | The game settings in force, with their limits and defaults |
+
+### Personal Routes
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/me/movements` | Your own history of credit movements (`page`, `limit`, `type`, `from`, `to`) |
+| GET | `/api/me/stats` | Your own statistics (needs the database) |
+
+### Admin Routes
+Under `/api/admin`, for accounts with the admin role only: users (list, edit, adjust credits, suspend, close sessions, reset password, delete), games (list, cancel), game settings (read, change), status, statistics and the audit log. See [docs/AUTH.md](docs/AUTH.md).
+
+### Status and Notices
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/status` | Public: the maintenance mode and the announcement that is visible now |
+| GET / PUT / DELETE | `/api/admin/notices`, `/api/admin/announcement`, `/api/admin/maintenance` | Admin: read both, publish or withdraw the announcement, turn the maintenance on or off (see [docs/AUTH.md](docs/AUTH.md)) |
+
 ### Health Routes
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/api/health` | Health check |
+| GET | `/api/health/detailed` | Health check with details |
 
 ## 🔌 Socket Events
 
@@ -172,12 +212,19 @@ All the routes below require `Authorization: Bearer <access token>`. The acting 
 - `playerLeft`: Player left
 - `gameStarted`: Game started, sent to each player with their own view of the game
 - `cardDrawn`: Card was drawn
+- `turnoEstrazione`: A new turn to draw has started
+- `ammonizione`: A player got a yellow or red card for not drawing in time
 - `cardCovered`: Card was covered on the grid of the player who receives it
 - `collezioneVinta`: Collection won
 - `gettoniAggiornati`: Player tokens updated
 - `premiRimanentiDivisi`: Remaining prizes split
-- `jollyUsato`: Jolly used
+- `jollyInCorso` / `jollyAnnullato` / `jollyUsato`: Jolly being chosen / given up / used
+- `regoleConfermate`: A player confirmed the rules
 - `gameFinished`: Game ended
+- `gameCancelled`: Game cancelled by an admin
+- `sessionEnded`: The session of the player was closed
+- `avviso`: The announcement for all the players changed (the one visible now, or `null`)
+- `manutenzione`: The maintenance mode was turned on or off
 
 ## 🧪 Testing
 
@@ -201,6 +248,7 @@ TEST_DATABASE_URL=postgresql://user:password@localhost:5432/combocard_test npm r
 ## 🔧 Environment Variables
 
 ### Backend (.env)
+The complete list, with comments, is in `backend/.env.example` (database, `JWT_SECRET`, session lifetimes, rate limits, credits, draw cooldown and turn time, prize shares). The most common ones:
 ```bash
 PORT=3001
 NODE_ENV=development
@@ -250,6 +298,13 @@ npm run lint:fix
 
 - [Deployment Guide](docs/DEPLOYMENT.md)
 - [Game Design](docs/GAME_DESIGN.md)
+- [Authentication and admin area](docs/AUTH.md)
+- [Database](docs/DATABASE.md)
+- [Game credits rule](docs/CREDITI_DI_GIOCO.md)
+- [Register of the processing of personal data](docs/REGISTRO_TRATTAMENTI.md)
+- [Requests of the users and of the authorities](docs/RICHIESTE_UTENTI.md)
+- [Test suite](TEST_SUITE.md)
+- [Contributing](CONTRIBUTING.md)
 
 ## 📄 License
 

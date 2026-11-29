@@ -4,6 +4,7 @@ import '@testing-library/jest-dom';
 import { HomePage } from '../../pages';
 import { renderWithProviders } from '../test-utils';
 import { setAccessToken } from '../../services/api';
+import { clearDraft } from '../../utils/formDraft';
 
 vi.mock('../../services/socketService', () => ({
   __esModule: true,
@@ -18,15 +19,24 @@ const session = {
   },
 };
 
-const fill = (username, password) => {
+const fill = (username, password, email = 'anna@example.com') => {
   fireEvent.change(screen.getByLabelText(/nome utente/i), { target: { value: username } });
   fireEvent.change(screen.getByLabelText(/password/i), { target: { value: password } });
+  // The e-mail is asked only at the registration
+  const field = screen.queryByLabelText(/e-mail/i);
+  if (field) {
+    fireEvent.change(field, { target: { value: email } });
+  }
 };
+
+const termsBox = () => screen.getByLabelText("Ho letto l'informativa sulla privacy e accetto i termini d'uso");
+const adultBox = () => screen.getByLabelText('Dichiaro di avere almeno 18 anni');
 
 describe('HomePage', () => {
   let errorSpy;
 
   beforeEach(() => {
+    clearDraft();
     setAccessToken(null);
     global.fetch = vi.fn();
     errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -68,10 +78,226 @@ describe('HomePage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
     fill('Anna', 'long enough');
+    fireEvent.click(termsBox());
+    fireEvent.click(adultBox());
     fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
 
     await waitFor(() => expect(store.getState().ui.currentScreen).toBe('hall'));
     expect(global.fetch.mock.calls[0][0]).toMatch(/\/auth\/register$/);
+  });
+
+  describe('the recovery of the password', () => {
+    test('the link is in the login, not in the registration', () => {
+      renderWithProviders(<HomePage />);
+      expect(screen.getByRole('button', { name: 'Password dimenticata?' })).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
+
+      expect(screen.queryByRole('button', { name: 'Password dimenticata?' })).not.toBeInTheDocument();
+    });
+
+    test('opens the dialog, which asks for the address, and "Annulla" closes it', () => {
+      renderWithProviders(<HomePage />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Password dimenticata?' }));
+
+      expect(screen.getByRole('dialog')).toHaveTextContent('Recupera la password');
+      expect(screen.getByLabelText('La tua e-mail')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Annulla' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    test('the link is easy to tap', () => {
+      renderWithProviders(<HomePage />);
+
+      expect(screen.getByRole('button', { name: 'Password dimenticata?' }).className).toContain('min-h-[44px]');
+    });
+  });
+
+  describe('the declaration of age at the registration', () => {
+    test('is only in the registration, not in the login', () => {
+      renderWithProviders(<HomePage />);
+      expect(screen.queryByLabelText(/almeno 18 anni/)).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
+
+      expect(adultBox()).not.toBeChecked();
+    });
+
+    test('the registration does not go on without it, and says why', () => {
+      renderWithProviders(<HomePage />);
+      fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
+      fill('Anna', 'password1');
+      fireEvent.click(termsBox());
+
+      fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
+
+      expect(screen.getByRole('alert')).toHaveTextContent('Per registrarti devi dichiarare di avere almeno 18 anni');
+      expect(adultBox()).toHaveFocus();
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    test('ticking it takes the error away, and the registration carries the declaration', async () => {
+      global.fetch.mockResolvedValue(jsonResponse(201, session));
+      renderWithProviders(<HomePage />);
+      fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
+      fill('Anna', 'password1');
+      fireEvent.click(termsBox());
+      fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
+
+      fireEvent.click(adultBox());
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
+
+      await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
+      expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toMatchObject({ confirmAdult: true, acceptTerms: true });
+    });
+  });
+
+  describe('the e-mail at the registration', () => {
+    test('is asked only in the registration, not in the login', () => {
+      renderWithProviders(<HomePage />);
+      expect(screen.queryByLabelText(/e-mail/i)).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
+
+      const field = screen.getByLabelText(/e-mail/i);
+      expect(field).toHaveAttribute('type', 'email');
+      expect(field).toHaveAttribute('autocomplete', 'email');
+    });
+
+    test.each(['', 'anna', 'anna@', 'anna@example', 'anna rossi@example.com'])('does not send a registration with the e-mail %j', (bad) => {
+      renderWithProviders(<HomePage />);
+      fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
+      fill('Anna', 'password1', bad);
+      fireEvent.click(termsBox());
+
+      fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
+
+      expect(screen.getByRole('alert')).toHaveTextContent('Inserisci un indirizzo e-mail valido');
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    test('the registration carries the e-mail, and the session brings it back', async () => {
+      global.fetch.mockResolvedValue(
+        jsonResponse(201, { data: { ...session.data, role: 'player', email: { address: 'anna@example.com', verified: false, codeSent: true } } }),
+      );
+      const { store } = renderWithProviders(<HomePage />);
+      fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
+      fill('Anna', 'password1', ' Anna@Example.com ');
+      fireEvent.click(termsBox());
+      fireEvent.click(adultBox());
+
+      fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
+
+      await waitFor(() => expect(store.getState().player.email).toEqual({ address: 'anna@example.com', verified: false }));
+      const body = JSON.parse(global.fetch.mock.calls[0][1].body);
+      expect(body.email).toBe('anna@example.com');
+    });
+
+    test('an address that is already in use is said in Italian', async () => {
+      global.fetch.mockResolvedValue(jsonResponse(409, { message: 'Email already in use' }));
+      renderWithProviders(<HomePage />);
+      fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
+      fill('Anna', 'password1');
+      fireEvent.click(termsBox());
+      fireEvent.click(adultBox());
+
+      fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Questo indirizzo è già in uso');
+    });
+  });
+
+  describe('the acceptance of the terms at the registration', () => {
+    test('the box is only in the registration, not in the login', () => {
+      renderWithProviders(<HomePage />);
+      expect(screen.queryByLabelText(/Ho letto l'informativa/)).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
+      expect(termsBox()).not.toBeChecked();
+    });
+
+    test('without the tick nothing is sent: the error is under the box and the focus goes there', () => {
+      renderWithProviders(<HomePage />);
+      fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
+      fill('Anna', 'long enough');
+
+      fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
+
+      expect(global.fetch).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert')).toHaveTextContent("Per registrarti devi accettare l'informativa e i termini d'uso");
+      expect(termsBox()).toHaveFocus();
+      expect(termsBox()).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    test('ticking the box takes the error away, and the registration carries the acceptance', async () => {
+      global.fetch.mockResolvedValue(jsonResponse(201, session));
+      renderWithProviders(<HomePage />);
+      fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
+      fill('Anna', 'long enough');
+      fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
+
+      fireEvent.click(termsBox());
+      fireEvent.click(adultBox());
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
+
+      await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
+      expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({
+        username: 'Anna',
+        password: 'long enough',
+        email: 'anna@example.com',
+        confirmAdult: true,
+        acceptTerms: true,
+        termsVersion: '2026-2',
+      });
+    });
+
+    test('opening a text from the form keeps what was typed for when the player comes back', () => {
+      const first = renderWithProviders(<HomePage />);
+      fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
+      fill('Anna', 'long enough');
+      fireEvent.click(termsBox());
+
+      fireEvent.click(screen.getByRole('button', { name: "Termini d'uso" }));
+      first.unmount();
+      renderWithProviders(<HomePage />);
+
+      expect(screen.getByLabelText(/nome utente/i)).toHaveValue('Anna');
+      expect(screen.getByLabelText(/password/i)).toHaveValue('long enough');
+      expect(termsBox()).toBeChecked();
+      expect(screen.getByRole('button', { name: /registrati/i })).toBeInTheDocument();
+    });
+
+    test('a registration that went through leaves nothing to restore', async () => {
+      global.fetch.mockResolvedValue(jsonResponse(201, session));
+      const first = renderWithProviders(<HomePage />);
+      fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
+      fill('Anna', 'long enough');
+      fireEvent.click(termsBox());
+      fireEvent.click(adultBox());
+      fireEvent.click(screen.getByRole('button', { name: "Termini d'uso" }));
+      fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
+      await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(first.store.getState().ui.currentScreen).toBe('hall'));
+      first.unmount();
+
+      renderWithProviders(<HomePage />);
+
+      expect(screen.getByLabelText(/nome utente/i)).toHaveValue('');
+      expect(screen.queryByLabelText(/Ho letto l'informativa/)).not.toBeInTheDocument();
+    });
+
+    test('the links of the box open the two texts and do not tick it', () => {
+      const { store } = renderWithProviders(<HomePage />);
+      fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
+
+      fireEvent.click(screen.getByRole('button', { name: 'Informativa sulla privacy' }));
+
+      expect(store.getState().ui.currentScreen).toBe('informativa');
+      expect(termsBox()).not.toBeChecked();
+    });
   });
 
   test('does not send a registration with a short password', () => {
@@ -90,6 +316,8 @@ describe('HomePage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
     fill('Anna', 'long enough');
+    fireEvent.click(termsBox());
+    fireEvent.click(adultBox());
     fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
 
     expect(await screen.findByText('Questo nome utente è già in uso')).toBeInTheDocument();
@@ -154,11 +382,18 @@ describe('HomePage', () => {
       carteEstratte: [{ valore: 'Re' }],
       players: [{ id: 'p1', name: 'Anna' }],
     };
-    global.fetch
-      .mockResolvedValueOnce(jsonResponse(200, {
+    // The answer depends on what is asked, not on the order: the settings are read at the same time
+    global.fetch.mockImplementation(async (url) => {
+      if (url.endsWith('/settings')) {
+        return jsonResponse(200, { data: { values: {}, limits: {}, defaults: {} } });
+      }
+      if (url.endsWith('/games/g1')) {
+        return jsonResponse(200, { data: game });
+      }
+      return jsonResponse(200, {
         data: { accessToken: 't1', player: { id: 'p1', name: 'Anna', credits: 0, currentGameId: 'g1' } },
-      }))
-      .mockResolvedValueOnce(jsonResponse(200, { data: game }));
+      });
+    });
     const { store } = renderWithProviders(<HomePage />);
 
     fill('Anna', 'x');

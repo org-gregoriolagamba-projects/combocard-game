@@ -8,7 +8,7 @@ import { Router } from "express";
 import * as playerController from "../controllers/player.controller.js";
 import { validate } from "../middleware/validation.middleware.js";
 import { requireAuth, requireSelf } from "../middleware/auth.middleware.js";
-import { buyCreditsSchema } from "../validation/schemas.js";
+import { acceptTermsSchema, takeCreditsSchema } from "../validation/schemas.js";
 
 const router = Router();
 
@@ -27,16 +27,29 @@ router.get("/:playerId", requireAuth, requireSelf, playerController.getPlayer);
 router.post("/:playerId/accept-rules", requireAuth, requireSelf, playerController.acceptRules);
 
 /**
- * @route   POST /api/players/:playerId/buy-credits
- * @desc    Buy credits for a player
+ * @route   POST /api/players/:playerId/accept-terms
+ * @desc    Accept the terms of use, with the version of the texts the player saw
  * @access  Authenticated, self only
  */
 router.post(
-  "/:playerId/buy-credits",
+  "/:playerId/accept-terms",
   requireAuth,
   requireSelf,
-  validate(buyCreditsSchema),
-  playerController.buyCredits,
+  validate(acceptTermsSchema),
+  playerController.acceptTerms,
+);
+
+/**
+ * @route   POST /api/players/:playerId/take-credits
+ * @desc    Take game credits (play money) for a player
+ * @access  Authenticated, self only
+ */
+router.post(
+  "/:playerId/take-credits",
+  requireAuth,
+  requireSelf,
+  validate(takeCreditsSchema),
+  playerController.takeCredits,
 );
 
 export default router;

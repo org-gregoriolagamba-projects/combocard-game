@@ -34,8 +34,8 @@ const GROUPS = [
     title: "Crediti",
     rows: [
       ["Crediti in circolazione", (s) => s.credits.inCirculation],
-      ["Crediti nei montepremi in corso", (s) => s.credits.inPlay],
-      ["Montepremi distribuiti", (s) => s.prizesDistributed],
+      ["Crediti in palio nelle partite in corso", (s) => s.credits.inPlay],
+      ["Crediti in palio distribuiti", (s) => s.prizesDistributed],
     ],
   },
 ];

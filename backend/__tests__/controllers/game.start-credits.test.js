@@ -5,7 +5,7 @@
  */
 
 import { createGame, joinGame, startGame } from '../../src/controllers/game.controller.js';
-import { registerPlayer, buyCredits, acceptRules } from '../../src/services/player.service.js';
+import { registerPlayer, takeCredits, acceptRules } from '../../src/services/player.service.js';
 import { createMemoryStore } from '../../src/db/store.js';
 
 const room = { emit: () => {}, socketsJoin: () => {}, socketsLeave: () => {} };
@@ -34,7 +34,7 @@ describe('the entry fee at the start', () => {
   const newPlayer = (name) => {
     const player = registerPlayer(gameState, name);
     acceptRules(gameState, player.id);
-    buyCredits(gameState, player.id, 300);
+    takeCredits(gameState, player.id, 300);
     return player;
   };
 

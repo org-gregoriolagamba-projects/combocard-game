@@ -12,7 +12,9 @@
  * it stays pending and is retried.
  */
 
+import { timingSafeEqual } from "crypto";
 import { ACCOUNT_ROLES } from "../config/constants.js";
+import { GAME_SETTING_KEYS, GAME_SETTING_LIMITS, checkGameSettings, defaultGameSettings } from "../config/gameSettings.js";
 
 const DEFAULT_RETRY_DELAY_MS = 5000;
 const PG_UNIQUE_VIOLATION = "23505";
@@ -22,6 +24,7 @@ export const LAST_ADMIN = "LAST_ADMIN";
 export const INVALID_ROLE = "INVALID_ROLE";
 export const INSUFFICIENT_CREDITS = "INSUFFICIENT_CREDITS";
 export const PLAYER_IN_GAME = "PLAYER_IN_GAME";
+export const INVALID_SETTINGS = "INVALID_SETTINGS";
 
 // What the name of a player who deleted the account (or whose account was deleted) becomes
 export const DELETED_PLAYER_NAME = "Utente eliminato";
@@ -59,6 +62,38 @@ function assertActor(actor) {
     throw new TypeError("This change needs the actor: { type: 'system' } or { type: 'player', id }");
   }
 }
+
+/**
+ * Merge a change into the settings and check the result as a whole
+ * @param {Object} before - The current settings
+ * @param {Object} patch - The keys to change
+ * @returns {Object} { after, changed, details }: the merged settings, the keys that really change, and { key: { from, to } }
+ * @throws {Error} With code INVALID_SETTINGS
+ */
+function applySettingsPatch(before, patch) {
+  const after = { ...before, ...patch };
+  const problem = checkGameSettings(after);
+  if (problem) {
+    throw Object.assign(new Error(problem), { code: INVALID_SETTINGS });
+  }
+  const changed = GAME_SETTING_KEYS.filter((key) => after[key] !== before[key]);
+  const details = Object.fromEntries(changed.map((key) => [key, { from: before[key], to: after[key] }]));
+  return { after, changed, details };
+}
+
+// The columns of game_settings, by key of the settings
+const SETTING_COLUMNS = {
+  minPlayers: "min_players",
+  maxPlayers: "max_players",
+  requiredCredits: "required_credits",
+  jollyHoldSeconds: "jolly_hold_seconds",
+  jollyMaxDeclarations: "jolly_max_declarations",
+  drawCooldownSeconds: "draw_cooldown_seconds",
+};
+
+const settingsFromRow = (row) => Object.fromEntries(
+  GAME_SETTING_KEYS.map((key) => [key, row[SETTING_COLUMNS[key]]]),
+);
 
 /**
  * A credit adjustment is a whole amount that is not zero, with a reason and the one who makes it
@@ -107,7 +142,38 @@ const authView = (account) => ({
   suspended: Boolean(account.suspendedAt),
   sessionVersion: account.sessionVersion,
   mustChangePassword: Boolean(account.mustChangePassword),
+  email: account.email ?? null,
+  emailVerified: Boolean(account.emailVerifiedAt),
 });
+
+// How long a code that expired is kept, before it is deleted
+const EXPIRED_CODE_KEPT_SECONDS = 24 * 3600;
+
+// The purposes of the codes sent by e-mail. Only the verification of the address is handled so far
+const EMAIL_CODE_PURPOSES = ["verify_email", "password_reset"];
+
+/**
+ * Compare two hashes of a code in constant time
+ * @param {string} a - A hash
+ * @param {string} b - Another hash
+ * @returns {boolean} True if they are the same
+ */
+function sameCodeHash(a, b) {
+  const left = Buffer.from(String(a));
+  const right = Buffer.from(String(b));
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
+/**
+ * The verification of an address is the only purpose that this store handles
+ * @param {string} purpose - Purpose of the code
+ * @throws {TypeError} For any other purpose
+ */
+function assertVerificationPurpose(purpose) {
+  if (purpose !== "verify_email") {
+    throw new TypeError(`A code to ${purpose} is not handled here`);
+  }
+}
 
 /**
  * Replace the name of a player wherever a game state names them: an object with the id of the player
@@ -166,22 +232,77 @@ export function decideRotation(record, graceSeconds, now = new Date()) {
   return age <= graceSeconds ? "grace" : "reuse";
 }
 
+// The announcement and the maintenance mode as they are before anybody writes them
+const EMPTY_ANNOUNCEMENT = {
+  version: 0, active: false, message: "", severity: "info", startsAt: null, endsAt: null, updatedAt: null, updatedBy: null,
+};
+const EMPTY_MAINTENANCE = { active: false, message: "", endsAt: null, updatedAt: null, updatedBy: null };
+
+const isoOrNull = (value) => (value ? new Date(value).toISOString() : null);
+
+const announcementFromRow = (row) => ({
+  version: row.version,
+  active: row.active,
+  message: row.message,
+  severity: row.severity,
+  startsAt: isoOrNull(row.starts_at),
+  endsAt: isoOrNull(row.ends_at),
+  updatedAt: isoOrNull(row.updated_at),
+  updatedBy: row.updated_by,
+});
+
+const maintenanceFromRow = (row) => ({
+  active: row.active,
+  message: row.message,
+  endsAt: isoOrNull(row.ends_at),
+  updatedAt: isoOrNull(row.updated_at),
+  updatedBy: row.updated_by,
+});
+
 /**
  * Store used when DATABASE_URL is not set: data lives in memory only
+ * @param {Object} [options] - { drawCooldownSeconds }: where the wait between draws starts, when it is
+ *   a whole number inside its interval (the DRAW_COOLDOWN_SECONDS of the environment); the default otherwise
  * @returns {Object} Store with the same interface as the PostgreSQL one
  */
-export function createMemoryStore() {
+export function createMemoryStore({ drawCooldownSeconds } = {}) {
+  const settings = defaultGameSettings();
+  const { min, max } = GAME_SETTING_LIMITS.drawCooldownSeconds;
+  if (Number.isInteger(drawCooldownSeconds) && drawCooldownSeconds >= min && drawCooldownSeconds <= max) {
+    settings.drawCooldownSeconds = drawCooldownSeconds;
+  }
+  let settingsUpdatedAt = null;
+  let settingsUpdatedBy = null;
+  // One announcement at a time, and the maintenance mode: the same rows as the tables of the database
+  let announcement = { ...EMPTY_ANNOUNCEMENT };
+  let maintenance = { ...EMPTY_MAINTENANCE };
   const accounts = new Map();
   const refreshTokens = new Map();
   const audit = [];
 
-  const toProfile = ({ playerId, username, role, createdAt, suspendedAt }) => ({
+  const toProfile = ({ playerId, username, role, createdAt, suspendedAt, email, emailVerifiedAt }) => ({
     playerId,
     username,
     role,
     createdAt,
     suspended: Boolean(suspendedAt),
+    email: email ?? null,
+    emailVerified: Boolean(emailVerifiedAt),
   });
+  // The codes sent by e-mail: one for each account and purpose, kept as a hash
+  const emailCodes = new Map();
+  const emailCodeKey = (playerId, purpose) => `${playerId}:${purpose}`;
+  const accountOf = (playerId) => [...accounts.values()].find((a) => a.playerId === playerId);
+  const deleteStaleCodes = (olderThanSeconds) => {
+    let removed = 0;
+    for (const [key, code] of emailCodes) {
+      if (Date.now() - code.expiresAt.getTime() > olderThanSeconds * 1000) {
+        emailCodes.delete(key);
+        removed += 1;
+      }
+    }
+    return removed;
+  };
   const activeAdmins = () => [...accounts.values()].filter((a) => a.role === "admin" && !a.suspendedAt);
   const revokeTokensOf = (playerId) => {
     for (const token of refreshTokens.values()) {
@@ -207,7 +328,7 @@ export function createMemoryStore() {
     enabled: false,
     loadState: async () => ({ players: {}, games: {} }),
     createPlayer: async () => {},
-    async createAccount(player, { username, usernameKey, passwordHash }) {
+    async createAccount(player, { username, usernameKey, passwordHash, email = null }) {
       if (accounts.has(usernameKey)) {
         throw usernameTakenError();
       }
@@ -216,6 +337,8 @@ export function createMemoryStore() {
         username: username ?? usernameKey,
         usernameKey,
         passwordHash,
+        email,
+        emailVerifiedAt: null,
         role: "player",
         createdAt: new Date(),
         suspendedAt: null,
@@ -306,6 +429,92 @@ export function createMemoryStore() {
       pushAudit(actor, "password_reset", playerId, { reason: reason.trim() });
       return { playerId };
     },
+    async emailTaken(email, { exceptPlayerId = null } = {}) {
+      return [...accounts.values()].some((a) => a.emailVerifiedAt && a.email === email && a.playerId !== exceptPlayerId);
+    },
+    async setAccountEmail(playerId, email, { actor } = {}) {
+      assertActor(actor);
+      const account = accountOf(playerId);
+      if (!account) {
+        return null;
+      }
+      if (account.email === email) {
+        return { email, changed: false };
+      }
+      const details = { hadEmail: Boolean(account.email), wasVerified: Boolean(account.emailVerifiedAt) };
+      Object.assign(account, { email, emailVerifiedAt: null });
+      emailCodes.delete(emailCodeKey(playerId, "verify_email"));
+      pushAudit(actor, "email_changed", playerId, details);
+      return { email, changed: true };
+    },
+    async issueEmailCode(playerId, purpose, { email, codeHash, ttlSeconds, cooldownSeconds }) {
+      if (!accountOf(playerId)) {
+        return null;
+      }
+      deleteStaleCodes(EXPIRED_CODE_KEPT_SECONDS);
+      const key = emailCodeKey(playerId, purpose);
+      const previous = emailCodes.get(key);
+      const elapsed = previous ? (Date.now() - previous.createdAt.getTime()) / 1000 : Infinity;
+      if (elapsed < cooldownSeconds) {
+        return { issued: false, retryAfter: Math.ceil(cooldownSeconds - elapsed) };
+      }
+      const expiresAt = new Date(Date.now() + ttlSeconds * 1000);
+      emailCodes.set(key, { email, codeHash, attempts: 0, expiresAt, createdAt: new Date() });
+      return { issued: true, expiresAt };
+    },
+    async verifyEmailCode(playerId, purpose, { codeHash, maxAttempts, actor } = {}) {
+      assertVerificationPurpose(purpose);
+      assertActor(actor);
+      const key = emailCodeKey(playerId, purpose);
+      const code = emailCodes.get(key);
+      const account = accountOf(playerId);
+      if (!code || !account || code.expiresAt <= new Date() || code.attempts >= maxAttempts) {
+        return { status: "invalid" };
+      }
+      // The try counts even if the code is wrong
+      code.attempts += 1;
+      if (!sameCodeHash(code.codeHash, codeHash) || account.email !== code.email) {
+        return { status: "invalid" };
+      }
+      if (await this.emailTaken(code.email, { exceptPlayerId: playerId })) {
+        emailCodes.delete(key);
+        return { status: "taken" };
+      }
+      account.emailVerifiedAt = new Date();
+      emailCodes.delete(key);
+      pushAudit(actor, "email_verified", playerId, {});
+      return { status: "verified" };
+    },
+    async deleteExpiredEmailCodes({ olderThanSeconds = EXPIRED_CODE_KEPT_SECONDS } = {}) {
+      return deleteStaleCodes(olderThanSeconds);
+    },
+    async findAccountByVerifiedEmail(email) {
+      const account = [...accounts.values()].find((a) => a.emailVerifiedAt && a.email === email);
+      return account ? { playerId: account.playerId, suspended: Boolean(account.suspendedAt) } : null;
+    },
+    async resetPasswordWithCode(playerId, { codeHash, maxAttempts, passwordHash, actor } = {}) {
+      assertActor(actor);
+      const key = emailCodeKey(playerId, "password_reset");
+      const code = emailCodes.get(key);
+      const account = accountOf(playerId);
+      if (!code || !account || code.expiresAt <= new Date() || code.attempts >= maxAttempts) {
+        return { status: "invalid" };
+      }
+      // The try counts even if the code is wrong
+      code.attempts += 1;
+      if (!sameCodeHash(code.codeHash, codeHash)) {
+        return { status: "invalid" };
+      }
+      if (!account.emailVerifiedAt || account.email !== code.email || account.suspendedAt) {
+        return { status: "invalid" };
+      }
+      Object.assign(account, { passwordHash, mustChangePassword: false });
+      account.sessionVersion += 1;
+      revokeTokensOf(playerId);
+      emailCodes.delete(key);
+      pushAudit(actor, "password_recovered", playerId, {});
+      return { status: "recovered" };
+    },
     async changeAccountPassword(playerId, passwordHash, { actor } = {}) {
       assertActor(actor);
       const account = [...accounts.values()].find((a) => a.playerId === playerId);
@@ -339,6 +548,9 @@ export function createMemoryStore() {
         throw lastAdminError();
       }
       accounts.delete(account.usernameKey);
+      for (const purpose of EMAIL_CODE_PURPOSES) {
+        emailCodes.delete(emailCodeKey(playerId, purpose));
+      }
       for (const [hash, token] of refreshTokens) {
         if (token.playerId === playerId) {
           refreshTokens.delete(hash);
@@ -378,6 +590,60 @@ export function createMemoryStore() {
     },
     async countAuditEvents({ targetId = null, action = null } = {}) {
       return audit.filter((e) => (!targetId || e.targetId === targetId) && (!action || e.action === action)).length;
+    },
+    async getGameSettings() {
+      return { settings: { ...settings }, updatedAt: settingsUpdatedAt, updatedBy: settingsUpdatedBy };
+    },
+    async updateGameSettings(patch, { actor, reason } = {}) {
+      assertAccountAction(reason, actor);
+      const before = { ...settings };
+      const { after, changed, details } = applySettingsPatch(before, patch);
+      if (changed.length > 0) {
+        Object.assign(settings, after);
+        settingsUpdatedAt = new Date();
+        settingsUpdatedBy = actor.id ?? null;
+        pushAudit(actor, "settings_changed", null, { changes: details, reason: reason.trim() });
+      }
+      return { before, after: { ...after }, changed };
+    },
+    async getAnnouncement() {
+      return { ...announcement };
+    },
+    async getMaintenance() {
+      return { ...maintenance };
+    },
+    async publishAnnouncement({ message, severity, startsAt = null, endsAt = null }, { actor } = {}) {
+      assertActor(actor);
+      announcement = {
+        version: announcement.version + 1,
+        active: true,
+        message,
+        severity,
+        startsAt,
+        endsAt,
+        updatedAt: new Date().toISOString(),
+        updatedBy: actor.id ?? null,
+      };
+      pushAudit(actor, "announcement_published", null, { version: announcement.version, message, severity, startsAt, endsAt });
+      return { ...announcement };
+    },
+    async withdrawAnnouncement({ actor } = {}) {
+      assertActor(actor);
+      if (announcement.active) {
+        announcement = { ...announcement, active: false, updatedAt: new Date().toISOString(), updatedBy: actor.id ?? null };
+        pushAudit(actor, "announcement_withdrawn", null, { version: announcement.version });
+      }
+      return { ...announcement };
+    },
+    async setMaintenance({ active, message = "", endsAt = null }, { actor } = {}) {
+      assertActor(actor);
+      const next = active ? { active: true, message, endsAt } : { active: false, message: "", endsAt: null };
+      if (next.active === maintenance.active && next.message === maintenance.message && next.endsAt === maintenance.endsAt) {
+        return { maintenance: { ...maintenance }, changed: false };
+      }
+      maintenance = { ...next, updatedAt: new Date().toISOString(), updatedBy: actor.id ?? null };
+      pushAudit(actor, active ? "maintenance_enabled" : "maintenance_disabled", null, active ? { message, endsAt } : {});
+      return { maintenance: { ...maintenance }, changed: true };
     },
     async cancelGame(game, refunds, { actor, reason } = {}) {
       assertGameCancellation(reason, actor);
@@ -427,8 +693,9 @@ export function createMemoryStore() {
         }
       }
     },
-    recordPurchase: async () => {},
+    recordCreditsTaken: async () => {},
     recordRulesAccepted: async () => {},
+    recordTermsAccepted: async () => {},
     saveGame: async () => {},
     deleteGame: async () => {},
     findGame: async () => null,
@@ -489,8 +756,8 @@ export function createPostgresStore(pool, { retryDelayMs = DEFAULT_RETRY_DELAY_M
 
   async function insertPlayer(client, player) {
     await client.query(
-      "INSERT INTO players (id, name, credits, created_at) VALUES ($1, $2, 0, $3)",
-      [player.id, player.name, player.createdAt],
+      "INSERT INTO players (id, name, credits, created_at, terms_accepted_at, terms_version) VALUES ($1, $2, 0, $3, $4, $5)",
+      [player.id, player.name, player.createdAt, player.terminiAccettatiIl ?? null, player.terminiVersione ?? null],
     );
     if (player.credits !== 0) {
       await applyMovement(client, {
@@ -621,7 +888,7 @@ export function createPostgresStore(pool, { retryDelayMs = DEFAULT_RETRY_DELAY_M
      */
     async loadState() {
       const [playerRows, gameRows] = await Promise.all([
-        pool.query("SELECT id, name, credits, created_at, rules_accepted_at FROM players WHERE deleted_at IS NULL"),
+        pool.query("SELECT id, name, credits, created_at, rules_accepted_at, terms_accepted_at, terms_version FROM players WHERE deleted_at IS NULL"),
         pool.query("SELECT state FROM games WHERE status <> 'finished'"),
       ]);
 
@@ -633,6 +900,8 @@ export function createPostgresStore(pool, { retryDelayMs = DEFAULT_RETRY_DELAY_M
           credits: Number(row.credits),
           currentGameId: null,
           regoleAccettateIl: row.rules_accepted_at ? row.rules_accepted_at.toISOString() : null,
+          terminiAccettatiIl: row.terms_accepted_at ? row.terms_accepted_at.toISOString() : null,
+          terminiVersione: row.terms_version ?? null,
           createdAt: row.created_at.toISOString(),
         };
       }
@@ -664,14 +933,14 @@ export function createPostgresStore(pool, { retryDelayMs = DEFAULT_RETRY_DELAY_M
      * @param {Object} account - { username, usernameKey, passwordHash }
      * @throws {Error} With code USERNAME_TAKEN if the username is already in use
      */
-    async createAccount(player, { username, usernameKey, passwordHash }) {
+    async createAccount(player, { username, usernameKey, passwordHash, email = null }) {
       try {
         await withTransaction(async (client) => {
           await insertPlayer(client, player);
           await client.query(
-            `INSERT INTO user_accounts (player_id, username, username_key, password_hash)
-             VALUES ($1, $2, $3, $4)`,
-            [player.id, username, usernameKey, passwordHash],
+            `INSERT INTO user_accounts (player_id, username, username_key, password_hash, email)
+             VALUES ($1, $2, $3, $4, $5)`,
+            [player.id, username, usernameKey, passwordHash, email],
           );
         });
       } catch (err) {
@@ -691,7 +960,8 @@ export function createPostgresStore(pool, { retryDelayMs = DEFAULT_RETRY_DELAY_M
       const { rows } = await pool.query(
         `SELECT player_id AS "playerId", password_hash AS "passwordHash", role,
                 suspended_at IS NOT NULL AS suspended, session_version AS "sessionVersion",
-                must_change_password AS "mustChangePassword"
+                must_change_password AS "mustChangePassword",
+                email, email_verified_at IS NOT NULL AS "emailVerified"
          FROM user_accounts WHERE username_key = $1`,
         [usernameKey],
       );
@@ -706,7 +976,8 @@ export function createPostgresStore(pool, { retryDelayMs = DEFAULT_RETRY_DELAY_M
     async findAccountById(playerId) {
       const { rows } = await pool.query(
         `SELECT player_id AS "playerId", role, suspended_at IS NOT NULL AS suspended,
-                session_version AS "sessionVersion", must_change_password AS "mustChangePassword"
+                session_version AS "sessionVersion", must_change_password AS "mustChangePassword",
+                email, email_verified_at IS NOT NULL AS "emailVerified"
          FROM user_accounts WHERE player_id = $1`,
         [playerId],
       );
@@ -868,6 +1139,7 @@ export function createPostgresStore(pool, { retryDelayMs = DEFAULT_RETRY_DELAY_M
         await client.query("UPDATE players SET name = $2, deleted_at = now(), updated_at = now() WHERE id = $1", [playerId, DELETED_PLAYER_NAME]);
         await client.query("DELETE FROM user_accounts WHERE player_id = $1", [playerId]);
         await client.query("DELETE FROM refresh_tokens WHERE player_id = $1", [playerId]);
+        await client.query("DELETE FROM email_codes WHERE player_id = $1", [playerId]);
 
         const { rows: games } = await client.query("SELECT id, state FROM games WHERE state->'players' @> $1::jsonb", [inPlayers]);
         for (const { id, state } of games) {
@@ -936,6 +1208,215 @@ export function createPostgresStore(pool, { retryDelayMs = DEFAULT_RETRY_DELAY_M
      * @param {Object} options - { actor }
      * @returns {Promise<Object|null>} { playerId, sessionVersion }, or null if there is no account
      */
+    /**
+     * Whether another account has verified an address
+     * @param {string} email - Address, in lower case
+     * @param {Object} [options] - { exceptPlayerId }: the account that asks, which does not count
+     * @returns {Promise<boolean>} True if an account other than exceptPlayerId has it verified
+     */
+    async emailTaken(email, { exceptPlayerId = null } = {}) {
+      const { rows } = await pool.query(
+        `SELECT 1 FROM user_accounts
+         WHERE email = $1 AND email_verified_at IS NOT NULL AND ($2::text IS NULL OR player_id <> $2) LIMIT 1`,
+        [email, exceptPlayerId],
+      );
+      return rows.length > 0;
+    },
+
+    /**
+     * Set the address of an account, not verified, and drop the code that waited for the old one. The audit
+     * log says that it changed, never to what.
+     * @param {string} playerId - Player of the account
+     * @param {string} email - New address, in lower case
+     * @param {Object} options - { actor }
+     * @returns {Promise<Object|null>} { email, changed }, or null if there is no account
+     */
+    async setAccountEmail(playerId, email, { actor } = {}) {
+      assertActor(actor);
+      return withTransaction(async (client) => {
+        const { rows } = await client.query(
+          "SELECT email, email_verified_at IS NOT NULL AS verified FROM user_accounts WHERE player_id = $1 FOR UPDATE",
+          [playerId],
+        );
+        if (rows.length === 0) {
+          return null;
+        }
+        if (rows[0].email === email) {
+          return { email, changed: false };
+        }
+        await client.query("UPDATE user_accounts SET email = $2, email_verified_at = NULL WHERE player_id = $1", [playerId, email]);
+        await client.query("DELETE FROM email_codes WHERE player_id = $1 AND purpose = 'verify_email'", [playerId]);
+        await client.query(
+          `INSERT INTO audit_log (actor_type, actor_id, action, target_id, details)
+           VALUES ($1, $2, 'email_changed', $3, $4)`,
+          [actor.type, actor.id ?? null, playerId, JSON.stringify({ hadEmail: rows[0].email !== null, wasVerified: rows[0].verified })],
+        );
+        return { email, changed: true };
+      });
+    },
+
+    /**
+     * Issue a code: it replaces the one the account had, unless that was issued less than cooldownSeconds ago.
+     * The codes expired for more than a day, of any account, are deleted.
+     * @param {string} playerId - Player of the account
+     * @param {string} purpose - 'verify_email' or 'password_reset'
+     * @param {Object} code - { email, codeHash, ttlSeconds, cooldownSeconds }
+     * @returns {Promise<Object|null>} { issued: true, expiresAt } or { issued: false, retryAfter }, or null if there is no account
+     */
+    async issueEmailCode(playerId, purpose, { email, codeHash, ttlSeconds, cooldownSeconds }) {
+      return withTransaction(async (client) => {
+        // One request at a time for each account: the cooldown cannot be passed by two at once
+        const { rows: owner } = await client.query("SELECT 1 FROM user_accounts WHERE player_id = $1 FOR UPDATE", [playerId]);
+        if (owner.length === 0) {
+          return null;
+        }
+        await client.query("DELETE FROM email_codes WHERE expires_at < now() - make_interval(secs => $1)", [EXPIRED_CODE_KEPT_SECONDS]);
+        const { rows: previous } = await client.query(
+          "SELECT EXTRACT(EPOCH FROM (now() - created_at)) AS elapsed FROM email_codes WHERE player_id = $1 AND purpose = $2",
+          [playerId, purpose],
+        );
+        if (previous.length > 0 && Number(previous[0].elapsed) < cooldownSeconds) {
+          return { issued: false, retryAfter: Math.ceil(cooldownSeconds - Number(previous[0].elapsed)) };
+        }
+        const { rows } = await client.query(
+          `INSERT INTO email_codes (player_id, purpose, email, code_hash, attempts, expires_at, created_at)
+           VALUES ($1, $2, $3, $4, 0, now() + make_interval(secs => $5), now())
+           ON CONFLICT (player_id, purpose) DO UPDATE
+             SET email = $3, code_hash = $4, attempts = 0, expires_at = now() + make_interval(secs => $5), created_at = now()
+           RETURNING expires_at AS "expiresAt"`,
+          [playerId, purpose, email, codeHash, ttlSeconds],
+        );
+        return { issued: true, expiresAt: rows[0].expiresAt };
+      });
+    },
+
+    /**
+     * Check the code that came back. Every try counts, even a wrong one (it stays when the answer is
+     * "invalid"), so ten requests at once do not get more tries than the maximum. If the code is right the
+     * address becomes verified, unless another account verified it first.
+     * @param {string} playerId - Player of the account
+     * @param {string} purpose - Only 'verify_email'
+     * @param {Object} attempt - { codeHash, maxAttempts, actor }
+     * @returns {Promise<Object>} { status: 'verified' | 'invalid' | 'taken' }
+     * @throws {TypeError} For another purpose
+     */
+    async verifyEmailCode(playerId, purpose, { codeHash, maxAttempts, actor } = {}) {
+      assertVerificationPurpose(purpose);
+      assertActor(actor);
+      return withTransaction(async (client) => {
+        const { rows } = await client.query(
+          `SELECT email, code_hash AS "codeHash", attempts, expires_at > now() AS alive
+           FROM email_codes WHERE player_id = $1 AND purpose = $2 FOR UPDATE`,
+          [playerId, purpose],
+        );
+        const code = rows[0];
+        if (!code || !code.alive || code.attempts >= maxAttempts) {
+          return { status: "invalid" };
+        }
+        await client.query("UPDATE email_codes SET attempts = attempts + 1 WHERE player_id = $1 AND purpose = $2", [playerId, purpose]);
+        if (!sameCodeHash(code.codeHash, codeHash)) {
+          return { status: "invalid" };
+        }
+        const { rows: accounts } = await client.query("SELECT email FROM user_accounts WHERE player_id = $1 FOR UPDATE", [playerId]);
+        if (accounts.length === 0 || accounts[0].email !== code.email) {
+          return { status: "invalid" };
+        }
+        // A savepoint: if another account has verified the address the try already counted stays
+        await client.query("SAVEPOINT verify_email");
+        try {
+          await client.query("UPDATE user_accounts SET email_verified_at = now() WHERE player_id = $1", [playerId]);
+        } catch (err) {
+          if (err.code !== PG_UNIQUE_VIOLATION) {
+            throw err;
+          }
+          await client.query("ROLLBACK TO SAVEPOINT verify_email");
+          await client.query("DELETE FROM email_codes WHERE player_id = $1 AND purpose = $2", [playerId, purpose]);
+          return { status: "taken" };
+        }
+        await client.query("DELETE FROM email_codes WHERE player_id = $1 AND purpose = $2", [playerId, purpose]);
+        await client.query(
+          `INSERT INTO audit_log (actor_type, actor_id, action, target_id, details)
+           VALUES ($1, $2, 'email_verified', $3, '{}')`,
+          [actor.type, actor.id ?? null, playerId],
+        );
+        return { status: "verified" };
+      });
+    },
+
+    /**
+     * The account that has verified an address, to send it the code to recover the password
+     * @param {string} email - Address, in lower case
+     * @returns {Promise<Object|null>} { playerId, suspended }, or null if nobody has verified it
+     */
+    async findAccountByVerifiedEmail(email) {
+      const { rows } = await pool.query(
+        `SELECT player_id AS "playerId", suspended_at IS NOT NULL AS suspended
+         FROM user_accounts WHERE email = $1 AND email_verified_at IS NOT NULL`,
+        [email],
+      );
+      return rows[0] ?? null;
+    },
+
+    /**
+     * Recover a password with the code that came by e-mail, in one step: it changes the password, ends every
+     * session, uses the code up and writes password_recovered. Every try counts, even a wrong one (it stays when
+     * the answer is "invalid"). The account row is locked before the code row, as the other writers do.
+     * @param {string} playerId - Player of the account
+     * @param {Object} recovery - { codeHash, maxAttempts, passwordHash, actor }
+     * @returns {Promise<Object>} { status: 'recovered' | 'invalid' }
+     */
+    async resetPasswordWithCode(playerId, { codeHash, maxAttempts, passwordHash, actor } = {}) {
+      assertActor(actor);
+      return withTransaction(async (client) => {
+        const { rows: accounts } = await client.query(
+          `SELECT email, email_verified_at IS NOT NULL AS verified, suspended_at IS NOT NULL AS suspended
+           FROM user_accounts WHERE player_id = $1 FOR UPDATE`,
+          [playerId],
+        );
+        if (accounts.length === 0) {
+          return { status: "invalid" };
+        }
+        const { rows } = await client.query(
+          `SELECT email, code_hash AS "codeHash", attempts, expires_at > now() AS alive
+           FROM email_codes WHERE player_id = $1 AND purpose = 'password_reset' FOR UPDATE`,
+          [playerId],
+        );
+        const code = rows[0];
+        if (!code || !code.alive || code.attempts >= maxAttempts) {
+          return { status: "invalid" };
+        }
+        await client.query("UPDATE email_codes SET attempts = attempts + 1 WHERE player_id = $1 AND purpose = 'password_reset'", [playerId]);
+        const account = accounts[0];
+        if (!sameCodeHash(code.codeHash, codeHash) || !account.verified || account.email !== code.email || account.suspended) {
+          return { status: "invalid" };
+        }
+        await client.query(
+          `UPDATE user_accounts
+           SET password_hash = $2, must_change_password = false, session_version = session_version + 1
+           WHERE player_id = $1`,
+          [playerId, passwordHash],
+        );
+        await revokeTokensOf(client, playerId);
+        await client.query("DELETE FROM email_codes WHERE player_id = $1 AND purpose = 'password_reset'", [playerId]);
+        await client.query(
+          `INSERT INTO audit_log (actor_type, actor_id, action, target_id, details)
+           VALUES ($1, $2, 'password_recovered', $3, '{}')`,
+          [actor.type, actor.id ?? null, playerId],
+        );
+        return { status: "recovered" };
+      });
+    },
+
+    /**
+     * Delete the codes that expired more than a while ago
+     * @param {Object} [options] - { olderThanSeconds }: a day by default
+     * @returns {Promise<number>} How many were deleted
+     */
+    async deleteExpiredEmailCodes({ olderThanSeconds = EXPIRED_CODE_KEPT_SECONDS } = {}) {
+      const { rowCount } = await pool.query("DELETE FROM email_codes WHERE expires_at < now() - make_interval(secs => $1)", [olderThanSeconds]);
+      return rowCount;
+    },
+
     async changeAccountPassword(playerId, passwordHash, { actor } = {}) {
       assertActor(actor);
       return withTransaction(async (client) => {
@@ -993,7 +1474,7 @@ export function createPostgresStore(pool, { retryDelayMs = DEFAULT_RETRY_DELAY_M
     async getAccount(playerId) {
       const { rows } = await pool.query(
         `SELECT player_id AS "playerId", username, role, created_at AS "createdAt",
-                suspended_at IS NOT NULL AS suspended
+                suspended_at IS NOT NULL AS suspended, email, email_verified_at IS NOT NULL AS "emailVerified"
          FROM user_accounts WHERE player_id = $1`,
         [playerId],
       );
@@ -1023,7 +1504,7 @@ export function createPostgresStore(pool, { retryDelayMs = DEFAULT_RETRY_DELAY_M
       const { rows: [{ count }] } = await pool.query(`SELECT count(*) AS count FROM user_accounts ${where}`, params);
       const { rows } = await pool.query(
         `SELECT player_id AS "playerId", username, role, created_at AS "createdAt",
-                suspended_at IS NOT NULL AS suspended
+                suspended_at IS NOT NULL AS suspended, email, email_verified_at IS NOT NULL AS "emailVerified"
          FROM user_accounts ${where}
          ORDER BY username_key COLLATE "C", player_id
          LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
@@ -1349,13 +1830,13 @@ export function createPostgresStore(pool, { retryDelayMs = DEFAULT_RETRY_DELAY_M
     },
 
     /**
-     * Store a credit purchase atomically
+     * Store credits taken atomically
      * @param {string} playerId - Player ID
-     * @param {number} amount - Amount purchased
+     * @param {number} amount - Amount taken
      */
-    async recordPurchase(playerId, amount) {
+    async recordCreditsTaken(playerId, amount) {
       await withTransaction((client) =>
-        applyMovement(client, { playerId, type: "purchase", amount }),
+        applyMovement(client, { playerId, type: "credits_taken", amount }),
       );
     },
 
@@ -1373,6 +1854,19 @@ export function createPostgresStore(pool, { retryDelayMs = DEFAULT_RETRY_DELAY_M
       await pool.query(
         "UPDATE players SET rules_accepted_at = $2, updated_at = now() WHERE id = $1",
         [playerId, isoDate],
+      );
+    },
+
+    /**
+     * Save that the player accepted the terms of use, with the date and the version of the texts
+     * @param {string} playerId - Player ID
+     * @param {string} isoDate - When the player accepted
+     * @param {string} version - Version of the texts that were accepted
+     */
+    async recordTermsAccepted(playerId, isoDate, version) {
+      await pool.query(
+        "UPDATE players SET terms_accepted_at = $2, terms_version = $3, updated_at = now() WHERE id = $1",
+        [playerId, isoDate, version],
       );
     },
 
@@ -1401,6 +1895,147 @@ export function createPostgresStore(pool, { retryDelayMs = DEFAULT_RETRY_DELAY_M
     async findGame(gameId) {
       const { rows } = await pool.query("SELECT state FROM games WHERE id = $1", [gameId]);
       return rows[0]?.state ?? null;
+    },
+
+    /**
+     * The game settings, with when and by whom they were last changed
+     * @returns {Promise<Object>} { settings, updatedAt, updatedBy }
+     */
+    async getGameSettings() {
+      const { rows } = await pool.query("SELECT * FROM game_settings WHERE id = 1");
+      return { settings: settingsFromRow(rows[0]), updatedAt: rows[0].updated_at, updatedBy: rows[0].updated_by };
+    },
+
+    /**
+     * Change some of the game settings, with the audit row, in one transaction. The row is locked, so
+     * two changes at the same time are both kept; what is checked is the result of the merge.
+     * @param {Object} patch - The keys to change
+     * @param {Object} options - { actor, reason }
+     * @returns {Promise<Object>} { before, after, changed }: nothing is written when nothing changes
+     * @throws {Error} With code INVALID_SETTINGS
+     */
+    async updateGameSettings(patch, { actor, reason } = {}) {
+      assertAccountAction(reason, actor);
+      return withTransaction(async (client) => {
+        const { rows } = await client.query("SELECT * FROM game_settings WHERE id = 1 FOR UPDATE");
+        const before = settingsFromRow(rows[0]);
+        const { after, changed, details } = applySettingsPatch(before, patch);
+        if (changed.length === 0) {
+          return { before, after, changed };
+        }
+
+        const assignments = changed.map((key, i) => `${SETTING_COLUMNS[key]} = $${i + 2}`);
+        await client.query(
+          `UPDATE game_settings SET ${assignments.join(", ")}, updated_at = now(), updated_by = $1 WHERE id = 1`,
+          [actor.id ?? null, ...changed.map((key) => after[key])],
+        );
+        await client.query(
+          `INSERT INTO audit_log (actor_type, actor_id, action, target_id, details)
+           VALUES ($1, $2, 'settings_changed', NULL, $3)`,
+          [actor.type, actor.id ?? null, JSON.stringify({ changes: details, reason: reason.trim() })],
+        );
+        return { before, after, changed };
+      });
+    },
+
+    /**
+     * The announcement for all the players, with when and by whom it was last changed
+     * @returns {Promise<Object>} { version, active, message, severity, startsAt, endsAt, updatedAt, updatedBy }
+     */
+    async getAnnouncement() {
+      const { rows } = await pool.query("SELECT * FROM announcement WHERE id = 1");
+      return announcementFromRow(rows[0]);
+    },
+
+    /**
+     * The maintenance mode
+     * @returns {Promise<Object>} { active, message, endsAt, updatedAt, updatedBy }
+     */
+    async getMaintenance() {
+      const { rows } = await pool.query("SELECT * FROM maintenance WHERE id = 1");
+      return maintenanceFromRow(rows[0]);
+    },
+
+    /**
+     * Publish an announcement, with the audit row, in one transaction: it replaces the previous one and
+     * raises the version. The row is locked, so two publications at the same time get two versions.
+     * @param {Object} notice - { message, severity, startsAt, endsAt }
+     * @param {Object} options - { actor }
+     * @returns {Promise<Object>} The announcement
+     */
+    async publishAnnouncement({ message, severity, startsAt = null, endsAt = null }, { actor } = {}) {
+      assertActor(actor);
+      return withTransaction(async (client) => {
+        const { rows } = await client.query(
+          `UPDATE announcement
+           SET version = version + 1, active = true, message = $1, severity = $2, starts_at = $3, ends_at = $4,
+               updated_at = now(), updated_by = $5
+           WHERE id = 1 RETURNING *`,
+          [message, severity, startsAt, endsAt, actor.id ?? null],
+        );
+        const published = announcementFromRow(rows[0]);
+        await client.query(
+          `INSERT INTO audit_log (actor_type, actor_id, action, target_id, details)
+           VALUES ($1, $2, 'announcement_published', NULL, $3)`,
+          [actor.type, actor.id ?? null, JSON.stringify({ version: published.version, message, severity, startsAt, endsAt })],
+        );
+        return published;
+      });
+    },
+
+    /**
+     * Withdraw the announcement, with the audit row, in one transaction. The version stays. Nothing is
+     * written when there is no active announcement.
+     * @param {Object} options - { actor }
+     * @returns {Promise<Object>} The announcement
+     */
+    async withdrawAnnouncement({ actor } = {}) {
+      assertActor(actor);
+      return withTransaction(async (client) => {
+        const { rows: [current] } = await client.query("SELECT * FROM announcement WHERE id = 1 FOR UPDATE");
+        if (!current.active) {
+          return announcementFromRow(current);
+        }
+        const { rows } = await client.query(
+          "UPDATE announcement SET active = false, updated_at = now(), updated_by = $1 WHERE id = 1 RETURNING *",
+          [actor.id ?? null],
+        );
+        await client.query(
+          `INSERT INTO audit_log (actor_type, actor_id, action, target_id, details)
+           VALUES ($1, $2, 'announcement_withdrawn', NULL, $3)`,
+          [actor.type, actor.id ?? null, JSON.stringify({ version: current.version })],
+        );
+        return announcementFromRow(rows[0]);
+      });
+    },
+
+    /**
+     * Turn the maintenance mode on or off, with the audit row, in one transaction. Nothing is written
+     * when the state does not change.
+     * @param {Object} change - { active, message, endsAt }
+     * @param {Object} options - { actor }
+     * @returns {Promise<Object>} { maintenance, changed }
+     */
+    async setMaintenance({ active, message = "", endsAt = null }, { actor } = {}) {
+      assertActor(actor);
+      return withTransaction(async (client) => {
+        const { rows: [current] } = await client.query("SELECT * FROM maintenance WHERE id = 1 FOR UPDATE");
+        const before = maintenanceFromRow(current);
+        const next = active ? { active: true, message, endsAt: isoOrNull(endsAt) } : { active: false, message: "", endsAt: null };
+        if (next.active === before.active && next.message === before.message && next.endsAt === before.endsAt) {
+          return { maintenance: before, changed: false };
+        }
+        const { rows } = await client.query(
+          "UPDATE maintenance SET active = $1, message = $2, ends_at = $3, updated_at = now(), updated_by = $4 WHERE id = 1 RETURNING *",
+          [next.active, next.message, next.endsAt, actor.id ?? null],
+        );
+        await client.query(
+          `INSERT INTO audit_log (actor_type, actor_id, action, target_id, details)
+           VALUES ($1, $2, $3, NULL, $4)`,
+          [actor.type, actor.id ?? null, active ? "maintenance_enabled" : "maintenance_disabled", JSON.stringify(active ? { message, endsAt: next.endsAt } : {})],
+        );
+        return { maintenance: maintenanceFromRow(rows[0]), changed: true };
+      });
     },
 
     /**

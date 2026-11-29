@@ -37,6 +37,9 @@ const EVENTS = [
   event(13, 'password_changed', {}, { actorId: 'p3', actorName: 'Dario', targetId: 'p3', targetName: 'Dario' }),
   event(14, 'user_deleted', { role: 'player', reason: 'abuso', self: false }, { targetName: null }),
   event(15, 'user_deleted', { role: 'player', reason: null, self: true }, { actorName: null, targetName: null }),
+  event(16, 'email_verified', {}, { actorId: 'p1', actorName: 'Anna', targetId: 'p1', targetName: 'Anna' }),
+  event(17, 'email_changed', { hadEmail: true, wasVerified: true }, { actorId: 'p1', actorName: 'Anna', targetId: 'p1', targetName: 'Anna' }),
+  event(18, 'password_recovered', {}, { actorId: 'p1', actorName: 'Anna', targetId: 'p1', targetName: 'Anna' }),
 ];
 
 describe('AdminScreen: the audit log', () => {
@@ -52,12 +55,12 @@ describe('AdminScreen: the audit log', () => {
     return view;
   };
 
-  test('has four tabs, the users first and the log last', async () => {
+  test('has six tabs, the users first and the notices last', async () => {
     renderWithProviders(<AdminScreen />, { preloadedState: adminState() });
 
     const tabs = await screen.findAllByRole('tab');
 
-    expect(tabs.map((t) => t.textContent)).toEqual(['Utenti', 'Partite', 'Statistiche', 'Registro']);
+    expect(tabs.map((t) => t.textContent)).toEqual(['Utenti', 'Partite', 'Statistiche', 'Registro', 'Parametri', 'Avvisi']);
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
     expect(adminService.listAudit).not.toHaveBeenCalled();
   });
@@ -83,6 +86,9 @@ describe('AdminScreen: the audit log', () => {
     expect(sentences[12]).toContain('Dario ha cambiato la propria password');
     expect(sentences[13]).toContain('Dario ha eliminato un account: «abuso»');
     expect(sentences[14]).toContain('Un utente ha eliminato il proprio account');
+    expect(sentences[15]).toContain('Anna ha verificato la propria e-mail');
+    expect(sentences[16]).toContain('Anna ha cambiato la propria e-mail');
+    expect(sentences[17]).toContain('Anna ha recuperato la propria password con il codice');
   });
 
   test('every action has its time', async () => {
@@ -128,5 +134,79 @@ describe('AdminScreen: the audit log', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Utenti' }));
 
     expect(await screen.findByRole('list', { name: 'Utenti' })).toBeInTheDocument();
+  });
+
+  describe('the notices', () => {
+    const notice = (id, action, details, who = {}) => event(id, action, details, { targetId: null, targetName: null, ...who });
+
+    test('the publication and the withdrawal of an announcement, the maintenance on and off', async () => {
+      adminService.listAudit.mockResolvedValue(pageOf([
+        notice(31, 'announcement_published', { version: 2, message: 'Alle 22 manutenzione', severity: 'importante' }),
+        notice(32, 'announcement_withdrawn', { version: 2 }),
+        notice(33, 'maintenance_enabled', { message: 'Torno alle 22', endsAt: null }),
+        notice(34, 'maintenance_disabled', {}),
+      ]));
+
+      const { list } = await openRegistro();
+
+      const sentences = within(list).getAllByRole('listitem').map((li) => li.textContent);
+      expect(sentences[0]).toContain('Dario ha pubblicato un avviso: «Alle 22 manutenzione»');
+      expect(sentences[1]).toContain("Dario ha ritirato l'avviso");
+      expect(sentences[2]).toContain('Dario ha acceso la manutenzione: «Torno alle 22»');
+      expect(sentences[3]).toContain('Dario ha spento la manutenzione');
+    });
+
+    test('details that are missing still make a sentence, and the system can be the one who acts', async () => {
+      adminService.listAudit.mockResolvedValue(pageOf([
+        notice(35, 'announcement_published', undefined),
+        notice(36, 'maintenance_enabled', undefined, { actorType: 'system', actorId: null, actorName: null }),
+      ]));
+
+      const { list } = await openRegistro();
+
+      const sentences = within(list).getAllByRole('listitem').map((li) => li.textContent);
+      expect(sentences[0]).toContain('Dario ha pubblicato un avviso');
+      expect(sentences[1]).toContain('Il sistema ha acceso la manutenzione');
+    });
+  });
+
+  describe('the changes of the game settings', () => {
+    const settings = (id, details, who = {}) => event(id, 'settings_changed', details, { targetId: null, targetName: null, ...who });
+
+    test('are told with what changed, from what to what, and the reason', async () => {
+      adminService.listAudit.mockResolvedValue(pageOf([
+        settings(21, { changes: { drawCooldownSeconds: { from: 8, to: 12 } }, reason: 'più tempo' }),
+        settings(22, { changes: { minPlayers: { from: 2, to: 3 }, maxPlayers: { from: 10, to: 8 } }, reason: 'tavoli piccoli' }),
+      ]));
+
+      const { list } = await openRegistro();
+
+      const sentences = within(list).getAllByRole('listitem').map((li) => li.textContent);
+      expect(sentences[0]).toContain('Dario ha cambiato i parametri di gioco: Attesa tra le estrazioni da 8 a 12 secondi: «più tempo»');
+      expect(sentences[1]).toContain(
+        'Dario ha cambiato i parametri di gioco: Giocatori minimi per avviare da 2 a 3 giocatori; Giocatori massimi da 10 a 8 giocatori: «tavoli piccoli»',
+      );
+    });
+
+    test('a setting that is not known is told with its key', async () => {
+      adminService.listAudit.mockResolvedValue(pageOf([settings(23, { changes: { cheat: { from: 1, to: 2 } }, reason: 'x' })]));
+
+      const { list } = await openRegistro();
+
+      expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent('Dario ha cambiato i parametri di gioco: cheat da 1 a 2: «x»');
+    });
+
+    test('details without the list of the changes still make a sentence, and the system can be the one who acts', async () => {
+      adminService.listAudit.mockResolvedValue(pageOf([
+        settings(24, { reason: 'motivo' }),
+        settings(25, { changes: { requiredCredits: { from: 100, to: 150 } }, reason: 'script' }, { actorType: 'system', actorId: null, actorName: null }),
+      ]));
+
+      const { list } = await openRegistro();
+
+      const sentences = within(list).getAllByRole('listitem').map((li) => li.textContent);
+      expect(sentences[0]).toContain('Dario ha cambiato i parametri di gioco: «motivo»');
+      expect(sentences[1]).toContain("Il sistema ha cambiato i parametri di gioco: Quota d'ingresso predefinita da 100 a 150 crediti: «script»");
+    });
   });
 });

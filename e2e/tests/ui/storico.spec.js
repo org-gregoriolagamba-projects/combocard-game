@@ -17,7 +17,7 @@ test.use({ hasTouch: true });
 
 async function playerWithHistory(request) {
   const player = await registerPlayer(request, API_URL, 'Storico');
-  await request.post(`${API_URL}/api/players/${player.id}/buy-credits`, { headers: player.headers, data: { amount: 500 } });
+  await request.post(`${API_URL}/api/players/${player.id}/take-credits`, { headers: player.headers, data: { amount: 500 } });
   return player;
 }
 
@@ -68,7 +68,7 @@ test.describe('History and statistics @storico', () => {
   test('only the own movements are shown', async ({ page, request }) => {
     const player = await playerWithHistory(request);
     const other = await registerPlayer(request, API_URL, 'Altro');
-    await request.post(`${API_URL}/api/players/${other.id}/buy-credits`, { headers: other.headers, data: { amount: 321 } });
+    await request.post(`${API_URL}/api/players/${other.id}/take-credits`, { headers: other.headers, data: { amount: 321 } });
     await page.setViewportSize({ width: 390, height: 844 });
     await signIn(page, player);
 

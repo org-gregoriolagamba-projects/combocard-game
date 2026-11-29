@@ -5,6 +5,7 @@
  */
 
 import api from "./api";
+import { LEGALE } from "../config/legale";
 
 /**
  * Get player by ID
@@ -27,12 +28,22 @@ export const acceptRules = async (playerId) => {
 };
 
 /**
- * Buy credits for a player
+ * Accept the terms of use, with the version of the texts the app shows
+ * @param {string} playerId - Player ID
+ * @returns {Promise} { success, terminiAccettatiIl, terminiVersione }
+ */
+export const acceptTerms = async (playerId) => {
+  const response = await api.post(`/players/${playerId}/accept-terms`, { version: LEGALE.versione });
+  return response.data;
+};
+
+/**
+ * Take game credits (play money) for a player
  * @param {string} playerId - Player ID
  * @param {number} amount - Amount to buy
  * @returns {Promise} Updated credits
  */
-export const buyCredits = async (playerId, amount) => {
-  const response = await api.post(`/players/${playerId}/buy-credits`, { amount });
+export const takeCredits = async (playerId, amount) => {
+  const response = await api.post(`/players/${playerId}/take-credits`, { amount });
   return response.data;
 };

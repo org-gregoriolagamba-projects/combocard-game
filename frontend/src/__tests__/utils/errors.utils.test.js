@@ -5,7 +5,7 @@ describe('translateServerError', () => {
     ['Invalid username or password', 'Nome utente o password non corretti'],
     ['Username already taken', 'Questo nome utente è già in uso'],
     ['Collection not complete', 'La collezione non è ancora completa'],
-    ['Collection already won', 'Questa collezione è già stata vinta'],
+    ['Collection already won', 'Questa collezione è già stata ottenuta'],
     ['Game not found', 'Partita non trovata: controlla il codice'],
     ['Insufficient credits', 'Non hai crediti sufficienti'],
     ['Game already started', 'La partita è già iniziata'],
@@ -43,6 +43,15 @@ describe('translateServerError', () => {
     ['You cannot reset your own password', 'Non puoi reimpostare la tua password: usa il cambio password'],
     ['Cannot suspend the last admin', "Non si può sospendere l'ultimo admin"],
     ['You do not have permission to do this', 'Non hai i permessi per farlo'],
+    ['You must accept the terms of use first', "Per continuare devi accettare i termini d'uso"],
+    ['The game is in maintenance', 'Il gioco è in manutenzione: riprova più tardi'],
+    ['Email already in use', 'Questo indirizzo è già in uso'],
+    ['Invalid or expired code', 'Codice non valido o scaduto'],
+    ['That is already your e-mail', 'Questo è già il tuo indirizzo e-mail'],
+    ['There is no e-mail to verify', "Non c'è nessuna e-mail da verificare"],
+    ['Please wait before asking for another code', 'Aspetta un momento prima di chiedere un altro codice'],
+    ['Could not send the e-mail, please try again', "Non siamo riusciti a mandare l'e-mail: riprova tra poco"],
+    ['The terms of use have changed, reload the page', 'I testi sono cambiati: ricarica la pagina'],
     ['Waiting for all players to confirm they read the rules', 'Aspetta che tutti i giocatori confermino di aver letto le regole'],
   ])('"%s" is shown as "%s"', (english, italian) => {
     expect(translateServerError(english)).toBe(italian);
@@ -51,8 +60,23 @@ describe('translateServerError', () => {
   test('keeps the numbers of the messages that carry them', () => {
     expect(translateServerError('Game full (max 4 players)')).toBe('La partita è al completo: massimo 4 giocatori');
     expect(translateServerError('At least 2 players required')).toBe('Servono almeno 2 giocatori per iniziare');
-    expect(translateServerError('Maximum purchasable amount is 10000 credits'))
-      .toBe('Puoi aggiungere al massimo 10000 crediti per volta');
+    expect(translateServerError('Maximum credits per take is 10000'))
+      .toBe('Puoi prendere al massimo 10000 crediti per volta');
+  });
+
+  test.each([
+    ['Wait 5 seconds before drawing', "Attendi 5 secondi prima di estrarre un'altra carta"],
+    ['Wait 1 seconds before drawing', "Attendi 1 secondi prima di estrarre un'altra carta"],
+    ['Wait 30 seconds before drawing', "Attendi 30 secondi prima di estrarre un'altra carta"],
+  ])('the wait between draws: %s', (message, expected) => {
+    expect(translateServerError(message)).toBe(expected);
+  });
+
+  test.each([
+    ['maxPlayers must be from 2 to 8', 'Da 2 a 8 giocatori'],
+    ['maxPlayers must be from 3 to 20', 'Da 3 a 20 giocatori'],
+  ])('the range of the players of a game: %s', (message, expected) => {
+    expect(translateServerError(message)).toBe(expected);
   });
 
   test('explains how to recover from the jolly that cannot be used', () => {
@@ -84,5 +108,35 @@ describe('translateServerError', () => {
     expect(translateServerError('Something went wrong')).toBe('Qualcosa non ha funzionato: riprova tra poco');
     expect(translateServerError('Route /api/x not found')).toBe('Qualcosa non ha funzionato: riprova tra poco');
     expect(translateServerError(undefined)).toBe('Qualcosa non ha funzionato: riprova tra poco');
+  });
+
+  describe('the game settings of the admin', () => {
+    test.each([
+      ['Storage temporarily unavailable, please try again', 'Non sono riuscito a salvare: riprova tra poco'],
+      ['Too many changes to the settings, please try again later.', 'Troppe modifiche in poco tempo: riprova fra un minuto'],
+      ['maxPlayers cannot be below minPlayers', 'I giocatori massimi non possono essere meno dei minimi'],
+    ])('"%s" is shown as "%s"', (english, italian) => {
+      expect(translateServerError(english)).toBe(italian);
+    });
+
+    test.each([
+      ['drawCooldownSeconds must be a whole number from 3 to 30', 'Attesa tra le estrazioni: da 3 a 30'],
+      ['requiredCredits must be a whole number from 1 to 10000', "Quota d'ingresso predefinita: da 1 a 10000"],
+      ['"values.drawCooldownSeconds" must be less than or equal to 30', 'Attesa tra le estrazioni: al massimo 30'],
+      ['"values.jollyHoldSeconds" must be greater than or equal to 10', 'Pausa del Jolly: almeno 10'],
+      ['"values.requiredCredits" must be an integer', "Quota d'ingresso predefinita: scrivi un numero intero"],
+      ['"values.minPlayers" must be a number', 'Giocatori minimi per avviare: scrivi un numero intero'],
+    ])('the range of a setting, with its label: %s', (english, italian) => {
+      expect(translateServerError(english)).toBe(italian);
+    });
+
+    test('when the server joins several messages, the first one it knows is translated', () => {
+      expect(translateServerError('"values.minPlayers" must be greater than or equal to 2, "reason" is not allowed to be empty'))
+        .toBe('Giocatori minimi per avviare: almeno 2');
+    });
+
+    test('a setting it does not know is shown with its key', () => {
+      expect(translateServerError('"values.cheat" must be an integer')).toBe('cheat: scrivi un numero intero');
+    });
   });
 });

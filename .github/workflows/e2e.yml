@@ -83,6 +83,9 @@ jobs:
           PORT: 3001
           CORS_ORIGIN: http://localhost:3000
           RATE_LIMIT_DISABLED: 'true'
+          # The mail stays in memory and the tests read the codes from /api/test/outbox: only for these tests
+          MAIL_PROVIDER: memory
+          MAIL_ALLOW_MEMORY: 'true'
           DATABASE_URL: postgresql://combocard:combocard@localhost:5432/combocard_e2e
 
       - name: Start frontend server in background
@@ -216,6 +219,9 @@ jobs:
           PORT: 3001
           CORS_ORIGIN: http://localhost:3000
           RATE_LIMIT_DISABLED: 'true'
+          # The mail stays in memory: without a provider the server does not start in production
+          MAIL_PROVIDER: memory
+          MAIL_ALLOW_MEMORY: 'true'
 
       - name: Wait for servers to be ready
         run: |

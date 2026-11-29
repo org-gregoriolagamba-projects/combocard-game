@@ -5,6 +5,7 @@
  */
 
 import api, { refreshSession, setAccessToken } from "./api";
+import { LEGALE } from "../config/legale";
 
 const startSession = (session) => {
   setAccessToken(session.accessToken);
@@ -12,13 +13,22 @@ const startSession = (session) => {
 };
 
 /**
- * Create an account
+ * Create an account. The registration carries the acceptance of the terms of use, with the
+ * version of the texts the app shows.
  * @param {string} username - Username
  * @param {string} password - Password
- * @returns {Promise<Object>} { accessToken, player, role }
+ * @param {string} email - E-mail address: the server sends the code that verifies it
+ * @returns {Promise<Object>} { accessToken, player, role, email }
  */
-export const register = async (username, password) => {
-  const response = await api.post("/auth/register", { username, password });
+export const register = async (username, password, email) => {
+  const response = await api.post("/auth/register", {
+    username,
+    password,
+    email,
+    confirmAdult: true,
+    acceptTerms: true,
+    termsVersion: LEGALE.versione,
+  });
   return startSession(response.data);
 };
 
@@ -41,8 +51,44 @@ export const login = async (username, password) => {
 export const restoreSession = async () => {
   const session = await refreshSession();
   return session?.player
-    ? { ...session.player, role: session.role ?? "player", mustChangePassword: session.mustChangePassword === true }
+    ? {
+        ...session.player,
+        role: session.role ?? "player",
+        mustChangePassword: session.mustChangePassword === true,
+        email: session.email ?? null,
+      }
     : null;
+};
+
+/**
+ * Set or change the e-mail address (the password is asked again). The new address is not verified: the server
+ * sends it a code.
+ * @param {string} email - New address
+ * @param {string} password - Current password
+ * @returns {Promise<Object>} { address, verified, codeSent }
+ */
+export const setEmail = async (email, password) => {
+  const response = await api.put("/auth/email", { email, password });
+  return response.data.email;
+};
+
+/**
+ * Ask for another code to verify the address. Too soon, the error carries `retryAfter` (seconds).
+ * @returns {Promise<Object>} { address, verified, codeSent }
+ */
+export const requestEmailCode = async () => {
+  const response = await api.post("/auth/email/code");
+  return response.data.email;
+};
+
+/**
+ * Verify the address with the code that came by e-mail
+ * @param {string} code - The 6 digits
+ * @returns {Promise<Object>} { address, verified }
+ */
+export const verifyEmail = async (code) => {
+  const response = await api.post("/auth/email/verify", { code });
+  return response.data.email;
 };
 
 /**
@@ -55,6 +101,26 @@ export const restoreSession = async () => {
 export const changePassword = async (currentPassword, newPassword) => {
   const response = await api.post("/auth/password", { currentPassword, newPassword });
   return startSession(response.data);
+};
+
+/**
+ * A player who has forgotten the password asks for a code. The answer is the same for any address: it does not
+ * say if there is an account, so there is nothing to return.
+ * @param {string} email - The address of the account
+ * @returns {Promise<void>}
+ */
+export const forgotPassword = async (email) => {
+  await api.post("/auth/password/forgot", { email });
+};
+
+/**
+ * Choose a new password with the code that came by e-mail. Every session of the account ends and nobody is
+ * logged in: the player logs in with the new password.
+ * @param {Object} recovery - { email, code, newPassword }
+ * @returns {Promise<void>}
+ */
+export const resetPassword = async ({ email, code, newPassword }) => {
+  await api.post("/auth/password/reset", { email, code, newPassword });
 };
 
 /**

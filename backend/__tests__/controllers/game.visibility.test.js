@@ -15,7 +15,7 @@ import {
   claimCollection,
   useJolly,
 } from '../../src/controllers/game.controller.js';
-import { registerPlayer, buyCredits, acceptRules } from '../../src/services/player.service.js';
+import { registerPlayer, takeCredits, acceptRules } from '../../src/services/player.service.js';
 import { createMemoryStore } from '../../src/db/store.js';
 import { playerRoom } from '../../src/sockets/index.js';
 
@@ -72,8 +72,8 @@ describe('game visibility', () => {
     acceptRules(gameState, anna.id);
     carlo = registerPlayer(gameState, 'Carlo');
     acceptRules(gameState, carlo.id);
-    buyCredits(gameState, anna.id, 500);
-    buyCredits(gameState, carlo.id, 500);
+    takeCredits(gameState, anna.id, 500);
+    takeCredits(gameState, carlo.id, 500);
 
     emitted = [];
     const roomFor = (room) => ({
@@ -90,6 +90,28 @@ describe('game visibility', () => {
 
       expect(game).not.toHaveProperty('mazzo');
       expect(game.carteRimaste).toBe(0);
+    });
+
+    test('the game of the answers carries the settings it was created with, and still no deck', async () => {
+      const created = await call(createGame, anna.id, { body: { requiredCredits: 100 } });
+      const read = await call(getGame, anna.id, { params: { gameId: created.gameId } });
+
+      for (const game of [created.game, read]) {
+        expect(game.settings).toEqual(gameState.games[created.gameId].settings);
+        expect(game.settings).toHaveProperty('drawCooldownSeconds');
+        expect(game).not.toHaveProperty('mazzo');
+      }
+    });
+
+    test('a game never carries the e-mail of a player, even one the player object happens to have', async () => {
+      anna.email = 'anna.secret@example.com';
+      carlo.email = 'carlo.secret@example.com';
+      const { gameId } = await startedGame();
+
+      const game = await call(getGame, carlo.id, { params: { gameId } });
+
+      expect(JSON.stringify(game)).not.toMatch(/secret@example|email/i);
+      expect(emitted.map((e) => JSON.stringify(e.data)).join('')).not.toMatch(/secret@example|email/i);
     });
 
     test('reading a game hides the deck and shows how many cards are left', async () => {

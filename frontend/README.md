@@ -9,12 +9,12 @@ src/
 ├── components/           # React components
 │   ├── common/          # Reusable UI components (Button, Input, Modal, Toast, etc.)
 │   └── game/            # Game-specific components (GameScreen, HallScreen, etc.)
-├── config/              # Configuration (API URLs, constants)
+├── config/              # Configuration (API URLs, constants, labels of the game settings)
 ├── hooks/               # Custom React hooks (useSocket, useToast)
 ├── pages/               # Page components (HomePage)
 ├── services/            # API service layer (api, socket, player, game services)
 ├── store/               # Redux store and slices
-│   └── slices/          # Redux slices (playerSlice, gameSlice, uiSlice)
+│   └── slices/          # Redux slices (playerSlice, gameSlice, uiSlice, settingsSlice)
 ├── styles/              # CSS styles
 ├── utils/               # Utility functions
 ├── App.jsx              # Main app with Redux Provider
@@ -56,6 +56,7 @@ The app uses Redux Toolkit with the following slices:
 - **playerSlice**: Player registration, credits, authentication
 - **gameSlice**: Game state, current game, drawing cards, collections
 - **uiSlice**: UI state (current screen, toasts, modals)
+- **settingsSlice**: The game settings read from the server (`GET /api/settings`: players, entry fee, Jolly, wait between draws), with their limits; read after the login and whenever the hall or the new game form opens, never invented when they cannot be read
 
 ## Components
 
@@ -73,6 +74,10 @@ The app uses Redux Toolkit with the following slices:
 - `Cartella` - Player's 5x5 card grid
 - `CollezioniPanel` - Collections progress and claims
 - `PlayersList` - List of players in game
+
+### Admin Components
+- `AdminScreen` - The admin area: users, games, statistics, audit log and game settings (tabs)
+- `ParametriPanel` - The "Parametri" tab: one form for the six game settings, with the reason that goes in the audit log
 
 ## Environment Variables
 

@@ -6,8 +6,15 @@ import { jest } from '@jest/globals';
 import { validate } from '../../src/middleware/validation.middleware.js';
 import {
   registerSchema,
+  setEmailSchema,
+  verifyEmailSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+  acceptTermsSchema,
+  adminAnnouncementSchema,
+  adminMaintenanceSchema,
   loginSchema,
-  buyCreditsSchema,
+  takeCreditsSchema,
   createGameSchema,
   claimCollectionSchema,
   useJollySchema,
@@ -21,19 +28,52 @@ import {
   adminListGamesQuerySchema,
   adminListUsersQuerySchema,
   adminUpdateUserSchema,
+  adminUpdateSettingsSchema,
 } from '../../src/validation/schemas.js';
 
 const isValid = (schema, body) => !schema.validate(body).error;
 
 describe('registerSchema', () => {
   const password = 'long enough';
+  const email = 'anna@example.com';
+  const terms = { acceptTerms: true, termsVersion: '2026-2', confirmAdult: true };
 
   test('trims the username', () => {
-    expect(registerSchema.validate({ username: '  Anna ', password }).value.username).toBe('Anna');
+    expect(registerSchema.validate({ username: '  Anna ', password, email, ...terms }).value.username).toBe('Anna');
   });
 
   test.each(['Anna', 'Maria Rossi', 'anna_99', 'José.M-1', '日本語'])('accepts the username %j', (username) => {
-    expect(isValid(registerSchema, { username, password })).toBe(true);
+    expect(isValid(registerSchema, { username, password, email, ...terms })).toBe(true);
+  });
+
+  test('needs an e-mail, trims it and turns it into lower case', () => {
+    const body = { username: 'Anna', password, ...terms };
+    expect(isValid(registerSchema, body)).toBe(false);
+    expect(registerSchema.validate({ ...body, email: '  Anna.Rossi@Example.COM ' }).value.email).toBe('anna.rossi@example.com');
+  });
+
+  test.each(['anna', 'anna@', '@example.com', 'anna@example', 'anna rossi@example.com', 'anna@example..com', 5, '', `${'a'.repeat(250)}@example.com`])(
+    'rejects the e-mail %j',
+    (bad) => {
+      expect(isValid(registerSchema, { username: 'Anna', password, email: bad, ...terms })).toBe(false);
+    },
+  );
+
+  test.each([
+    ['without confirmAdult', { username: 'Anna', password, email, acceptTerms: true, termsVersion: '2026-2' }],
+    ['with confirmAdult false', { username: 'Anna', password, email, acceptTerms: true, termsVersion: '2026-2', confirmAdult: false }],
+    ['with confirmAdult as text', { username: 'Anna', password, email, acceptTerms: true, termsVersion: '2026-2', confirmAdult: 'true' }],
+  ])('rejects a registration %s: the player must declare to be an adult', (_label, body) => {
+    expect(isValid(registerSchema, body)).toBe(false);
+  });
+
+  test.each([
+    ['without acceptTerms', { username: 'Anna', password, email, termsVersion: '2026-2' }],
+    ['with acceptTerms false', { username: 'Anna', password, email, acceptTerms: false, termsVersion: '2026-2' }],
+    ['with a termsVersion that is not the current one', { username: 'Anna', password, email, acceptTerms: true, termsVersion: '2025-1' }],
+    ['without termsVersion', { username: 'Anna', password, email, acceptTerms: true }],
+  ])('rejects a registration %s', (_label, body) => {
+    expect(isValid(registerSchema, body)).toBe(false);
   });
 
   test.each([
@@ -53,6 +93,141 @@ describe('registerSchema', () => {
   });
 });
 
+describe('setEmailSchema', () => {
+  test('needs the e-mail and the password, and trims and lowers the e-mail', () => {
+    expect(setEmailSchema.validate({ email: ' New@Example.com ', password: 'x' }).value).toEqual({ email: 'new@example.com', password: 'x' });
+    expect(isValid(setEmailSchema, { email: 'new@example.com' })).toBe(false);
+    expect(isValid(setEmailSchema, { password: 'x' })).toBe(false);
+    expect(isValid(setEmailSchema, { email: 'not an address', password: 'x' })).toBe(false);
+  });
+});
+
+describe('verifyEmailSchema', () => {
+  test.each(['123456', '000000', '012345'])('accepts the code %j', (code) => {
+    expect(isValid(verifyEmailSchema, { code })).toBe(true);
+  });
+
+  test.each(['12345', '1234567', '12345a', ' 123456', '123 456', '', 123456, null])('rejects the code %j', (code) => {
+    expect(isValid(verifyEmailSchema, { code })).toBe(false);
+  });
+
+  test('needs the code', () => {
+    expect(isValid(verifyEmailSchema, {})).toBe(false);
+  });
+
+  test('the message of a malformed code does not repeat what was typed', () => {
+    const { error } = verifyEmailSchema.validate({ code: '12 3456' });
+
+    expect(error.message).not.toContain('12 3456');
+    expect(error.message).toMatch(/6 digits/);
+  });
+});
+
+describe('forgotPasswordSchema', () => {
+  test('needs an e-mail, trims it and turns it into lower case', () => {
+    expect(forgotPasswordSchema.validate({ email: ' Anna@Example.COM ' }).value).toEqual({ email: 'anna@example.com' });
+    expect(isValid(forgotPasswordSchema, {})).toBe(false);
+    expect(isValid(forgotPasswordSchema, { email: 'not an address' })).toBe(false);
+  });
+
+  test('does not take anything else', () => {
+    expect(forgotPasswordSchema.validate({ email: 'a@example.com', playerId: 'p1' }, { stripUnknown: true }).value).toEqual({ email: 'a@example.com' });
+  });
+});
+
+describe('resetPasswordSchema', () => {
+  const valid = { email: 'anna@example.com', code: '123456', newPassword: 'long enough' };
+
+  test('accepts the address, the 6 digits and a password of 8 to 128 characters', () => {
+    expect(isValid(resetPasswordSchema, valid)).toBe(true);
+    expect(isValid(resetPasswordSchema, { ...valid, newPassword: 'x'.repeat(128) })).toBe(true);
+  });
+
+  test.each([
+    ['without the address', { code: '123456', newPassword: 'long enough' }],
+    ['with a wrong address', { ...valid, email: 'anna' }],
+    ['without the code', { email: valid.email, newPassword: 'long enough' }],
+    ['with a code of 5 digits', { ...valid, code: '12345' }],
+    ['with a code that is not digits', { ...valid, code: 'abcdef' }],
+    ['without the password', { email: valid.email, code: '123456' }],
+    ['with a password that is too short', { ...valid, newPassword: 'short' }],
+    ['with a password that is too long', { ...valid, newPassword: 'x'.repeat(129) }],
+  ])('rejects a request %s', (_label, body) => {
+    expect(isValid(resetPasswordSchema, body)).toBe(false);
+  });
+
+  test('the message of a bad code or password does not repeat what was typed', () => {
+    const { error } = resetPasswordSchema.validate({ ...valid, code: '12 3456' }, { abortEarly: false });
+
+    expect(error.message).not.toContain('12 3456');
+  });
+});
+
+describe('adminAnnouncementSchema', () => {
+  const valid = { message: 'Alle 22 manutenzione', severity: 'info' };
+
+  test('accepts a message with a severity, with and without a window', () => {
+    expect(isValid(adminAnnouncementSchema, valid)).toBe(true);
+    expect(isValid(adminAnnouncementSchema, { ...valid, severity: 'importante', startsAt: '2026-12-01T10:00:00Z', endsAt: '2026-12-01T12:00:00Z' })).toBe(true);
+    expect(isValid(adminAnnouncementSchema, { ...valid, endsAt: '2026-12-01T12:00:00Z' })).toBe(true);
+    expect(isValid(adminAnnouncementSchema, { ...valid, startsAt: '2026-12-01T10:00:00Z' })).toBe(true);
+  });
+
+  test('trims the message: it is text', () => {
+    expect(adminAnnouncementSchema.validate({ ...valid, message: '  ciao  ' }).value.message).toBe('ciao');
+  });
+
+  test('keeps the markup as it is, it is never interpreted', () => {
+    expect(adminAnnouncementSchema.validate({ ...valid, message: '<b>x</b>' }).value.message).toBe('<b>x</b>');
+  });
+
+  test.each([
+    ['no message', { severity: 'info' }],
+    ['an empty message', { message: '   ', severity: 'info' }],
+    ['a message of 281 characters', { message: 'x'.repeat(281), severity: 'info' }],
+    ['no severity', { message: 'ciao' }],
+    ['a severity that does not exist', { message: 'ciao', severity: 'x' }],
+    ['an end before the start', { message: 'ciao', severity: 'info', startsAt: '2026-12-01T12:00:00Z', endsAt: '2026-12-01T10:00:00Z' }],
+    ['an end equal to the start', { message: 'ciao', severity: 'info', startsAt: '2026-12-01T12:00:00Z', endsAt: '2026-12-01T12:00:00Z' }],
+    ['a date that is not a date', { message: 'ciao', severity: 'info', startsAt: 'domani' }],
+  ])('rejects %s', (_label, body) => {
+    expect(isValid(adminAnnouncementSchema, body)).toBe(false);
+  });
+
+  test('accepts a message of exactly 280 characters', () => {
+    expect(isValid(adminAnnouncementSchema, { message: 'x'.repeat(280), severity: 'info' })).toBe(true);
+  });
+});
+
+describe('adminMaintenanceSchema', () => {
+  test('accepts off, and on with a message', () => {
+    expect(isValid(adminMaintenanceSchema, { active: false })).toBe(true);
+    expect(isValid(adminMaintenanceSchema, { active: true, message: 'Torno presto' })).toBe(true);
+    expect(isValid(adminMaintenanceSchema, { active: true, message: 'Torno presto', endsAt: '2026-12-01T22:00:00Z' })).toBe(true);
+  });
+
+  test.each([
+    ['on without a message', { active: true }],
+    ['on with an empty message', { active: true, message: '  ' }],
+    ['active as a string', { active: 'true', message: 'x' }],
+    ['no active', { message: 'x' }],
+    ['a message of 281 characters', { active: true, message: 'x'.repeat(281) }],
+    ['an end that is not a date', { active: true, message: 'x', endsAt: 'dopo cena' }],
+  ])('rejects %s', (_label, body) => {
+    expect(isValid(adminMaintenanceSchema, body)).toBe(false);
+  });
+});
+
+describe('acceptTermsSchema', () => {
+  test('accepts a version', () => {
+    expect(isValid(acceptTermsSchema, { version: '2026-2' })).toBe(true);
+  });
+
+  test.each([[{}], [{ version: 5 }], [{ version: '' }], [{ version: 'x'.repeat(33) }]])('rejects %j', (body) => {
+    expect(isValid(acceptTermsSchema, body)).toBe(false);
+  });
+});
+
 describe('loginSchema', () => {
   test('does not apply the password rules of the registration', () => {
     expect(isValid(loginSchema, { username: 'a', password: 'x' })).toBe(true);
@@ -66,19 +241,19 @@ describe('loginSchema', () => {
   );
 });
 
-describe('buyCreditsSchema', () => {
+describe('takeCreditsSchema', () => {
   test('accepts a positive integer', () => {
-    expect(isValid(buyCreditsSchema, { amount: 100 })).toBe(true);
+    expect(isValid(takeCreditsSchema, { amount: 100 })).toBe(true);
   });
 
   test.each([[{}], [{ amount: 0 }], [{ amount: -5 }], [{ amount: 1.5 }], [{ amount: '5' }]])('rejects %j', (body) => {
-    expect(isValid(buyCreditsSchema, body)).toBe(false);
+    expect(isValid(takeCreditsSchema, body)).toBe(false);
   });
 });
 
 describe('createGameSchema', () => {
-  test('accepts what the frontend sends, including 0 credits for the default', () => {
-    expect(isValid(createGameSchema, { requiredCredits: 0, isPrivate: false, maxPlayers: 10 })).toBe(true);
+  test('accepts what the frontend sends, inside the absolute limits (the current ones are checked by the controller)', () => {
+    expect(isValid(createGameSchema, { requiredCredits: 1, isPrivate: false, maxPlayers: 10 })).toBe(true);
   });
 
   test('has no required field', () => {
@@ -92,10 +267,12 @@ describe('createGameSchema', () => {
 
   test.each([
     [{ requiredCredits: -1 }],
+    [{ requiredCredits: 0 }],
+    [{ requiredCredits: 10001 }],
+    [{ maxPlayers: 21 }],
     [{ requiredCredits: '100' }],
     [{ requiredCredits: 1.5 }],
     [{ maxPlayers: 1 }],
-    [{ maxPlayers: 11 }],
     [{ isPrivate: 'true' }],
   ])('rejects %j', (body) => {
     expect(isValid(createGameSchema, body)).toBe(false);
@@ -142,19 +319,19 @@ describe('startJollySchema', () => {
 
 describe('validate middleware', () => {
   test('replaces the body with the validated value, without unknown fields', () => {
-    const req = { body: { username: ' Anna ', password: 'long enough', admin: true } };
+    const req = { body: { username: ' Anna ', password: 'long enough', email: ' Anna@Example.com ', acceptTerms: true, termsVersion: '2026-2', confirmAdult: true, admin: true } };
     const next = jest.fn();
 
     validate(registerSchema)(req, {}, next);
 
-    expect(req.body).toEqual({ username: 'Anna', password: 'long enough' });
+    expect(req.body).toEqual({ username: 'Anna', password: 'long enough', email: 'anna@example.com', acceptTerms: true, termsVersion: '2026-2', confirmAdult: true });
     expect(next).toHaveBeenCalledWith();
   });
 
   test('passes a 400 error to next for an invalid body', () => {
     const next = jest.fn();
 
-    validate(buyCreditsSchema)({ body: { amount: 'x' } }, {}, next);
+    validate(takeCreditsSchema)({ body: { amount: 'x' } }, {}, next);
 
     expect(next.mock.calls[0][0]).toMatchObject({ statusCode: 400 });
   });
@@ -299,5 +476,47 @@ describe('admin schemas', () => {
     ])('rejects %s', (_name, body) => {
       expect(deleteAccountSchema.validate(body).error).toBeDefined();
     });
+  });
+});
+
+describe('adminUpdateSettingsSchema', () => {
+  const body = (overrides = {}) => ({ values: { drawCooldownSeconds: 12 }, reason: 'più tempo', ...overrides });
+
+  test('accepts some keys with a reason, and all six at once', () => {
+    expect(isValid(adminUpdateSettingsSchema, body())).toBe(true);
+    expect(isValid(adminUpdateSettingsSchema, body({
+      values: { minPlayers: 2, maxPlayers: 20, requiredCredits: 10000, jollyHoldSeconds: 10, jollyMaxDeclarations: 1, drawCooldownSeconds: 30 },
+    }))).toBe(true);
+  });
+
+  test.each([
+    ['no values', { values: undefined }],
+    ['empty values', { values: {} }],
+    ['an unknown key', { values: { cheat: 1 } }],
+    ['a string, not converted', { values: { requiredCredits: '150' } }],
+    ['a decimal', { values: { requiredCredits: 150.5 } }],
+    ['a value below the interval', { values: { drawCooldownSeconds: 2 } }],
+    ['a value above the interval', { values: { drawCooldownSeconds: 31 } }],
+    ['no reason', { reason: undefined }],
+    ['an empty reason', { reason: '   ' }],
+    ['a reason that is too long', { reason: 'x'.repeat(201) }],
+  ])('refuses %s', (_name, overrides) => {
+    expect(isValid(adminUpdateSettingsSchema, body(overrides))).toBe(false);
+  });
+
+  test('an unknown key next to a valid one is refused by the middleware, not dropped in silence', () => {
+    // The middleware strips unknown fields: here a typo would otherwise vanish while the rest is changed
+    const next = jest.fn();
+    const req = { body: { values: { drawCooldownSecond: 12, minPlayers: 3 }, reason: 'x' } };
+
+    validate(adminUpdateSettingsSchema)(req, {}, next);
+
+    expect(next.mock.calls[0][0]).toMatchObject({ statusCode: 400, message: expect.stringContaining('drawCooldownSecond') });
+  });
+
+  test('the message of a value outside its interval names the key', () => {
+    const { error } = adminUpdateSettingsSchema.validate(body({ values: { drawCooldownSeconds: 31 } }));
+
+    expect(error.message).toContain('drawCooldownSeconds');
   });
 });

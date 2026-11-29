@@ -17,7 +17,7 @@ test.describe('Collection System Structure', () => {
     // Setup player and game
     player = await registerPlayer(request, API_URL, `CollectionTester${Date.now()}`);
     
-    await request.post(`${API_URL}/api/players/${player.id}/buy-credits`, {
+    await request.post(`${API_URL}/api/players/${player.id}/take-credits`, {
       headers: player.headers,
       data: { amount: 1000 },
     });
@@ -93,7 +93,7 @@ test.describe('Player Grid System', () => {
   test.beforeEach(async ({ request }) => {
     player = await registerPlayer(request, API_URL, `GridTester${Date.now()}`);
     
-    await request.post(`${API_URL}/api/players/${player.id}/buy-credits`, {
+    await request.post(`${API_URL}/api/players/${player.id}/take-credits`, {
       headers: player.headers,
       data: { amount: 1000 },
     });

@@ -142,7 +142,7 @@ describe('GameScreen', () => {
 
       const guida = screen.getByRole('region', { name: 'Come si gioca' });
       expect(guida).toHaveTextContent('si copre da sola');
-      expect(guida).toHaveTextContent('la collezione si vince da sola');
+      expect(guida).toHaveTextContent('la collezione si ottiene da sola');
       expect(guida).toHaveTextContent('manca una sola carta');
     });
 
@@ -188,7 +188,7 @@ describe('GameScreen', () => {
   test('the header keeps the pot, the own tokens and the way out', () => {
     renderWithProviders(<GameScreen />, { preloadedState: stateFor('carlo') });
 
-    expect(screen.getByText('Montepremi')).toBeInTheDocument();
+    expect(screen.getByText('Crediti in palio')).toBeInTheDocument();
     expect(screen.getByText('I tuoi crediti')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Lascia la partita' })).toBeInTheDocument();
   });
@@ -609,6 +609,89 @@ describe('GameScreen', () => {
       startJolly();
 
       expect(store.getState().ui.toasts).toHaveLength(0);
+    });
+  });
+
+  describe('the wait between draws in the classic mode, from the settings of the game', () => {
+    beforeEach(() => window.localStorage.setItem('combocard.guida-letta', '1'));
+    afterAll(() => window.localStorage.clear());
+
+    const classic = (drawCooldown, settings) => {
+      const base = stateFor('anna');
+      return {
+        ...base,
+        game: {
+          ...base.game,
+          drawCooldown,
+          game: { ...base.game.game, estrazione: 'creatore', settings },
+        },
+      };
+    };
+
+    test('the bar of the wait is the share of the total of the game', () => {
+      const { container } = renderWithProviders(<GameScreen />, { preloadedState: classic(6, { drawCooldownSeconds: 12 }) });
+
+      const bars = [...container.querySelectorAll('button span[aria-hidden="true"][style]')].map((el) => el.style.width);
+      expect(bars.length).toBeGreaterThan(0);
+      expect(bars.every((width) => width === '50%')).toBe(true);
+    });
+
+    test('a 429 starts the wait from the seconds left, and the message of the error is shown', async () => {
+      const tooSoon = Object.assign(new Error("Attendi 3 secondi prima di estrarre un'altra carta"), { status: 429, retryAfter: 3 });
+      gameService.drawCard.mockRejectedValue(tooSoon);
+      const { store } = renderWithProviders(<GameScreen />, { preloadedState: classic(0, { drawCooldownSeconds: 8 }) });
+
+      fireEvent.click(screen.getAllByRole('button', { name: /Estrai Carta/ })[0]);
+
+      await waitFor(() => expect(store.getState().game.drawCooldown).toBe(3));
+      expect(store.getState().ui.toasts.at(-1).message).toBe("Attendi 3 secondi prima di estrarre un'altra carta");
+      expect(screen.getAllByRole('button', { name: /Attendi [23]s/ })[0]).toBeDisabled();
+    });
+  });
+
+  describe('the time to choose the jolly card, from the settings of the game', () => {
+    beforeEach(() => {
+      window.localStorage.setItem('combocard.guida-letta', '1');
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      window.localStorage.clear();
+    });
+
+    // A pause that the clock says lasts 100 seconds: only the time of the game can end it earlier
+    const withLongPause = (settings) => {
+      const state = stateFor('anna');
+      state.game.game = {
+        ...state.game.game,
+        settings,
+        jollyInCorso: { playerId: 'carlo', name: 'Carlo', tipo: 'tris', scadenza: Date.now() + 100_000 },
+      };
+      return state;
+    };
+
+    test('the screen closes the pause when the time of the game is over, not before', () => {
+      const { store } = renderWithProviders(<GameScreen />, { preloadedState: withLongPause({ jollyHoldSeconds: 45 }) });
+
+      act(() => {
+        vi.advanceTimersByTime(44_900);
+      });
+      expect(store.getState().game.game.jollyInCorso).not.toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(200);
+      });
+      expect(store.getState().game.game.jollyInCorso).toBeNull();
+    });
+
+    test('without the time of the game the screen does not cut the pause: the moment of the server decides', () => {
+      const { store } = renderWithProviders(<GameScreen />, { preloadedState: withLongPause(undefined) });
+
+      act(() => {
+        vi.advanceTimersByTime(60_000);
+      });
+
+      expect(store.getState().game.game.jollyInCorso).not.toBeNull();
     });
   });
 });

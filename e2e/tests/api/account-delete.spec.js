@@ -8,7 +8,7 @@
  */
 
 import { test, expect, request as playwrightRequest } from '@playwright/test';
-import { PASSWORD, registerPlayer } from '../helpers/auth.js';
+import { PASSWORD, TERMS, registerPlayer, uniqueEmail } from '../helpers/auth.js';
 import { E2E_DATABASE_URL, promoteToAdmin } from '../helpers/admin.js';
 
 const API_URL = process.env.E2E_API_URL || 'http://localhost:3001';
@@ -31,23 +31,23 @@ test.describe('Deletion of one\'s own account', () => {
   test('with the password the account is gone: no login, no token, no refresh, and the name is free', async () => {
     const context = await playwrightRequest.newContext();
     const player = await registerPlayer(context, API_URL, 'Eliminato');
-    await context.post(`${API_URL}/api/players/${player.id}/buy-credits`, { headers: player.headers, data: { amount: 200 } });
+    await context.post(`${API_URL}/api/players/${player.id}/take-credits`, { headers: player.headers, data: { amount: 200 } });
 
     const response = await remove(context, player, { password: PASSWORD });
 
     expect(response.status()).toBe(200);
     expect((await response.json()).data).toEqual({ playerId: player.id, credits: 200 });
-    expect((await context.post(`${API_URL}/api/auth/login`, { data: { username: player.name, password: PASSWORD } })).status()).toBe(401);
+    expect((await context.post(`${API_URL}/api/auth/login`, { data: { username: player.name, password: PASSWORD, email: uniqueEmail(), ...TERMS } })).status()).toBe(401);
     expect((await context.get(`${API_URL}/api/players/${player.id}`, { headers: player.headers })).status()).toBe(401);
     expect((await context.post(`${API_URL}/api/auth/refresh`)).status()).toBe(200);
-    const again = await context.post(`${API_URL}/api/auth/register`, { data: { username: player.name, password: PASSWORD } });
+    const again = await context.post(`${API_URL}/api/auth/register`, { data: { username: player.name, password: PASSWORD, email: uniqueEmail(), ...TERMS } });
     expect(again.status()).toBe(201);
     await context.dispose();
   });
 
   test('a player who is in a game cannot, and can when they have left', async ({ request }) => {
     const player = await registerPlayer(request, API_URL, 'Giocatore');
-    await request.post(`${API_URL}/api/players/${player.id}/buy-credits`, { headers: player.headers, data: { amount: 500 } });
+    await request.post(`${API_URL}/api/players/${player.id}/take-credits`, { headers: player.headers, data: { amount: 500 } });
     const created = await request.post(`${API_URL}/api/games`, { headers: player.headers, data: { requiredCredits: 100, maxPlayers: 4 } });
     const { gameId } = (await created.json()).data;
     await request.post(`${API_URL}/api/games/${gameId}/join`, { headers: player.headers });

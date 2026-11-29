@@ -5,6 +5,7 @@
  */
 
 import { GAME_DEFAULTS, GAME_STATUS } from "../config/constants.js";
+import { settingsOfGame } from "./settings.service.js";
 
 /**
  * The game, still waiting or in progress, that a player is in. A player is in one game at a time:
@@ -228,6 +229,8 @@ export function gameViewFor(game, playerId) {
 
   return {
     ...visible,
+    // The settings the game plays by: a game saved before they existed gets the values of today
+    settings: settingsOfGame(game),
     // A choice that has run out of time is already over, whoever reads the game
     jollyInCorso: jollyInCorso && jollyInCorso.scadenza > Date.now() ? jollyInCorso : null,
     carteRimaste: mazzo.length,
@@ -319,7 +322,7 @@ export function autoClaimCollezioni(game, gameId, io, gameState) {
 /**
  * Credit a player with what they gained in a game since the last settlement.
  * Only the difference is applied, so credits changed outside this game
- * (a purchase, another game) are kept.
+ * (credits taken, another game) are kept.
  * @param {Object} gamePlayer - Player inside the game
  * @param {Object} player - Global player
  */

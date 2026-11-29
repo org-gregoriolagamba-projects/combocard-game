@@ -17,12 +17,14 @@ import cookieParser from "cookie-parser";
 import { Server as SocketIO } from "socket.io";
 
 import config, { assertAuthConfig } from "./config/index.js";
+import mailConfig, { assertMailConfig } from "./config/mail.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import { requestLogger } from "./middleware/requestLogger.js";
 import { apiLimiter } from "./middleware/rateLimiter.middleware.js";
 
 // Import routes
-import { adminRoutes, authRoutes, playerRoutes, gameRoutes, healthRoutes, meRoutes } from "./routes/index.js";
+import { adminRoutes, authRoutes, playerRoutes, gameRoutes, healthRoutes, meRoutes, settingsRoutes, statusRoutes } from "./routes/index.js";
+import { mountTestRoutes } from "./routes/test.routes.js";
 
 // Import socket handlers
 import { initializeSocketHandlers } from "./sockets/index.js";
@@ -30,6 +32,8 @@ import { riarmaTurni } from "./services/estrazione.service.js";
 
 // Import persistence
 import { initializePersistence } from "./db/index.js";
+import { loadSettings } from "./services/settings.service.js";
+import { loadNotices, armNoticeTimers } from "./services/notices.service.js";
 import { createMemoryStore } from "./db/store.js";
 
 // Import CORS utility
@@ -47,7 +51,7 @@ const gameState = {
 };
 
 // Replaced at startup by the store selected from the configuration
-let store = createMemoryStore();
+let store = createMemoryStore({ drawCooldownSeconds: config.drawCooldownSeconds });
 
 const corsOriginHandler = buildCorsOriginHandler(config.corsOrigin);
 
@@ -116,8 +120,12 @@ app.use("/api/health", healthRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/me", meRoutes);
+app.use("/api/settings", settingsRoutes);
+app.use("/api/status", statusRoutes);
 app.use("/api/players", playerRoutes);
 app.use("/api/games", gameRoutes);
+// The outbox of the end-to-end tests: only with MAIL_PROVIDER=memory
+mountTestRoutes(app, mailConfig.provider);
 
 // Legacy route support (for backward compatibility)
 app.use("/api/player", playerRoutes);
@@ -157,6 +165,10 @@ initializeSocketHandlers(io, gameState, () => store);
 const startServer = async () => {
   try {
     assertAuthConfig();
+    assertMailConfig();
+    if (mailConfig.provider === "memory") {
+      console.warn("⚠️ MAIL_PROVIDER=memory: the codes sent by e-mail can be read by anyone through /api/test/outbox. Only for the end-to-end tests.");
+    }
   } catch (err) {
     console.error(`❌ Invalid configuration: ${err.message}`);
     process.exit(1);
@@ -164,6 +176,10 @@ const startServer = async () => {
 
   try {
     store = await initializePersistence(gameState);
+    await loadSettings(store, gameState);
+    await loadNotices(store, gameState);
+    // The codes that expired long ago are of no use to anybody
+    await store.deleteExpiredEmailCodes();
   } catch (err) {
     console.error(`❌ Could not initialize the database: ${err.message}`);
     process.exit(1);
@@ -171,6 +187,9 @@ const startServer = async () => {
 
   // The games drawn by turns that were in progress get their timers back
   riarmaTurni(gameState, io, () => store);
+
+  // The announcement that was saved with a start or an end in the future gets its timer back
+  armNoticeTimers(gameState, io);
 
   server.listen(config.port, () => {
     console.log(`🎴 COMBOCARD Server running in ${config.nodeEnv} mode on port ${config.port}`);

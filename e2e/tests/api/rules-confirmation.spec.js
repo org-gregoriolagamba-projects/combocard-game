@@ -12,7 +12,7 @@ import { registerPlayer } from '../helpers/auth.js';
 const API_URL = process.env.E2E_API_URL || 'http://localhost:3001';
 
 async function fund(request, player) {
-  await request.post(`${API_URL}/api/players/${player.id}/buy-credits`, {
+  await request.post(`${API_URL}/api/players/${player.id}/take-credits`, {
     headers: player.headers,
     data: { amount: 500 },
   });

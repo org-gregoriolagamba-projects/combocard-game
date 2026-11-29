@@ -17,7 +17,7 @@ import {
   startJollyChoice,
   cancelJollyChoice,
 } from '../../src/controllers/game.controller.js';
-import { registerPlayer, buyCredits, acceptRules } from '../../src/services/player.service.js';
+import { registerPlayer, takeCredits, acceptRules } from '../../src/services/player.service.js';
 import { createMemoryStore } from '../../src/db/store.js';
 import { GAME_DEFAULTS } from '../../src/config/constants.js';
 
@@ -78,8 +78,8 @@ describe('jolly hold: no draws while a player chooses the jolly card', () => {
     carlo = registerPlayer(gameState, 'Carlo');
     acceptRules(gameState, anna.id);
     acceptRules(gameState, carlo.id);
-    buyCredits(gameState, anna.id, 500);
-    buyCredits(gameState, carlo.id, 500);
+    takeCredits(gameState, anna.id, 500);
+    takeCredits(gameState, carlo.id, 500);
     emitted = [];
     const roomFor = (room) => ({
       emit: (event, data) => emitted.push({ room, event, data: JSON.parse(JSON.stringify(data)) }),

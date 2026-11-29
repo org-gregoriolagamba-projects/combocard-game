@@ -234,6 +234,9 @@ JWT_SECRET=<generated value>
 DATABASE_URL=postgresql://combocard:<strong-password>@localhost:5432/combocard
 CORS_ORIGIN=https://game.example.com
 TRUST_PROXY=1
+MAIL_PROVIDER=resend
+RESEND_API_KEY=<API key of Resend, only to send>
+MAIL_FROM=ComboCard <no-reply@game.example.com>
 ```
 
 ```bash
@@ -245,6 +248,7 @@ chmod 600 backend/.env
 | `CORS_ORIGIN` | Without it, the server refuses requests coming from your own site |
 | `TRUST_PROXY=1` | Without it, every user appears to have the IP of Nginx and they all share the same request and login attempt limits |
 | `COOKIE_SECURE` | Not needed: it is already on in production |
+| `MAIL_PROVIDER`, `RESEND_API_KEY`, `MAIL_FROM` | The server **does not start** in production without them: every new account is asked for an e-mail and gets a code by mail. See [E-mail](#e-mail-resend) |
 
 Migrations run automatically at startup.
 
@@ -383,10 +387,32 @@ No route makes an admin: it is done from the terminal of the server, after the f
 
 The same command is the way out if no admin is left, and `--demote` makes an admin a player again (the last admin cannot be demoted). Every change is written in the audit log as done by the system. The script needs a shell on the server, or a one-off command of the hosting platform, with the production `DATABASE_URL`: there is no other way to create an admin. If the server has not been restarted since the update, run `npm run db:migrate` first. Details in [AUTH.md](AUTH.md).
 
+### E-mail (Resend)
+
+The server sends one kind of message: the code of 6 digits that verifies the e-mail of an account and the one that recovers a forgotten password. It sends it with [Resend](https://resend.com) over HTTPS, because Render and many hosts block the SMTP ports.
+
+1. Create an account on Resend, **add your domain** and choose a region (the region decides where the messages are sent from, **not** where Resend keeps its data: account data, metadata and logs stay in the United States, as the privacy notice says).
+2. Copy the DNS records that Resend shows for the domain (DKIM and the others) into the DNS of the domain, **as they are shown**. On Cloudflare create them as "DNS only" (grey cloud). Do not touch the `MX` records of the mailbox: they are the ones of OVHcloud and the mail of the domain depends on them. If Resend asks for an `SPF` record on the main domain, **join** it to the one that already exists (`include:` of both): a domain can have only one. Add a `DMARC` record too, for example `v=DMARC1; p=none; rua=mailto:privacy@combocard.it`, and look at the reports before you tighten it.
+3. Wait until Resend says the domain is verified, then create an API key with only the permission to send.
+4. Set `MAIL_PROVIDER=resend`, `RESEND_API_KEY` and `MAIL_FROM` (an address of the verified domain, for example `ComboCard <no-reply@game.example.com>`) in `backend/.env`.
+5. Register a test account with an address you read and check that the code arrives (also in the junk folder): if it does not, the player can ask for another one after 60 seconds, and the server writes `Could not send the verification code of player …` (or `… password recovery code …`) in the log (never the address).
+
+For a rehearsal on a real server **without** Resend, `MAIL_PROVIDER=console` with `MAIL_ALLOW_CONSOLE=true` writes the messages in the log of the server: the codes are readable by whoever reads the log, so use it only for a short test. **Never** `MAIL_PROVIDER=memory` with `MAIL_ALLOW_MEMORY=true`: it is for the end-to-end tests and shows every code at `/api/test/outbox` to anybody.
+
+The free plan of Resend (3,000 messages a month, 100 a day) is enough for the verification codes of a small game: when the limit is reached the registration still works, with `codeSent: false`, and the players ask for the code again later.
+
+### Maintenance and announcements
+
+An admin turns the maintenance on from the Amministrazione screen, tab "Avvisi" (or `PUT /api/admin/maintenance`), with the message the players read and, if wanted, the time it should end (only an information: the admin turns it off). While it is on, nobody new registers and nobody creates, joins or starts a game; the games already in progress finish, the registered players can still log in and an admin works as always. A visitor sees a maintenance screen. To warn the players beforehand, publish an announcement first (same tab, or `PUT /api/admin/announcement`): it shows as a banner to everybody who is connected and to who comes in. `GET /api/health` tells `maintenance: true/false`, and `GET /api/status` is public. A full game that was waiting starts by itself when the maintenance is turned off.
+
 ### Before Opening to the Public
 
+- **Legal texts:** the privacy notice and the terms of use show "[da indicare]" for what is not set yet. The e-mail of the app (`email` in `frontend/src/config/contatti.js`, `info@combocard.it`) and the one for the privacy (`emailPrivacy` in `frontend/src/config/legale.js`, `privacy@combocard.it`) are set, and so are the providers (`fornitori`: Render, Neon, Cloudflare and OVHcloud, with country, role and where the data is) and how long Render keeps the server logs (`conservazioneLog`, 7 days). What Cloudflare keeps (`conservazioneCloudflare`: no log of the requests, free plan, none switched on) and how long Neon keeps the history of the database for the restore (`conservazioneBackup`: 6 hours, free plan) are set too: if the plan or the settings change, change them. The day the texts come into force is set too (`vigenteDal` in `legale.js`, 28 November 2026): if the site is published later, change it, then build the frontend again. When the app starts to send e-mails (#44) add Resend to `fornitori` and update the notice. `node .claude/skills/controllo-documentazione-release/scripts/check-docs.mjs --release` stops the release while one is missing. The texts do not replace a legal opinion: have them reviewed.
+- **Compliance documents:** the register of the processing ([REGISTRO_TRATTAMENTI.md](REGISTRO_TRATTAMENTI.md)) and the procedure for the requests of the users and of the authorities ([RICHIESTE_UTENTI.md](RICHIESTE_UTENTI.md)). Before publishing, check that the data processing agreement of each provider is **active and saved** (Render, Neon, Cloudflare, Resend, OVHcloud), confirm the criteria of the yearly review and read the terms of Neon. Once a year, by 28 November, do the review that the register describes (the privacy notice promises it).
+- **Players already registered:** at the first access after the update they see a screen to accept the terms of use before they can create or join a game or take credits; a game in progress is not interrupted.
 - **Free credits:** the cash desk adds credits without any payment, which is fine only as long as they have no real value.
-- **Forgotten passwords:** there is no way to recover them yet.
+- **E-mail:** `MAIL_PROVIDER=resend` with the key and the sender (see [E-mail](#e-mail-resend)), the domain verified on Resend and a test registration that received its code. **Resend** is among the providers of the privacy notice (outside the European Economic Area), and the terms have a new version, so who is already registered accepts again.
+- **Forgotten passwords:** a player with a verified e-mail recovers the password from the login ("Password dimenticata?", with a code sent by e-mail: see [AUTH.md](AUTH.md)). Without a verified address the player still depends on an admin, who resets it with a temporary password. Do the whole recovery on the real site before opening it (right after the test registration).
 
 ---
 
@@ -589,9 +615,17 @@ DATABASE_POOL_MAX=10
 RATE_LIMIT_WINDOW_MS=900000
 RATE_LIMIT_MAX_REQUESTS=3000
 
-# Logging
-LOG_LEVEL=info
+# Game (the values in backend/.env.example are the defaults)
+# Seconds between two draws. With PostgreSQL the wait is a game setting that an admin changes
+# (default 8): this variable only gives the first value when the server runs without a database
+DRAW_COOLDOWN_SECONDS=8
+# Seconds a player has to draw when the game is played by turns; then the card is drawn
+# by itself and the player gets a yellow card (the second time, a red one)
+DRAW_TURN_SECONDS=60
+# Share of the pot for each collection: PRIZE_TRIS, PRIZE_SEQUENZA, PRIZE_SCOPA, PRIZE_NAPOLA, PRIZE_COMBOCARD_REALE
 ```
+
+Run **one instance** of the server: the games in progress and the timers of the turns live in its memory (the database keeps the state, and after a restart the timers are armed again for the games in progress), so two instances would not share them.
 
 ### Frontend (`frontend/.env`)
 
@@ -611,9 +645,6 @@ VITE_BACKEND_URL=http://localhost:3001
 # Test URLs
 E2E_BASE_URL=http://localhost:3000
 E2E_API_URL=http://localhost:3001
-
-# Test User
-E2E_TEST_USER_NAME=TestPlayer
 ```
 
 ---

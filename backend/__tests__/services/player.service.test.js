@@ -7,8 +7,10 @@
 import { jest } from '@jest/globals';
 import {
   registerPlayer,
+  toPlayerView,
+  acceptTerms,
   getPlayer,
-  buyCredits,
+  takeCredits,
   getAllPlayers,
 } from '../../src/services/player.service.js';
 
@@ -39,11 +41,54 @@ describe('Player Service', () => {
       expect(() => registerPlayer(gameState, null)).toThrow();
     });
 
+    test('a registration carries the acceptance of the current terms', () => {
+      const player = registerPlayer(gameState, 'Anna');
+
+      expect(player.terminiVersione).toBe('2026-2');
+      expect(new Date(player.terminiAccettatiIl).toString()).not.toBe('Invalid Date');
+    });
+
+    test('with termsVersion null the player has not accepted anything', () => {
+      const player = registerPlayer(gameState, 'Anna', { termsVersion: null });
+
+      expect(player.terminiVersione).toBeNull();
+      expect(player.terminiAccettatiIl).toBeNull();
+    });
+
     test('should store player in gameState', () => {
       const player = registerPlayer(gameState, 'StoredPlayer');
 
       expect(gameState.players[player.id]).toBeDefined();
       expect(gameState.players[player.id].name).toBe('StoredPlayer');
+    });
+  });
+
+  describe('toPlayerView', () => {
+    test.each([['2026-2', false], [null, true], ['2025-1', true]])(
+      'a player with version %j has terminiDaAccettare %j',
+      (terminiVersione, expected) => {
+        expect(toPlayerView({ id: 'p1', terminiVersione }).terminiDaAccettare).toBe(expected);
+      },
+    );
+
+    test('keeps the other fields and does not change the player', () => {
+      const player = { id: 'p1', name: 'Anna', terminiVersione: null };
+
+      expect(toPlayerView(player)).toMatchObject({ id: 'p1', name: 'Anna' });
+      expect(player).not.toHaveProperty('terminiDaAccettare');
+    });
+  });
+
+  describe('acceptTerms', () => {
+    test('writes the date and the version once; a repetition keeps the first date', () => {
+      const player = registerPlayer(gameState, 'Anna', { termsVersion: null });
+
+      acceptTerms(gameState, player.id, '2026-2');
+      const first = player.terminiAccettatiIl;
+      acceptTerms(gameState, player.id, '2026-2');
+
+      expect(player.terminiVersione).toBe('2026-2');
+      expect(player.terminiAccettatiIl).toBe(first);
     });
   });
 
@@ -62,22 +107,22 @@ describe('Player Service', () => {
     });
   });
 
-  describe('buyCredits', () => {
+  describe('takeCredits', () => {
     test('should add credits to player balance', () => {
       const registered = registerPlayer(gameState, 'Buyer');
       const playerId = registered.id;
 
-      const player = buyCredits(gameState, playerId, 500);
+      const player = takeCredits(gameState, playerId, 500);
 
       expect(player.credits).toBe(500);
     });
 
-    test('should handle multiple purchases', () => {
-      const registered = registerPlayer(gameState, 'MultiPurchase');
+    test('should handle taking credits several times', () => {
+      const registered = registerPlayer(gameState, 'MultiTake');
       const playerId = registered.id;
 
-      buyCredits(gameState, playerId, 100);
-      const player = buyCredits(gameState, playerId, 200);
+      takeCredits(gameState, playerId, 100);
+      const player = takeCredits(gameState, playerId, 200);
 
       expect(player.credits).toBe(300);
     });
@@ -86,14 +131,14 @@ describe('Player Service', () => {
       const registered = registerPlayer(gameState, 'NegativeTest');
       const playerId = registered.id;
 
-      expect(() => buyCredits(gameState, playerId, -50)).toThrow();
+      expect(() => takeCredits(gameState, playerId, -50)).toThrow();
     });
 
     test('should reject zero amount', () => {
       const registered = registerPlayer(gameState, 'ZeroTest');
       const playerId = registered.id;
 
-      expect(() => buyCredits(gameState, playerId, 0)).toThrow();
+      expect(() => takeCredits(gameState, playerId, 0)).toThrow();
     });
   });
 
@@ -116,7 +161,7 @@ describe('Player Service', () => {
 
     test('should include player details', () => {
       const registered = registerPlayer(gameState, 'DetailPlayer');
-      buyCredits(gameState, registered.id, 1000);
+      takeCredits(gameState, registered.id, 1000);
 
       const players = getAllPlayers(gameState);
 

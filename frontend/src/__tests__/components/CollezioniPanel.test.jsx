@@ -85,7 +85,7 @@ describe('CollezioniPanel', () => {
     game.collezioni.tris = { vinto: true, vincitore: 'anna' };
     renderPanel({ game });
 
-    expect(row('tris')).toHaveTextContent('Vinta da Anna');
+    expect(row('tris')).toHaveTextContent('Ottenuta da Anna');
     expect(screen.queryByRole('button', { name: 'Usa il Jolly per TRIS' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Usa il Jolly per SEQUENZA' })).toBeInTheDocument();
   });
@@ -95,7 +95,7 @@ describe('CollezioniPanel', () => {
     game.collezioni.scopa = { vinto: true, vincitore: ['anna', 'carlo'] };
     renderPanel({ game });
 
-    expect(row('scopa')).toHaveTextContent('Vinta da Anna, Carlo');
+    expect(row('scopa')).toHaveTextContent('Ottenuta da Anna, Carlo');
   });
 
   test('a winner who left the game is still acknowledged', () => {
@@ -103,7 +103,7 @@ describe('CollezioniPanel', () => {
     game.collezioni.napola = { vinto: true, vincitore: 'sconosciuto' };
     renderPanel({ game });
 
-    expect(row('napola')).toHaveTextContent('Vinta da un giocatore');
+    expect(row('napola')).toHaveTextContent('Ottenuta da un giocatore');
   });
 
   test('once the jolly is used there are no jolly buttons, and the panel says so', () => {
@@ -181,5 +181,14 @@ describe('CollezioniPanel', () => {
 
     expect(screen.getByText(/una sola carta/)).toBeInTheDocument();
     expect(screen.getByText(/Scopa: la carta cambia seme e tiene il valore/)).toBeInTheDocument();
+  });
+
+  test('the rules under the collections use the settings of the game', () => {
+    renderPanel({ game: { ...baseGame(), settings: { minPlayers: 2, maxPlayers: 6, drawCooldownSeconds: 12 } } });
+
+    fireEvent.click(screen.getByRole('button', { name: /Come si gioca/ }));
+
+    expect(screen.getByText(/Si gioca da 2 a 6\./)).toBeInTheDocument();
+    expect(screen.getByText(/Estrae una carta alla volta/)).toHaveTextContent('almeno 12 secondi');
   });
 });

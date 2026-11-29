@@ -22,6 +22,7 @@ import {
 import { setScreen, addToast, setVittoriaRecente } from "../store/slices/uiSlice";
 import { updateCredits, clearPlayer } from "../store/slices/playerSlice";
 import { setAccessToken } from "../services/api";
+import { fetchStatus, setAnnouncement, setMaintenance } from "../store/slices/noticeSlice";
 import { suona, setPartitaConSuoni } from "../services/soundService";
 
 /**
@@ -72,13 +73,32 @@ export function useSocket() {
       if (currentGameId) {
         socketService.joinGame(currentGameId);
       }
+      // What was published while the socket was down is read again
+      dispatch(fetchStatus());
     };
     socket.on("connect", handleConnect);
 
+    // The announcement and the maintenance mode, told to everybody; a message without the field is not
+    // an order to clear them
+    const handleAvviso = (payload) => {
+      if (payload && "announcement" in payload) {
+        dispatch(setAnnouncement(payload.announcement));
+      }
+    };
+    const handleManutenzione = (payload) => {
+      if (payload && "maintenance" in payload) {
+        dispatch(setMaintenance(payload.maintenance));
+      }
+    };
+    socket.on("avviso", handleAvviso);
+    socket.on("manutenzione", handleManutenzione);
+
     return () => {
       socket.off("connect", handleConnect);
+      socket.off("avviso", handleAvviso);
+      socket.off("manutenzione", handleManutenzione);
     };
-  }, [playerId, mustChangePassword, currentGameId]);
+  }, [playerId, mustChangePassword, currentGameId, dispatch]);
 
   // Join game room when gameId changes
   useEffect(() => {
@@ -148,12 +168,12 @@ export function useSocket() {
       let message;
       if (iHaveWon) {
         message = divided
-          ? `Hai vinto ${nome} insieme ad altri: +${ammontare} crediti`
-          : `Hai vinto ${nome}: +${ammontare} crediti`;
+          ? `Hai ottenuto ${nome} insieme ad altri: +${ammontare} crediti`
+          : `Hai ottenuto ${nome}: +${ammontare} crediti`;
       } else {
         message = divided
-          ? `${nome} vinta da ${winnerNames}: ${ammontare} crediti ciascuno`
-          : `${vincitore.name} ha vinto ${nome}: ${ammontare} crediti`;
+          ? `${nome} ottenuta da ${winnerNames}: ${ammontare} crediti ciascuno`
+          : `${vincitore.name} ha ottenuto ${nome}: ${ammontare} crediti`;
       }
 
       // The combocard reale ends the game, and the sound of the end says it

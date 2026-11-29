@@ -17,6 +17,8 @@ import {
   settleGamePlayer,
 } from "../services/game.service.js";
 import { trovaMiglioreConversioneJolly } from "../services/jolly.service.js";
+import { assertTermsAccepted } from "../services/player.service.js";
+import { assertNotInMaintenance, isMaintenance } from "../services/notices.service.js";
 import {
   CREDIT_MOVEMENT,
   trackCredits,
@@ -24,6 +26,7 @@ import {
   deleteGameSafely,
 } from "../services/persistence.service.js";
 import { SEMI_EMOJI, VALORI_NUM, GAME_DEFAULTS, GAME_STATUS } from "../config/constants.js";
+import { currentSettings, settingsOfGame } from "../services/settings.service.js";
 import {
   cambiaEstrattore,
   eseguiEstrazione,
@@ -32,6 +35,7 @@ import {
   sospendiTurno,
   usaTurni,
   verificaAttesa,
+  verificaEImpostaAttesaClassica,
   verificaTurno,
 } from "../services/estrazione.service.js";
 import { playerRoom } from "../sockets/index.js";
@@ -59,7 +63,7 @@ export const getLobby = asyncHandler(async (req, res) => {
       id: g.id,
       requiredCredits: g.requiredCredits,
       playerCount: g.players.length,
-      maxPlayers: g.maxPlayers || GAME_DEFAULTS.MAX_PLAYERS,
+      maxPlayers: g.maxPlayers || settingsOfGame(g).maxPlayers,
       creatorName: g.players[0]?.name || "Unknown",
     }));
 
@@ -89,11 +93,19 @@ export const createGame = asyncHandler(async (req, res) => {
     throw new AppError("Player not found", 404);
   }
 
+  assertNotInMaintenance(req.gameState, req.auth.role);
+  assertTermsAccepted(player);
+
   if (activeGameOf(req.gameState, playerId)) {
     throw new AppError("You are already in another game", 400);
   }
 
-  const credits = requiredCredits || GAME_DEFAULTS.REQUIRED_CREDITS;
+  const settings = currentSettings(req.gameState);
+  if (maxPlayers !== undefined && (maxPlayers < settings.minPlayers || maxPlayers > settings.maxPlayers)) {
+    throw new AppError(`maxPlayers must be from ${settings.minPlayers} to ${settings.maxPlayers}`, 400);
+  }
+
+  const credits = requiredCredits ?? settings.requiredCredits;
   if (player.credits < credits) {
     throw new AppError("Insufficient credits", 400);
   }
@@ -109,7 +121,9 @@ export const createGame = asyncHandler(async (req, res) => {
     soundsEnabled: soundsEnabled ?? true,
     // Who draws: the creator (classic) or every player in turn
     estrazione: estrazione ?? "creatore",
-    maxPlayers: maxPlayers || GAME_DEFAULTS.MAX_PLAYERS,
+    maxPlayers: maxPlayers ?? settings.maxPlayers,
+    // The settings the game is played by: a later change of the admin does not reach it
+    settings: { ...settings },
     status: GAME_STATUS.WAITING,
     mazzo: [],
     carteEstratte: [],
@@ -184,6 +198,11 @@ export const joinGame = asyncHandler(async (req, res) => {
     throw new AppError("Already in game", 400);
   }
 
+  // Who is already in the game is not interrupted (the answers above); a new player waits for the end
+  // of the maintenance, if there is one, and accepts the terms first
+  assertNotInMaintenance(req.gameState, req.auth.role);
+  assertTermsAccepted(player);
+
   if (activeGameOf(req.gameState, playerId)) {
     throw new AppError("You are already in another game", 400);
   }
@@ -249,13 +268,17 @@ export const startGame = asyncHandler(async (req, res) => {
     throw new AppError("Only the game creator can start the game", 403);
   }
 
+  // A game that has not started waits for the end of the maintenance
+  assertNotInMaintenance(req.gameState, req.auth.role);
+
   // Starting twice would charge the entry fee twice
   if (game.status !== GAME_STATUS.WAITING) {
     throw new AppError("Game already started", 400);
   }
 
-  if (game.players.length < GAME_DEFAULTS.MIN_PLAYERS) {
-    throw new AppError(`At least ${GAME_DEFAULTS.MIN_PLAYERS} players required`, 400);
+  const { minPlayers } = settingsOfGame(game);
+  if (game.players.length < minPlayers) {
+    throw new AppError(`At least ${minPlayers} players required`, 400);
   }
 
   // Everyone must know how the game works before it starts
@@ -363,6 +386,8 @@ export const drawCard = asyncHandler(async (req, res) => {
 
   if (usaTurni(game)) {
     verificaAttesa(game);
+  } else {
+    verificaEImpostaAttesaClassica(game);
   }
 
   const cartaEstratta = await eseguiEstrazione(game, gameId, {
@@ -480,7 +505,8 @@ export const startJollyChoice = asyncHandler(async (req, res) => {
     return;
   }
 
-  if ((player.jollyDichiarazioni ?? 0) >= GAME_DEFAULTS.JOLLY_MAX_DECLARATIONS) {
+  const { jollyMaxDeclarations, jollyHoldSeconds } = settingsOfGame(game);
+  if ((player.jollyDichiarazioni ?? 0) >= jollyMaxDeclarations) {
     throw new AppError("Too many jolly declarations in this game", 429);
   }
   player.jollyDichiarazioni = (player.jollyDichiarazioni ?? 0) + 1;
@@ -489,7 +515,7 @@ export const startJollyChoice = asyncHandler(async (req, res) => {
     playerId,
     name: player.name,
     tipo,
-    scadenza: Date.now() + GAME_DEFAULTS.JOLLY_HOLD_MS,
+    scadenza: Date.now() + jollyHoldSeconds * 1000,
   };
 
   req.io.to(gameId).emit("jollyInCorso", game.jollyInCorso);
@@ -696,11 +722,30 @@ export function applyRulesConfirmation(gameState, io, store, player) {
 }
 
 /**
+ * The maintenance is over: the games that were full and waiting start, as if the last player had just joined
+ * @param {Object} gameState - Global game state
+ * @param {Object} io - Socket.IO server
+ * @param {Object} store - Persistence store
+ */
+export function resumeWaitingGames(gameState, io, store) {
+  for (const game of Object.values(gameState.games)) {
+    if (game.status === GAME_STATUS.WAITING && game.players.length === game.maxPlayers) {
+      setTimeout(() => autoStartGame(game, game.id, io, gameState, store), 100);
+    }
+  }
+}
+
+/**
  * Helper function to auto-start a game when max players reached
  */
 async function autoStartGame(game, gameId, io, gameState, store) {
   // The creator may have started the game in the meantime
   if (game.status !== GAME_STATUS.WAITING) {
+    return;
+  }
+
+  // In maintenance nothing new starts: the game waits, and resumeWaitingGames starts it when it ends
+  if (isMaintenance(gameState)) {
     return;
   }
 

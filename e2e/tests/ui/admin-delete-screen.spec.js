@@ -70,7 +70,7 @@ test.describe('Admin screen: deletion of an account @admin', () => {
   test('a user who is in a game is explained in the dialog, and stays', async ({ page, request }) => {
     const admin = await registerAdmin(request, API_URL);
     const player = await registerPlayer(request, API_URL, 'Giocatore');
-    await request.post(`${API_URL}/api/players/${player.id}/buy-credits`, { headers: player.headers, data: { amount: 500 } });
+    await request.post(`${API_URL}/api/players/${player.id}/take-credits`, { headers: player.headers, data: { amount: 500 } });
     const created = await request.post(`${API_URL}/api/games`, { headers: player.headers, data: { requiredCredits: 100, maxPlayers: 4 } });
     await request.post(`${API_URL}/api/games/${(await created.json()).data.gameId}/join`, { headers: player.headers });
 

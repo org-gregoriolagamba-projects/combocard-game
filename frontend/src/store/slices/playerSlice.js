@@ -11,9 +11,9 @@ import * as playerService from "../../services/playerService";
 // Async thunks
 export const registerAccount = createAsyncThunk(
   "player/register",
-  async ({ username, password }, { rejectWithValue }) => {
+  async ({ username, password, email }, { rejectWithValue }) => {
     try {
-      return await authService.register(username, password);
+      return await authService.register(username, password, email);
     } catch (error) {
       return rejectWithValue(error.message);
     }
@@ -48,6 +48,33 @@ export const restoreSession = createAsyncThunk(
   async () => authService.restoreSession()
 );
 
+// The three thunks of the e-mail reject with { message, status, retryAfter }: a dialog needs to know how long to wait
+const rejectionOf = (error) => ({ message: error.message, status: error.status, retryAfter: error.retryAfter });
+
+export const setEmail = createAsyncThunk("player/setEmail", async ({ email, password }, { rejectWithValue }) => {
+  try {
+    return await authService.setEmail(email, password);
+  } catch (error) {
+    return rejectWithValue(rejectionOf(error));
+  }
+});
+
+export const requestEmailCode = createAsyncThunk("player/requestEmailCode", async (_, { rejectWithValue }) => {
+  try {
+    return await authService.requestEmailCode();
+  } catch (error) {
+    return rejectWithValue(rejectionOf(error));
+  }
+});
+
+export const verifyEmail = createAsyncThunk("player/verifyEmail", async (code, { rejectWithValue }) => {
+  try {
+    return await authService.verifyEmail(code);
+  } catch (error) {
+    return rejectWithValue(rejectionOf(error));
+  }
+});
+
 export const logout = createAsyncThunk(
   "player/logout",
   async () => authService.logout()
@@ -76,11 +103,22 @@ export const acceptRules = createAsyncThunk(
   }
 );
 
-export const buyCredits = createAsyncThunk(
-  "player/buyCredits",
+export const acceptTerms = createAsyncThunk(
+  "player/acceptTerms",
+  async (playerId, { rejectWithValue }) => {
+    try {
+      return await playerService.acceptTerms(playerId);
+    } catch (error) {
+      return rejectWithValue(error.message);
+    }
+  }
+);
+
+export const takeCredits = createAsyncThunk(
+  "player/takeCredits",
   async ({ playerId, amount }, { rejectWithValue }) => {
     try {
-      const result = await playerService.buyCredits(playerId, amount);
+      const result = await playerService.takeCredits(playerId, amount);
       return result;
     } catch (error) {
       return rejectWithValue(error.message);
@@ -95,6 +133,8 @@ const initialState = {
   currentGameId: null,
   // When the player confirmed that they read the rules; null until then (the game asks for it)
   regoleAccettateIl: null,
+  // The server says the player has not accepted the current terms of use: the app asks first
+  terminiDaAccettare: false,
   isLoading: false,
   error: null,
   // False until the first check for an existing session has finished
@@ -103,9 +143,21 @@ const initialState = {
   role: "player",
   // An admin reset the password: until the player chooses their own, the server accepts nothing else
   mustChangePassword: false,
+  // The address of the player and whether it is verified: { address, verified }, or null if they have none
+  email: null,
 };
 
-const applyPlayer = (state, player, role = player.role, mustChangePassword = player.mustChangePassword === true) => {
+// What is kept of the e-mail the server sends: not the flag that says whether a code left with that request
+const toEmailState = (email) => (email ? { address: email.address, verified: Boolean(email.verified) } : null);
+
+const applyPlayer = (
+  state,
+  player,
+  role = player.role,
+  mustChangePassword = player.mustChangePassword === true,
+  email = player.email,
+) => {
+  state.email = toEmailState(email);
   state.role = role ?? "player";
   state.mustChangePassword = mustChangePassword;
   state.id = player.id;
@@ -113,6 +165,7 @@ const applyPlayer = (state, player, role = player.role, mustChangePassword = pla
   state.credits = player.credits;
   state.currentGameId = player.currentGameId;
   state.regoleAccettateIl = player.regoleAccettateIl ?? null;
+  state.terminiDaAccettare = player.terminiDaAccettare === true;
 };
 
 const noSession = { ...initialState, sessionChecked: true };
@@ -147,7 +200,7 @@ const playerSlice = createSlice({
       })
       .addCase(registerAccount.fulfilled, (state, action) => {
         state.isLoading = false;
-        applyPlayer(state, action.payload.player, action.payload.role, action.payload.mustChangePassword === true);
+        applyPlayer(state, action.payload.player, action.payload.role, action.payload.mustChangePassword === true, action.payload.email);
       })
       .addCase(registerAccount.rejected, (state, action) => {
         state.isLoading = false;
@@ -159,11 +212,21 @@ const playerSlice = createSlice({
       })
       .addCase(login.fulfilled, (state, action) => {
         state.isLoading = false;
-        applyPlayer(state, action.payload.player, action.payload.role, action.payload.mustChangePassword === true);
+        applyPlayer(state, action.payload.player, action.payload.role, action.payload.mustChangePassword === true, action.payload.email);
       })
       // The new password: the session that comes back is the one of the player, free to play
       .addCase(changePassword.fulfilled, (state, action) => {
-        applyPlayer(state, action.payload.player, action.payload.role, false);
+        applyPlayer(state, action.payload.player, action.payload.role, false, action.payload.email);
+      })
+      // The e-mail: the server answers with the state of the address after each step
+      .addCase(setEmail.fulfilled, (state, action) => {
+        state.email = toEmailState(action.payload);
+      })
+      .addCase(requestEmailCode.fulfilled, (state, action) => {
+        state.email = toEmailState(action.payload);
+      })
+      .addCase(verifyEmail.fulfilled, (state, action) => {
+        state.email = toEmailState(action.payload);
       })
       .addCase(login.rejected, (state, action) => {
         state.isLoading = false;
@@ -211,15 +274,28 @@ const playerSlice = createSlice({
         state.isLoading = false;
         state.error = action.payload;
       })
-      // Buy credits
-      .addCase(buyCredits.pending, (state) => {
+      // Acceptance of the terms of use
+      .addCase(acceptTerms.pending, (state) => {
+        state.isLoading = true;
+        state.error = null;
+      })
+      .addCase(acceptTerms.fulfilled, (state) => {
+        state.isLoading = false;
+        state.terminiDaAccettare = false;
+      })
+      .addCase(acceptTerms.rejected, (state, action) => {
+        state.isLoading = false;
+        state.error = action.payload;
+      })
+      // Take credits
+      .addCase(takeCredits.pending, (state) => {
         state.isLoading = true;
       })
-      .addCase(buyCredits.fulfilled, (state, action) => {
+      .addCase(takeCredits.fulfilled, (state, action) => {
         state.isLoading = false;
         state.credits = action.payload.credits;
       })
-      .addCase(buyCredits.rejected, (state, action) => {
+      .addCase(takeCredits.rejected, (state, action) => {
         state.isLoading = false;
         state.error = action.payload;
       });

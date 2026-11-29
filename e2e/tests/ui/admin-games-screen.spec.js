@@ -27,7 +27,7 @@ async function startedGame(request) {
   const creator = await registerPlayer(request, API_URL, 'Creatore');
   const guest = await registerPlayer(request, API_URL, 'Ospite');
   for (const player of [creator, guest]) {
-    await request.post(`${API_URL}/api/players/${player.id}/buy-credits`, { headers: player.headers, data: { amount: 500 } });
+    await request.post(`${API_URL}/api/players/${player.id}/take-credits`, { headers: player.headers, data: { amount: 500 } });
   }
   const created = await request.post(`${API_URL}/api/games`, { headers: creator.headers, data: { requiredCredits: 100, maxPlayers: 4 } });
   const { gameId } = (await created.json()).data;
@@ -92,7 +92,7 @@ test.describe('Admin screen: games and statistics @admin', () => {
     await openTab(page, admin, 'Statistiche');
 
     await expect(page.getByText('Utenti registrati')).toBeVisible();
-    await expect(page.getByText('Partite in corso').locator('..').locator('dd')).not.toHaveText('0');
+    await expect(page.getByText('Partite in corso', { exact: true }).locator('..').locator('dd')).not.toHaveText('0');
   });
 
   for (const [width, height] of [[390, 844], [320, 640], [180, 370]]) {

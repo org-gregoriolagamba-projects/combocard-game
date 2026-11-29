@@ -49,17 +49,17 @@ const game = (status = 'waiting') => ({
 });
 
 describe('createPostgresStore', () => {
-  test('recordPurchase updates the balance and the ledger in one transaction', async () => {
+  test('recordCreditsTaken updates the balance and the ledger in one transaction', async () => {
     const pool = createFakePool();
-    await createPostgresStore(pool).recordPurchase('p1', 100);
+    await createPostgresStore(pool).recordCreditsTaken('p1', 100);
 
     expect(statements(pool)).toEqual(['BEGIN', 'UPDATE players', 'INSERT INTO', 'COMMIT']);
     expect(pool.log[1].params).toEqual(['p1', 100]);
-    expect(pool.log[2].params).toEqual(['p1', null, 'purchase', 100, '100']);
+    expect(pool.log[2].params).toEqual(['p1', null, 'credits_taken', 100, '100']);
     expect(pool.client.release).toHaveBeenCalledTimes(1);
   });
 
-  test('a failed purchase rolls back, releases the client and rejects', async () => {
+  test('a failed take of credits rolls back, releases the client and rejects', async () => {
     const pool = createFakePool({
       onQuery: (sql) => {
         if (sql.startsWith('INSERT INTO credit_transactions')) {
@@ -68,7 +68,7 @@ describe('createPostgresStore', () => {
       },
     });
 
-    await expect(createPostgresStore(pool).recordPurchase('p1', 100)).rejects.toThrow('boom');
+    await expect(createPostgresStore(pool).recordCreditsTaken('p1', 100)).rejects.toThrow('boom');
     expect(statements(pool)).toContain('ROLLBACK');
     expect(statements(pool)).not.toContain('COMMIT');
     expect(pool.client.release).toHaveBeenCalledTimes(1);
@@ -133,6 +133,43 @@ describe('createPostgresStore', () => {
 
     expect(players.p1.regoleAccettateIl).toBe('2026-02-01T00:00:00.000Z');
     expect(players.p2.regoleAccettateIl).toBeNull();
+  });
+
+  test('recordTermsAccepted saves the date and the version of the acceptance with the player', async () => {
+    const pool = createFakePool();
+
+    await createPostgresStore(pool).recordTermsAccepted('p1', '2026-11-22T10:00:00.000Z', '2026-1');
+
+    expect(pool.query).toHaveBeenCalledWith(
+      expect.stringContaining('terms_accepted_at = $2'),
+      ['p1', '2026-11-22T10:00:00.000Z', '2026-1'],
+    );
+  });
+
+  test('loadState brings back who has accepted the terms, and with which version', async () => {
+    const pool = createFakePool();
+    pool.query = jest.fn(async (sql) => ({
+      rows: sql.includes('FROM players')
+        ? [
+            {
+              id: 'p1', name: 'Anna', credits: '10', created_at: new Date('2026-01-01'),
+              terms_accepted_at: new Date('2026-11-22T10:00:00.000Z'), terms_version: '2026-1',
+            },
+            { id: 'p2', name: 'Bruno', credits: '0', created_at: new Date('2026-01-01'), terms_accepted_at: null, terms_version: null },
+          ]
+        : [],
+    }));
+
+    const { players } = await createPostgresStore(pool).loadState();
+
+    expect(players.p1.terminiAccettatiIl).toBe('2026-11-22T10:00:00.000Z');
+    expect(players.p1.terminiVersione).toBe('2026-1');
+    expect(players.p2.terminiAccettatiIl).toBeNull();
+    expect(players.p2.terminiVersione).toBeNull();
+  });
+
+  test('the memory store ignores recordTermsAccepted, like recordRulesAccepted', async () => {
+    await expect(createMemoryStore().recordTermsAccepted('p1', '2026-11-22T10:00:00.000Z', '2026-1')).resolves.toBeUndefined();
   });
 
   test('writes for the same game do not overlap and the last state wins', async () => {
@@ -383,7 +420,7 @@ describe('accounts of the memory store: list, rename, credits', () => {
 
       expect(total).toBe(4);
       expect(items.map((a) => a.username)).toEqual(['Anna', 'Anna Maria', 'Carlo Rossi', 'Dario']);
-      expect(items[0]).toEqual({ playerId: 'p1', username: 'Anna', role: 'player', createdAt: expect.any(Date), suspended: false });
+      expect(items[0]).toEqual({ playerId: 'p1', username: 'Anna', role: 'player', createdAt: expect.any(Date), suspended: false, email: null, emailVerified: false });
       expect(JSON.stringify(items)).not.toMatch(/hash/);
     });
 
@@ -416,7 +453,7 @@ describe('accounts of the memory store: list, rename, credits', () => {
   describe('getAccount', () => {
     test('gives the account as the admin area shows it, without the password hash, or null', async () => {
       await expect(store.getAccount('p2')).resolves.toEqual({
-        playerId: 'p2', username: 'Carlo Rossi', role: 'player', createdAt: expect.any(Date), suspended: false,
+        playerId: 'p2', username: 'Carlo Rossi', role: 'player', createdAt: expect.any(Date), suspended: false, email: null, emailVerified: false,
       });
       await expect(store.getAccount('ghost')).resolves.toBeNull();
     });

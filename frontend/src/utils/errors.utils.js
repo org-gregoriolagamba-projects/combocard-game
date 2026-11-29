@@ -6,6 +6,8 @@
  * player in English, it becomes a generic one that says to try again.
  */
 
+import { etichettaParametro } from "../config/parametri";
+
 const GENERIC = "Qualcosa non ha funzionato: riprova tra poco";
 const NETWORK = "Impossibile contattare il server: controlla la connessione e riprova";
 const INVALID_DATA = "I dati inseriti non sono validi";
@@ -36,6 +38,12 @@ const EXACT = {
   "Cannot suspend the last admin": "Non si può sospendere l'ultimo admin",
   "You must change your password first": "Scegli prima una nuova password",
   "Current password is incorrect": "La password attuale non è corretta",
+  "Email already in use": "Questo indirizzo è già in uso",
+  "Invalid or expired code": "Codice non valido o scaduto",
+  "That is already your e-mail": "Questo è già il tuo indirizzo e-mail",
+  "There is no e-mail to verify": "Non c'è nessuna e-mail da verificare",
+  "Please wait before asking for another code": "Aspetta un momento prima di chiedere un altro codice",
+  "Could not send the e-mail, please try again": "Non siamo riusciti a mandare l'e-mail: riprova tra poco",
   "The new password must be different": "La nuova password deve essere diversa da quella attuale",
   "Cannot delete a player who is in a game": "Il giocatore sta giocando una partita: annullala o aspetta che finisca",
   "Cannot delete the last admin": "Non si può eliminare l'ultimo admin",
@@ -44,6 +52,9 @@ const EXACT = {
   "You are the last active admin: make another admin first": "Sei l'ultimo admin attivo: promuovi prima un altro admin",
   "You cannot reset your own password": "Non puoi reimpostare la tua password: usa il cambio password",
   "You do not have permission to do this": "Non hai i permessi per farlo",
+  "You must accept the terms of use first": "Per continuare devi accettare i termini d'uso",
+  "The terms of use have changed, reload the page": "I testi sono cambiati: ricarica la pagina",
+  "The game is in maintenance": "Il gioco è in manutenzione: riprova più tardi",
   "You are already in another game": "Sei già in un'altra partita: lasciala prima",
   "A player does not have enough credits to start": "Un giocatore non ha più abbastanza crediti: la partita non può iniziare",
   "You are not part of this game": "Non fai parte di questa partita",
@@ -51,7 +62,7 @@ const EXACT = {
   "Only the game creator can draw cards": "Solo chi ha creato la partita può estrarre le carte",
   "Deck exhausted": "Le carte sono finite",
   "Collection not complete": "La collezione non è ancora completa",
-  "Collection already won": "Questa collezione è già stata vinta",
+  "Collection already won": "Questa collezione è già stata ottenuta",
   "Collection type not specified": "Scegli una collezione",
   "Jolly already used": "Hai già usato il Jolly",
   "A player is choosing the jolly: wait a few seconds":
@@ -68,16 +79,27 @@ const EXACT = {
   "Too many requests, please try again later.": "Troppe richieste: riprova tra poco",
   "Too many requests from this IP, please try again later.": "Troppe richieste: riprova tra poco",
   "Could not renew the session": "Non riesco a rinnovare la sessione: riprova tra poco",
+  // The game settings of the admin area
+  "Storage temporarily unavailable, please try again": "Non sono riuscito a salvare: riprova tra poco",
+  "Too many changes to the settings, please try again later.": "Troppe modifiche in poco tempo: riprova fra un minuto",
+  "maxPlayers cannot be below minPlayers": "I giocatori massimi non possono essere meno dei minimi",
 };
 
 // Messages that carry a number
 const PATTERNS = [
   [/^Game full \(max (\d+) players\)$/, (m) => `La partita è al completo: massimo ${m[1]} giocatori`],
   [/^At least (\d+) players required$/, (m) => `Servono almeno ${m[1]} giocatori per iniziare`],
-  [/^Maximum purchasable amount is (\d+) credits$/, (m) => `Puoi aggiungere al massimo ${m[1]} crediti per volta`],
+  [/^Wait (\d+) seconds before drawing$/, (m) => `Attendi ${m[1]} secondi prima di estrarre un'altra carta`],
+  [/^maxPlayers must be from (\d+) to (\d+)$/, (m) => `Da ${m[1]} a ${m[2]} giocatori`],
+  [/^Maximum credits per take is (\d+)$/, (m) => `Puoi prendere al massimo ${m[1]} crediti per volta`],
   [/"username" length must be at least (\d+)/, (m) => `Il nome utente deve avere almeno ${m[1]} caratteri`],
   [/"password" length must be at least (\d+)/, (m) => `La password deve avere almeno ${m[1]} caratteri`],
   [/"amount" must be/, () => "Inserisci un importo valido"],
+  // The settings: the key is named with its label (the server joins several messages: the first one known counts)
+  [/^(\w+) must be a whole number from (\d+) to (\d+)$/, (m) => `${etichettaParametro(m[1])}: da ${m[2]} a ${m[3]}`],
+  [/"values\.(\w+)" must be less than or equal to (\d+)/, (m) => `${etichettaParametro(m[1])}: al massimo ${m[2]}`],
+  [/"values\.(\w+)" must be greater than or equal to (\d+)/, (m) => `${etichettaParametro(m[1])}: almeno ${m[2]}`],
+  [/"values\.(\w+)" must be (?:an integer|a number)/, (m) => `${etichettaParametro(m[1])}: scrivi un numero intero`],
 ];
 
 const NETWORK_FAILURE = /failed to fetch|load failed|networkerror|network request failed/i;

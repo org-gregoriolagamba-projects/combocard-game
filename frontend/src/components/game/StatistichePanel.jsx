@@ -88,12 +88,12 @@ function StatistichePanel() {
         <dl className="divide-y-2 divide-linea">
           <Riga etichetta="Partite giocate" valore={s.partiteGiocate} />
           <Riga etichetta="Partite con almeno una collezione" valore={s.partiteConCollezione} />
-          <Riga etichetta="Combocard Reale vinte" valore={s.partiteVinte} />
+          <Riga etichetta="Combocard Reale ottenute" valore={s.partiteVinte} />
         </dl>
       </section>
 
       <section aria-labelledby="stat-collezioni">
-        <h2 id="stat-collezioni" className="titolo text-lg text-testo">Collezioni vinte</h2>
+        <h2 id="stat-collezioni" className="titolo text-lg text-testo">Collezioni ottenute</h2>
         <dl className="divide-y-2 divide-linea">
           {COLLEZIONI.map(([tipo, nome]) => (
             <Riga key={tipo} etichetta={nome} valore={s.collezioniVinte[tipo] ?? 0} />
@@ -105,9 +105,9 @@ function StatistichePanel() {
         <h2 id="stat-crediti" className="titolo text-lg text-testo">Crediti</h2>
         <dl className="divide-y-2 divide-linea">
           <Riga etichetta="Crediti spesi" valore={s.creditiSpesi} />
-          <Riga etichetta="Crediti vinti" valore={s.creditiVinti} />
+          <Riga etichetta="Crediti ottenuti" valore={s.creditiVinti} />
           <Riga etichetta="Bilancio" valore={conSegno(s.saldoNetto)} />
-          <Riga etichetta="Incasso più alto in una partita" valore={s.incassoMassimo} />
+          <Riga etichetta="Più crediti ottenuti in una partita" valore={s.incassoMassimo} />
         </dl>
       </section>
     </div>

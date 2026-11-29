@@ -156,3 +156,62 @@ export const getStats = async () => {
   const response = await api.get("/admin/stats");
   return response.data;
 };
+
+/**
+ * The game settings: the values in force, the interval of each one, the defaults, and when and by whom
+ * they were last changed
+ * @returns {Promise<Object>} { values, limits, defaults, updatedAt, updatedBy }
+ */
+export const getSettings = async () => {
+  const response = await api.get("/admin/settings");
+  return response.data;
+};
+
+/**
+ * Change some of the game settings, with the reason that goes in the audit log. Only what is sent changes;
+ * the server refuses a value outside its interval and a maximum of players below the minimum.
+ * @param {Object} change - { values: { key: number }, reason }
+ * @returns {Promise<Object>} The settings after the change: { values, limits, defaults, updatedAt, updatedBy }
+ */
+export const updateSettings = async ({ values, reason }) => {
+  const response = await api.patch("/admin/settings", { values, reason });
+  return response.data;
+};
+
+/**
+ * The announcement and the maintenance mode, complete, with who changed them last
+ * @returns {Promise<Object>} { announcement, maintenance }
+ */
+export const getNotices = async () => {
+  const response = await api.get("/admin/notices");
+  return response.data;
+};
+
+/**
+ * Publish an announcement for all the players: it replaces the previous one
+ * @param {Object} notice - { message, severity: "info"|"importante", startsAt?, endsAt? }
+ * @returns {Promise<Object>} { announcement, maintenance }
+ */
+export const publishAnnouncement = async ({ message, severity, startsAt, endsAt }) => {
+  const response = await api.put("/admin/announcement", { message, severity, startsAt, endsAt });
+  return response.data;
+};
+
+/**
+ * Withdraw the announcement
+ * @returns {Promise<Object>} { announcement, maintenance }
+ */
+export const withdrawAnnouncement = async () => {
+  const response = await api.delete("/admin/announcement");
+  return response.data;
+};
+
+/**
+ * Turn the maintenance mode on (with the message the players read) or off
+ * @param {Object} change - { active, message?, endsAt? }
+ * @returns {Promise<Object>} { announcement, maintenance, changed }
+ */
+export const setMaintenance = async ({ active, message, endsAt }) => {
+  const response = await api.put("/admin/maintenance", { active, message, endsAt });
+  return response.data;
+};

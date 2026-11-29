@@ -10,6 +10,7 @@ import React, { useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Modal, Button, Input } from "../common";
 import { adminService } from "../../services";
+import { HINT_MOTIVO } from "../../config/motivo";
 
 function CancelGameDialog({ game, onClose, onDone }) {
   const [reason, setReason] = useState("");
@@ -52,7 +53,7 @@ function CancelGameDialog({ game, onClose, onDone }) {
         </p>
         {playing ? (
           <p className="text-testo-2">
-            {`La partita è in corso. Ogni giocatore ancora presente riavrà la quota di ${game.requiredCredits} crediti. I premi già vinti ma non ancora accreditati vanno persi: la partita conta come mai giocata. Chi l'aveva lasciata non viene rimborsato.`}
+            {`La partita è in corso. Ogni giocatore ancora presente riavrà la quota di ${game.requiredCredits} crediti. I premi già ottenuti ma non ancora accreditati vanno persi: la partita conta come mai giocata. Chi l'aveva lasciata non viene rimborsato.`}
           </p>
         ) : (
           <p className="text-testo-2">
@@ -69,7 +70,7 @@ function CancelGameDialog({ game, onClose, onDone }) {
             setReason(e.target.value);
             setProblem(null);
           }}
-          hint="Resta nel registro delle azioni."
+          hint={HINT_MOTIVO}
           error={problem}
         />
 
