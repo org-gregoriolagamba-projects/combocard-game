@@ -28,6 +28,7 @@ describe('the deletion of one\'s own account', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Elimina il mio account' }));
     return view;
   };
+  const eyes = () => screen.getAllByRole('button', { name: 'Mostra la password' });
   const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
   const confirm = () => fireEvent.click(screen.getByRole('button', { name: 'Elimina definitivamente' }));
   const filled = () => {
@@ -54,6 +55,16 @@ describe('the deletion of one\'s own account', () => {
     expect(button).toBeDisabled();
     type('Scrivi il tuo nome utente per confermare', 'Anna');
     expect(button).toBeEnabled();
+  });
+
+  test('the password has an eye, which shows it and hides it again', async () => {
+    open();
+
+    expect(eyes()).toHaveLength(1);
+    fireEvent.click(eyes()[0]);
+    expect(screen.getByLabelText('La tua password')).toHaveAttribute('type', 'text');
+    fireEvent.click(eyes()[0]);
+    expect(screen.getByLabelText('La tua password')).toHaveAttribute('type', 'password');
   });
 
   test('the password is hidden, and an empty one is explained and not sent', async () => {

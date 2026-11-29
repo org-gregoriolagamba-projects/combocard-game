@@ -37,6 +37,17 @@ describe('ChangePasswordScreen', () => {
     }
   });
 
+  test('each of the three fields has its own eye', () => {
+    renderWithProviders(<ChangePasswordScreen />, { preloadedState: state() });
+
+    const eyes = screen.getAllByRole('button', { name: 'Mostra la password' });
+    expect(eyes).toHaveLength(3);
+    fireEvent.click(eyes[1]);
+    expect(screen.getByLabelText('Nuova password')).toHaveAttribute('type', 'text');
+    expect(screen.getByLabelText('Password provvisoria')).toHaveAttribute('type', 'password');
+    expect(screen.getByLabelText('Ripeti la nuova password')).toHaveAttribute('type', 'password');
+  });
+
   test('sends the two passwords, then the player goes on to the hall and the obligation is gone', async () => {
     authService.changePassword.mockResolvedValue({ accessToken: 't2', player: { id: 'p1', name: 'Anna', credits: 100, currentGameId: null }, role: 'player', mustChangePassword: false });
     const { store } = renderWithProviders(<ChangePasswordScreen />, { preloadedState: state() });

@@ -44,6 +44,18 @@ export const joinGame = createAsyncThunk(
   }
 );
 
+// The answer names the game: the player did not know its id
+export const joinGameByCode = createAsyncThunk(
+  "game/joinByCode",
+  async ({ code }, { rejectWithValue }) => {
+    try {
+      return await gameService.joinGameByCode(code);
+    } catch (error) {
+      return rejectWithValue(error.message);
+    }
+  }
+);
+
 export const startGame = createAsyncThunk(
   "game/start",
   async ({ gameId }, { rejectWithValue }) => {
@@ -246,6 +258,9 @@ const gameSlice = createSlice({
       // Join game
       .addCase(joinGame.pending, (state) => {
         state.isLoading = true;
+      })
+      .addCase(joinGameByCode.fulfilled, (state, action) => {
+        state.currentGameId = action.payload.gameId;
       })
       .addCase(joinGame.fulfilled, (state, action) => {
         state.isLoading = false;
