@@ -544,8 +544,9 @@ function HallScreen() {
 
       {showDelete && <DeleteAccountDialog onClose={() => setShowDelete(false)} />}
       {emailDialog === "verify" && <VerificaEmailDialog onClose={() => setEmailDialog(null)} />}
+      {emailDialog === "verify-sent" && <VerificaEmailDialog alreadySent onClose={() => setEmailDialog(null)} />}
       {emailDialog === "change" && (
-        <CambiaEmailDialog onClose={() => setEmailDialog(null)} onChanged={() => setEmailDialog("verify")} />
+        <CambiaEmailDialog onClose={() => setEmailDialog(null)} onChanged={() => setEmailDialog("verify-sent")} />
       )}
     </div>
   );

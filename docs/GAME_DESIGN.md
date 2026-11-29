@@ -136,7 +136,7 @@ The screen therefore lays the sheet out like a tombola sheet: the deck as a tabl
 
 ### 1. Registration
 - Player enters their name, **e-mail** and password and ticks two boxes: "Ho letto l'informativa sulla privacy e accetto i termini d'uso" (with the links to the two texts, which are public) and "Dichiaro di avere almeno 18 anni". Nothing is sent without them. The acceptance is saved with the date and the version of the texts.
-- A code of 6 digits is sent to the e-mail. The player **can play before verifying it**: a notice in the hall asks to verify the address (and to add one, for the accounts that had none). Without a verified address the password cannot be recovered by the player.
+- A code of 6 digits is sent to the e-mail. The player **can play before verifying it**: a notice in the hall asks to verify the address (and to add one, for the accounts that had none). Without a verified address the password cannot be recovered by the player. The button of the notice ("Verifica e-mail") sends a code when its window opens (if one left less than a minute ago, the window says that it is still good and asks to wait for another); the window after the registration or after "Cambia e-mail" does not send a second one.
 - **"Password dimenticata?"** in the login: a code is sent to the verified e-mail and the player chooses a new password with it (see [AUTH.md](AUTH.md)).
 - Starts with 0 credits (credits are taken with **Prendi crediti** (play money))
 - A player who is already registered (an account older than the texts, or with an old version) sees "Prima di continuare" at the next access, before the rules, and accepts there. Until then the server refuses to create a game, join one or take credits.
