@@ -82,7 +82,8 @@ describe('VerificaEmailDialog', () => {
       open({});
 
       await screen.findByText(/Ti abbiamo mandato un codice di 6 cifre a/);
-      expect(codeField()).toHaveFocus();
+      // The cursor moves in an effect that runs after the text is on screen: wait for it
+      await waitFor(() => expect(codeField()).toHaveFocus());
     });
   });
 

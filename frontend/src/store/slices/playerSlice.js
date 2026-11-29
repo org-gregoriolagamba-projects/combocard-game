@@ -7,6 +7,14 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import * as authService from "../../services/authService";
 import * as playerService from "../../services/playerService";
+import { refusalByField } from "../../utils/errors.utils";
+
+// A refusal that the form shows under its fields is not also the message of the form: the fields go in the meta
+// (the form shows each one under its field), and `underFields` tells the reducer not to keep the message
+const refusalMeta = (error) => {
+  const { found, unknown } = refusalByField(error.fields, error.message);
+  return { fields: error.fields, underFields: Object.keys(found).length > 0 && !unknown };
+};
 
 // Async thunks
 export const registerAccount = createAsyncThunk(
@@ -15,7 +23,7 @@ export const registerAccount = createAsyncThunk(
     try {
       return await authService.register(username, password, email);
     } catch (error) {
-      return rejectWithValue(error.message);
+      return rejectWithValue(error.message, refusalMeta(error));
     }
   }
 );
@@ -37,7 +45,7 @@ export const login = createAsyncThunk(
     try {
       return await authService.login(username, password);
     } catch (error) {
-      return rejectWithValue(error.message);
+      return rejectWithValue(error.message, refusalMeta(error));
     }
   }
 );
@@ -204,7 +212,7 @@ const playerSlice = createSlice({
       })
       .addCase(registerAccount.rejected, (state, action) => {
         state.isLoading = false;
-        state.error = action.payload;
+        state.error = action.meta?.underFields ? null : action.payload;
       })
       .addCase(login.pending, (state) => {
         state.isLoading = true;
@@ -230,7 +238,7 @@ const playerSlice = createSlice({
       })
       .addCase(login.rejected, (state, action) => {
         state.isLoading = false;
-        state.error = action.payload;
+        state.error = action.meta?.underFields ? null : action.payload;
       })
       // Restore session
       .addCase(restoreSession.fulfilled, (state, action) => {

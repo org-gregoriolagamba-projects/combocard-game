@@ -1,5 +1,5 @@
 import React from 'react';
-import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { screen, fireEvent, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { HomePage } from '../../pages';
 import { renderWithProviders } from '../test-utils';
@@ -171,10 +171,13 @@ describe('HomePage', () => {
       fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
       fill('Anna', 'password1', bad);
       fireEvent.click(termsBox());
+      fireEvent.click(adultBox());
 
       fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
 
-      expect(screen.getByRole('alert')).toHaveTextContent('Inserisci un indirizzo e-mail valido');
+      const said = bad === '' ? 'Inserisci il tuo indirizzo e-mail' : 'Inserisci un indirizzo e-mail valido';
+      expect(screen.getByRole('alert')).toHaveTextContent(said);
+      expect(screen.getByLabelText(/e-mail/i)).toHaveAccessibleDescription(said);
       expect(global.fetch).not.toHaveBeenCalled();
     });
 
@@ -206,6 +209,9 @@ describe('HomePage', () => {
       fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
 
       expect(await screen.findByRole('alert')).toHaveTextContent('Questo indirizzo è già in uso');
+      // under the e-mail field, and only that one points to it
+      expect(screen.getByLabelText(/e-mail/i)).toHaveAccessibleDescription('Questo indirizzo è già in uso');
+      expect(screen.getByLabelText(/nome utente/i)).not.toHaveAttribute('aria-invalid');
     });
   });
 
@@ -222,6 +228,7 @@ describe('HomePage', () => {
       renderWithProviders(<HomePage />);
       fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
       fill('Anna', 'long enough');
+      fireEvent.click(adultBox());
 
       fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
 
@@ -321,6 +328,7 @@ describe('HomePage', () => {
     fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
 
     expect(await screen.findByText('Questo nome utente è già in uso')).toBeInTheDocument();
+    expect(screen.getByLabelText(/nome utente/i)).toHaveAccessibleDescription('Questo nome utente è già in uso');
     expect(store.getState().ui.currentScreen).toBe('home');
   });
 
@@ -336,12 +344,13 @@ describe('HomePage', () => {
       expect(store.getState().ui.toasts).toHaveLength(0);
     });
 
-    test('empty fields are explained in the form, without sending anything', () => {
+    test('empty fields are explained under each field, without sending anything', () => {
       const { store } = renderWithProviders(<HomePage />);
 
       fireEvent.click(screen.getByRole('button', { name: /accedi/i }));
 
-      expect(screen.getByRole('alert')).toHaveTextContent('Inserisci nome utente e password');
+      expect(screen.getByLabelText(/nome utente/i)).toHaveAccessibleDescription('Inserisci il nome utente');
+      expect(screen.getByLabelText(/password/i)).toHaveAccessibleDescription('Inserisci la password');
       expect(store.getState().ui.toasts).toHaveLength(0);
       expect(global.fetch).not.toHaveBeenCalled();
     });
@@ -351,27 +360,163 @@ describe('HomePage', () => {
 
       fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
       fill('Anna', 'short');
+      fireEvent.click(termsBox());
+      fireEvent.click(adultBox());
       fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
 
       expect(screen.getByRole('alert')).toHaveTextContent('La password deve avere almeno 8 caratteri');
+      expect(screen.getByLabelText(/password/i)).toHaveAccessibleDescription('La password deve avere almeno 8 caratteri');
     });
 
-    test('the message goes away when the player changes the field', () => {
+    test('the message of a field goes away when the player changes that field, and only that one', () => {
       renderWithProviders(<HomePage />);
       fireEvent.click(screen.getByRole('button', { name: /accedi/i }));
-      expect(screen.getByRole('alert')).toBeInTheDocument();
+      expect(screen.getAllByRole('alert')).toHaveLength(2);
 
       fireEvent.change(screen.getByLabelText(/nome utente/i), { target: { value: 'A' } });
 
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.getAllByRole('alert')).toHaveLength(1);
+      expect(screen.getByRole('alert')).toHaveTextContent('Inserisci la password');
+    });
+  });
+
+  describe('every problem under its own field', () => {
+    const goToRegistration = () => {
+      renderWithProviders(<HomePage />);
+      fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
+    };
+    const fillAndAccept = (username, password, email) => {
+      fill(username, password, email);
+      fireEvent.click(termsBox());
+      fireEvent.click(adultBox());
+    };
+
+    test('an empty registration says everything at once, and the cursor goes to the first field', () => {
+      goToRegistration();
+
+      fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
+
+      expect(screen.getByLabelText(/nome utente/i)).toHaveAccessibleDescription('Inserisci un nome utente');
+      expect(screen.getByLabelText(/password/i)).toHaveAccessibleDescription('Inserisci la password');
+      expect(screen.getByLabelText(/e-mail/i)).toHaveAccessibleDescription("Inserisci il tuo indirizzo e-mail");
+      expect(screen.getByText('Per registrarti devi accettare l\'informativa e i termini d\'uso')).toBeInTheDocument();
+      expect(screen.getByText('Per registrarti devi dichiarare di avere almeno 18 anni')).toBeInTheDocument();
+      expect(screen.getByLabelText(/nome utente/i)).toHaveFocus();
+      expect(global.fetch).not.toHaveBeenCalled();
     });
 
-    test('the fields point to the message', () => {
+    test('only the fields that are wrong are marked invalid', () => {
+      goToRegistration();
+      fillAndAccept('Anna', 'short', 'anna@example.com');
+
+      fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
+
+      expect(screen.getByLabelText(/password/i)).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByLabelText(/nome utente/i)).not.toHaveAttribute('aria-invalid');
+      expect(screen.getByLabelText(/e-mail/i)).not.toHaveAttribute('aria-invalid');
+      expect(screen.getByLabelText(/password/i)).toHaveFocus();
+    });
+
+    test('an e-mail that the server refuses is said under the e-mail, not as a generic message', async () => {
+      global.fetch.mockResolvedValue(jsonResponse(400, {
+        message: '"email" must be a valid email',
+        fields: [{ field: 'email', type: 'string.email' }],
+      }));
+      goToRegistration();
+      fillAndAccept('Anna', 'password1', 'prova@example.test');
+
+      fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent("Controlla l'indirizzo e-mail");
+      expect(screen.getByLabelText(/e-mail/i)).toHaveAccessibleDescription("Controlla l'indirizzo e-mail: non sembra valido");
+      expect(screen.getByLabelText(/e-mail/i)).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByLabelText(/e-mail/i)).toHaveFocus();
+      expect(screen.getByLabelText(/nome utente/i)).not.toHaveAttribute('aria-invalid');
+      expect(screen.queryByText('I dati inseriti non sono validi')).not.toBeInTheDocument();
+    });
+
+    test('a username with symbols is said under the username, with what is allowed', async () => {
+      global.fetch.mockResolvedValue(jsonResponse(400, {
+        message: 'Username can contain only letters, numbers, spaces and _ . -',
+        fields: [{ field: 'username', type: 'string.pattern.base' }],
+      }));
+      goToRegistration();
+      fillAndAccept('Anna!!', 'password1', 'anna@example.com');
+
+      fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Il nome utente può contenere solo lettere, numeri, spazi e i simboli _ . -');
+      expect(screen.getByLabelText(/nome utente/i)).toHaveAccessibleDescription('Il nome utente può contenere solo lettere, numeri, spazi e i simboli _ . -');
+      expect(screen.getByLabelText(/nome utente/i)).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    test('several fields refused by the server are all said, each under its own field', async () => {
+      global.fetch.mockResolvedValue(jsonResponse(400, {
+        message: 'x',
+        fields: [{ field: 'password', type: 'string.min' }, { field: 'email', type: 'string.email' }],
+      }));
+      goToRegistration();
+      fillAndAccept('Anna', 'password1', 'prova@example.test');
+
+      fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
+
+      await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
+      expect(screen.getByLabelText(/password/i)).toHaveAccessibleDescription('La password deve avere almeno 8 caratteri');
+      expect(screen.getByLabelText(/e-mail/i)).toHaveAccessibleDescription("Controlla l'indirizzo e-mail: non sembra valido");
+    });
+
+    test('a declaration that the server refuses shows the error of its box', async () => {
+      global.fetch.mockResolvedValue(jsonResponse(400, {
+        message: 'x',
+        fields: [{ field: 'confirmAdult', type: 'any.only' }],
+      }));
+      goToRegistration();
+      fillAndAccept('Anna', 'password1', 'anna@example.com');
+
+      fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
+
+      expect(await screen.findByText('Per registrarti devi dichiarare di avere almeno 18 anni')).toBeInTheDocument();
+      expect(adultBox()).toHaveFocus();
+    });
+
+    test('a refusal that names no field stays a message of the form, and no field is marked', async () => {
+      global.fetch.mockResolvedValue(jsonResponse(400, { message: 'Something else' }));
+      goToRegistration();
+      fillAndAccept('Anna', 'password1', 'anna@example.com');
+
+      fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Qualcosa non ha funzionato');
+      for (const campo of [/nome utente/i, /password/i, /e-mail/i]) {
+        expect(screen.getByLabelText(campo)).not.toHaveAttribute('aria-invalid');
+      }
+    });
+
+    test('a wrong login is a message of the form: the fields are not marked, the player did not make a field mistake', async () => {
+      global.fetch.mockResolvedValue(jsonResponse(401, { message: 'Invalid username or password' }));
       renderWithProviders(<HomePage />);
+      fill('Anna', 'wrong password');
 
       fireEvent.click(screen.getByRole('button', { name: /accedi/i }));
 
-      expect(screen.getByLabelText(/nome utente/i)).toHaveAccessibleDescription('Inserisci nome utente e password');
+      expect(await screen.findByRole('alert')).toHaveTextContent('Nome utente o password non corretti');
+      expect(screen.getByLabelText(/nome utente/i)).not.toHaveAttribute('aria-invalid');
+      expect(screen.getByLabelText(/password/i)).not.toHaveAttribute('aria-invalid');
+    });
+
+    test('typing in a field with a server error takes that error away', async () => {
+      global.fetch.mockResolvedValue(jsonResponse(400, { message: 'x', fields: [{ field: 'email', type: 'string.email' }] }));
+      goToRegistration();
+      fillAndAccept('Anna', 'password1', 'prova@example.test');
+      fireEvent.click(screen.getByRole('button', { name: /registrati/i }));
+      await screen.findByRole('alert');
+      expect(screen.getByLabelText(/e-mail/i)).toHaveAttribute('aria-invalid', 'true');
+
+      fireEvent.change(screen.getByLabelText(/e-mail/i), { target: { value: 'prova@example.com' } });
+
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.getByLabelText(/e-mail/i)).not.toHaveAttribute('aria-invalid');
+      expect(within(document.body).queryByText(/Controlla l'indirizzo/)).not.toBeInTheDocument();
     });
   });
 
