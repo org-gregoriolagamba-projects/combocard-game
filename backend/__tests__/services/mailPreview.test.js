@@ -6,7 +6,7 @@
  * folder.
  */
 
-import { buildPreviewFiles } from '../../src/mail-preview.cli.js';
+import { buildPreviewFiles, checkSendConfig } from '../../src/mail-preview.cli.js';
 
 describe('buildPreviewFiles', () => {
   const files = buildPreviewFiles({ code: '482915', ttlMinutes: 10 });
@@ -36,5 +36,33 @@ describe('buildPreviewFiles', () => {
     expect(index).toMatch(/width:\s*600px/);
     expect(index).toMatch(/width:\s*360px/);
     expect(index).toContain('Il tuo codice di verifica ComboCard');
+  });
+});
+
+describe('checkSendConfig: --to sends only with a provider that really sends', () => {
+  const RESEND = { provider: 'resend', resendApiKey: 're_key', from: 'ComboCard <no-reply@combocard.it>' };
+
+  test('with Resend, the key and the sender it is fine', () => {
+    expect(checkSendConfig(RESEND)).toEqual([]);
+  });
+
+  test.each([
+    ['console', { provider: 'console' }],
+    ['memory', { provider: 'memory' }],
+    ['no provider', { provider: null }],
+  ])('with %s nothing leaves the machine: it says so and how to give Resend on the command line', (_name, cfg) => {
+    const problems = checkSendConfig({ ...RESEND, ...cfg });
+
+    expect(problems.join(' ')).toMatch(/MAIL_PROVIDER=resend/);
+    expect(problems.join(' ')).toMatch(/riga di comando|command line/i);
+  });
+
+  test('without the key or the sender it says which one is missing', () => {
+    expect(checkSendConfig({ ...RESEND, resendApiKey: '' }).join(' ')).toContain('RESEND_API_KEY');
+    expect(checkSendConfig({ ...RESEND, from: '' }).join(' ')).toContain('MAIL_FROM');
+  });
+
+  test('the problems never carry the key', () => {
+    expect(checkSendConfig({ ...RESEND, from: '' }).join(' ')).not.toContain('re_key');
   });
 });
