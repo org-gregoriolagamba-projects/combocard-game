@@ -78,6 +78,7 @@ const EXACT = {
     "Il Jolly non può completare questa collezione con quella carta. Scegli un'altra carta o un'altra collezione.",
   "Too many failed login attempts, please try again later.": "Troppi tentativi falliti: riprova tra poco",
   "Too many requests, please try again later.": "Troppe richieste: riprova tra poco",
+  "Too many wrong codes, please try again later.": "Troppi codici sbagliati: riprova tra qualche minuto",
   "Too many requests from this IP, please try again later.": "Troppe richieste: riprova tra poco",
   "Could not renew the session": "Non riesco a rinnovare la sessione: riprova tra poco",
   // The game settings of the admin area

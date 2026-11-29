@@ -94,6 +94,11 @@ export const takeCreditsSchema = Joi.object({
 });
 
 // Game routes
+// A code can be any text (even empty): a wrong one is the same answer as any other, and a person types badly
+export const joinByCodeSchema = Joi.object({
+  code: Joi.string().trim().allow("").max(64).required(),
+});
+
 export const createGameSchema = Joi.object({
   // The absolute limits of the settings: the current ones can be narrower, and the controller checks them
   requiredCredits: integer.min(GAME_SETTING_LIMITS.requiredCredits.min).max(GAME_SETTING_LIMITS.requiredCredits.max),

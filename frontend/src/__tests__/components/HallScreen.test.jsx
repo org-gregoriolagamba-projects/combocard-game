@@ -343,18 +343,64 @@ describe('HallScreen', () => {
       const openJoin = () => fireEvent.click(screen.getByRole('button', { name: /Unisciti a Partita Privata/ }));
 
       test('a wrong code is explained in the field, which keeps what was typed', async () => {
-        gameService.joinGame.mockRejectedValue(new Error('Partita non trovata: controlla il codice'));
+        gameService.joinGameByCode.mockRejectedValue(new Error('Partita non trovata: controlla il codice'));
         renderWithProviders(<HallScreen />, { preloadedState: state() });
         openJoin();
 
-        fireEvent.change(screen.getByLabelText('Codice Partita'), { target: { value: 'abc123' } });
+        fireEvent.change(screen.getByLabelText('Codice Partita'), { target: { value: 'ab999zz' } });
         fireEvent.click(screen.getByRole('button', { name: 'Unisciti' }));
 
         await waitFor(() =>
           expect(screen.getByLabelText('Codice Partita')).toHaveAccessibleDescription('Partita non trovata: controlla il codice'),
         );
         expect(screen.getByRole('dialog')).toBeInTheDocument();
-        expect(screen.getByLabelText('Codice Partita')).toHaveValue('abc123');
+        expect(screen.getByLabelText('Codice Partita')).toHaveValue('AB-999-ZZ');
+      });
+
+      test('the code is shown in its format while it is typed, in capitals, with the hyphens', () => {
+        renderWithProviders(<HallScreen />, { preloadedState: state() });
+        openJoin();
+        const field = screen.getByLabelText('Codice Partita');
+
+        fireEvent.change(field, { target: { value: 'ab1' } });
+        expect(field).toHaveValue('AB-1');
+        fireEvent.change(field, { target: { value: 'AB 123 cd' } });
+        expect(field).toHaveValue('AB-123-CD');
+        expect(field).toHaveAttribute('placeholder', 'AB-123-CD');
+        expect(field).toHaveAttribute('autocapitalize', 'characters');
+        expect(field).toHaveAttribute('autocomplete', 'off');
+      });
+
+      test('with the right code the player gets in and goes to the lobby of the game the answer names', async () => {
+        const game = { id: 'g-77', code: 'AB-123-CD', status: 'waiting', players: [], maxPlayers: 4, requiredCredits: 50 };
+        gameService.joinGameByCode.mockResolvedValue({ success: true, gameId: 'g-77', player: { id: 'p1' } });
+        gameService.getGame.mockResolvedValue(game);
+        const { store } = renderWithProviders(<HallScreen />, { preloadedState: state() });
+        openJoin();
+
+        fireEvent.change(screen.getByLabelText('Codice Partita'), { target: { value: 'ab123cd' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Unisciti' }));
+
+        await waitFor(() => expect(store.getState().ui.currentScreen).toBe('lobby'));
+        expect(gameService.joinGameByCode).toHaveBeenCalledWith('AB-123-CD');
+        expect(gameService.getGame).toHaveBeenCalledWith('g-77');
+        expect(store.getState().game.currentGameId).toBe('g-77');
+        expect(gameService.joinGame).not.toHaveBeenCalled();
+      });
+
+      test('an invitation that came with a link opens the dialog already filled, once', async () => {
+        window.sessionStorage.setItem('combocard.codice-invito', 'AB-123-CD');
+        renderWithProviders(<HallScreen />, { preloadedState: state() });
+
+        expect(await screen.findByLabelText('Codice Partita')).toHaveValue('AB-123-CD');
+        expect(window.sessionStorage.getItem('combocard.codice-invito')).toBeNull();
+      });
+
+      test('without an invitation the dialog stays closed', () => {
+        window.sessionStorage.clear();
+        renderWithProviders(<HallScreen />, { preloadedState: state() });
+
+        expect(screen.queryByLabelText('Codice Partita')).not.toBeInTheDocument();
       });
 
       test('an empty code is asked for in the field', () => {
@@ -364,7 +410,7 @@ describe('HallScreen', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Unisciti' }));
 
         expect(screen.getByLabelText('Codice Partita')).toHaveAccessibleDescription('Inserisci il codice della partita');
-        expect(gameService.joinGame).not.toHaveBeenCalled();
+        expect(gameService.joinGameByCode).not.toHaveBeenCalled();
       });
     });
   });

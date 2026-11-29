@@ -6,13 +6,14 @@
 
 import React, { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { Users, PlayCircle, ArrowLeft, Copy } from "lucide-react";
+import { Users, PlayCircle, ArrowLeft, Copy, Share2 } from "lucide-react";
 import { setGame, setCurrentPlayer, startGame, leaveGame } from "../../store/slices/gameSlice";
 import { setScreen, addToast } from "../../store/slices/uiSlice";
 import { fetchPlayer } from "../../store/slices/playerSlice";
 import { gameService } from "../../services";
 import { Button } from "../common";
 import { copyText } from "../../utils";
+import { linkInvito, testoInvito } from "../../utils/codicePartita";
 import RegoleLink from "./RegoleLink";
 
 function LobbyScreen() {
@@ -72,12 +73,40 @@ function LobbyScreen() {
     }
   };
 
+  // The code the players say to each other; a game that is waiting from before the codes still shows its id
+  const codice = game?.code ?? String(gameId);
+
   const handleCopiaCodice = async () => {
-    const copied = await copyText(String(gameId));
+    const copied = await copyText(codice);
     dispatch(
       addToast(
         copied
           ? { message: "Codice copiato: mandalo agli amici", type: "success" }
+          : { message: "Non riesco a copiare: tieni premuto sul codice e scegli Copia", type: "error" }
+      )
+    );
+  };
+
+  // The invitation: the phone offers its own sheet with the text and the link that opens the code; where it
+  // cannot, the invitation is copied. Closing the sheet is not an error.
+  const handleCondividi = async () => {
+    const testo = testoInvito(codice);
+    const url = linkInvito(codice, window.location.origin);
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: "ComboCard", text: testo, url });
+        return;
+      } catch (error) {
+        if (error?.name === "AbortError") {
+          return;
+        }
+      }
+    }
+    const copied = await copyText(`${testo}\n${url}`);
+    dispatch(
+      addToast(
+        copied
+          ? { message: "Invito copiato: incollalo dove vuoi", type: "success" }
           : { message: "Non riesco a copiare: tieni premuto sul codice e scegli Copia", type: "error" }
       )
     );
@@ -121,16 +150,26 @@ function LobbyScreen() {
 
           <div className="mb-4 border-y-2 border-linea py-4">
             <p className="text-sm font-bold text-testo-2">Codice partita</p>
-            <p className="titolo select-all break-all text-3xl text-testo">{gameId}</p>
-            <button
-              type="button"
-              onClick={handleCopiaCodice}
-              aria-label="Copia il codice della partita"
-              className="mt-2 inline-flex min-h-[44px] items-center gap-2 rounded-lg border-2 border-linea-forte bg-notte-700 px-4 font-bold text-testo hover:bg-notte-600"
-            >
-              <Copy size={18} aria-hidden="true" />
-              Copia codice
-            </button>
+            <p className="titolo select-all break-all text-4xl tracking-wide text-testo">{codice}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={handleCopiaCodice}
+                aria-label="Copia il codice della partita"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border-2 border-linea-forte bg-notte-700 px-4 font-bold text-testo hover:bg-notte-600"
+              >
+                <Copy size={18} aria-hidden="true" />
+                Copia codice
+              </button>
+              <button
+                type="button"
+                onClick={handleCondividi}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-oro px-4 font-bold text-inchiostro-900 hover:bg-oro-dark"
+              >
+                <Share2 size={18} aria-hidden="true" />
+                Condividi
+              </button>
+            </div>
             <p className="mt-3 text-sm text-testo">
               Costa {game?.requiredCredits} crediti a testa. {game?.isPrivate ? "Partita privata" : "Partita pubblica"}.
             </p>

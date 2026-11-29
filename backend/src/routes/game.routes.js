@@ -8,8 +8,10 @@ import { Router } from "express";
 import * as gameController from "../controllers/game.controller.js";
 import { validate } from "../middleware/validation.middleware.js";
 import { requireAuth } from "../middleware/auth.middleware.js";
+import { joinCodeLimiters } from "../middleware/rateLimiter.middleware.js";
 import {
   createGameSchema,
+  joinByCodeSchema,
   claimCollectionSchema,
   useJollySchema,
   startJollySchema,
@@ -40,6 +42,13 @@ router.post("/", validate(createGameSchema), gameController.createGame);
  * @access  Authenticated
  */
 router.get("/:gameId", gameController.getGame);
+
+/**
+ * @route   POST /api/games/join-by-code
+ * @desc    Join a game with its short code (AB-123-CD) or with its id
+ * @access  Authenticated, with a limit on the wrong codes
+ */
+router.post("/join-by-code", ...joinCodeLimiters, validate(joinByCodeSchema), gameController.joinGameByCode);
 
 /**
  * @route   POST /api/games/:gameId/join
