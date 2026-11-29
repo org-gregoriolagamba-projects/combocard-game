@@ -52,6 +52,16 @@ export const joinGame = async (gameId) => {
 };
 
 /**
+ * Join a game with its short code (AB-123-CD) or with its id
+ * @param {string} code - The code
+ * @returns {Promise} Join result, with the id of the game
+ */
+export const joinGameByCode = async (code) => {
+  const response = await api.post("/games/join-by-code", { code });
+  return response.data;
+};
+
+/**
  * Start a game
  * @param {string} gameId - Game ID
  * @returns {Promise} Start result

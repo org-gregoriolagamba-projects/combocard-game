@@ -102,6 +102,7 @@ All the routes except `/api/auth` and `/api/health` need `Authorization: Bearer 
 - `POST /api/games` - Create a new game
 - `GET /api/games/:id` - Get game details
 - `POST /api/games/:id/join` - Join a game
+- `POST /api/games/join-by-code` - Join a game with its short code (`AB-123-CD`); wrong codes are limited
 - `POST /api/games/:id/start` - Start the game
 - `POST /api/games/:id/draw` - Draw a card
 - `POST /api/games/:id/claim` - Claim a collection
