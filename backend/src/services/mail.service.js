@@ -1,8 +1,9 @@
 /**
  * Mail Service
  *
- * Sends the e-mail of the service (the codes that verify an address). The transport is chosen by
- * MAIL_PROVIDER. An error never carries the address of the recipient: it would end up in the logs.
+ * Sends the e-mail of the service (the codes that verify an address and recover a password). The transport is chosen by
+ * MAIL_PROVIDER. A message has its text and, if it has one, its page (HTML): the same message in two versions.
+ * An error never carries the address of the recipient: it would end up in the logs.
  */
 
 import mailConfig from "../config/mail.js";
@@ -24,7 +25,7 @@ let outbox = [];
 /**
  * The messages sent to an address with the `memory` transport
  * @param {string} to - Address of the recipient
- * @returns {Array<{ to: string, subject: string, text: string }>} The messages, the oldest first
+ * @returns {Array<{ to: string, subject: string, text: string, html?: string }>} The messages, the oldest first
  */
 export function getOutbox(to) {
   return outbox.filter((message) => message.to === to);
@@ -35,13 +36,13 @@ export function clearOutbox() {
   outbox = [];
 }
 
-async function sendWithResend({ to, subject, text }, cfg) {
+async function sendWithResend({ to, subject, text, html }, cfg) {
   let response;
   try {
     response = await fetch(RESEND_URL, {
       method: "POST",
       headers: { Authorization: `Bearer ${cfg.resendApiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: cfg.from, to: [to], subject, text }),
+      body: JSON.stringify({ from: cfg.from, to: [to], subject, text, ...(html ? { html } : {}) }),
       signal: AbortSignal.timeout(RESEND_TIMEOUT_MS),
     });
   } catch (err) {
@@ -55,17 +56,17 @@ async function sendWithResend({ to, subject, text }, cfg) {
 
 /**
  * Send a message
- * @param {Object} message - { to, subject, text }
+ * @param {Object} message - { to, subject, text, html? }
  * @param {Object} [cfg] - Mail settings (for the tests); by default the ones of the environment
  * @returns {Promise<void>}
  * @throws {MailError} If the message could not be sent
  */
-export async function sendMail({ to, subject, text }, cfg = mailConfig) {
+export async function sendMail({ to, subject, text, html }, cfg = mailConfig) {
   if (cfg.provider === "resend") {
-    return sendWithResend({ to, subject, text }, cfg);
+    return sendWithResend({ to, subject, text, html }, cfg);
   }
   if (cfg.provider === "memory") {
-    outbox.push({ to, subject, text });
+    outbox.push({ to, subject, text, ...(html ? { html } : {}) });
     return undefined;
   }
   if (cfg.provider === "console") {

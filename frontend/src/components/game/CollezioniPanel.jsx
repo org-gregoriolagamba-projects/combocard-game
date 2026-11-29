@@ -40,6 +40,7 @@ function CollezioniPanel({
   jollyBloccatoDa = null,
   onJollyMode,
   isGameFinished = false,
+  offline = false,
 }) {
   return (
     <div className="superficie p-4 lg:p-6">
@@ -105,7 +106,16 @@ function CollezioniPanel({
               </div>
 
               {canJolly &&
-                (jollyBloccatoDa ? (
+                (offline ? (
+                  <button
+                    type="button"
+                    disabled
+                    aria-label={`Jolly per ${label}: sei offline, aspetta di ricollegarti`}
+                    className="min-h-[44px] min-w-[64px] max-[359px]:col-span-2 rounded-lg border-2 border-dashed border-linea px-3 text-sm font-bold text-testo-3"
+                  >
+                    Jolly
+                  </button>
+                ) : jollyBloccatoDa ? (
                   <button
                     type="button"
                     disabled
@@ -166,6 +176,8 @@ CollezioniPanel.propTypes = {
   jollyBloccatoDa: PropTypes.string,
   onJollyMode: PropTypes.func.isRequired,
   isGameFinished: PropTypes.bool,
+  // Without a connection the Jolly cannot be declared: the button is off
+  offline: PropTypes.bool,
 };
 
 export default CollezioniPanel;

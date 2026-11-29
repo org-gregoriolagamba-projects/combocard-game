@@ -520,3 +520,18 @@ describe('adminUpdateSettingsSchema', () => {
     expect(error.message).toContain('drawCooldownSeconds');
   });
 });
+
+describe('joinByCodeSchema', () => {
+  let schema;
+  beforeAll(async () => {
+    ({ joinByCodeSchema: schema } = await import('../../src/validation/schemas.js'));
+  });
+
+  test('takes a code of text, trimmed, and refuses a missing one or one that is not text', () => {
+    expect(schema.validate({ code: ' AB-123-CD ' }).value).toEqual({ code: 'AB-123-CD' });
+    expect(schema.validate({}).error).toBeDefined();
+    expect(schema.validate({ code: { $ne: 1 } }).error).toBeDefined();
+    expect(schema.validate({ code: 12345 }).error).toBeDefined();
+    expect(schema.validate({ code: 'x'.repeat(65) }).error).toBeDefined();
+  });
+});

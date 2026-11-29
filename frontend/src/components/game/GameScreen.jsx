@@ -95,17 +95,20 @@ function GameScreen() {
   const turno = tutti ? game?.turno ?? null : null;
   const espulso = Boolean(game?.players?.find((p) => p.id === playerId)?.espulso);
   const [ora, setOra] = useState(() => Date.now());
+  // Without a connection the game is not seen as it is: the count of the turn stops, the beeps are silent and
+  // the actions that need the server are off, until the socket is back and the game has been read again
+  const offline = useSelector((state) => state.ui.connessione?.stato ?? "ok") !== "ok";
   const turnoAttivo = Boolean(turno) && !turno.sospeso && game?.status === "playing";
   useEffect(() => {
-    if (!turnoAttivo) return undefined;
+    if (!turnoAttivo || offline) return undefined;
     const timer = setInterval(() => setOra(Date.now()), 500);
     return () => clearInterval(timer);
-  }, [turnoAttivo]);
+  }, [turnoAttivo, offline]);
   const attesaTurno = turno
     ? Math.max(0, Math.ceil(((turno.sospeso ? turno.attesaIn : turno.ricevutoA + turno.attesaIn - ora)) / 1000))
     : 0;
   // The beeps of the last five seconds and the siren: not while the turn is stopped
-  useSegnaliTurno(turnoAttivo ? turno.ricevutoA + turno.scadenzaIn : null);
+  useSegnaliTurno(turnoAttivo && !offline ? turno.ricevutoA + turno.scadenzaIn : null);
   const puoEstrarre = tutti ? Boolean(turno) && turno.playerId === playerId && !espulso : isCreator;
   const chiEstrae = tutti
     ? game?.players?.find((p) => p.id === turno?.playerId)?.name ?? "il sistema, in automatico"
@@ -209,7 +212,16 @@ function GameScreen() {
     gridRef.current?.scrollIntoView?.({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
   };
 
+  // The actions that need the server say so, instead of failing without a word
+  const avvisaOffline = () => {
+    dispatch(addToast({ message: "Sei offline: aspetta di ricollegarti", type: "warning" }));
+  };
+
   const handleEstraiCarta = async () => {
+    if (offline) {
+      avvisaOffline();
+      return;
+    }
     if (attesaEstrazione > 0) {
       dispatch(addToast({
         message: `Attendi ${attesaEstrazione} secondi prima di estrarre un'altra carta`,
@@ -226,6 +238,10 @@ function GameScreen() {
   };
 
   const handleAttivaModalitaJolly = (tipo) => {
+    if (offline) {
+      avvisaOffline();
+      return;
+    }
     if (currentPlayer?.jollyUsato) {
       dispatch(addToast({ message: "Jolly già usato!", type: "warning" }));
       return;
@@ -276,6 +292,10 @@ function GameScreen() {
     if (!jollyCarta) {
       return;
     }
+    if (offline) {
+      avvisaOffline();
+      return;
+    }
 
     const { row, col } = jollyCarta;
     try {
@@ -293,6 +313,20 @@ function GameScreen() {
   };
 
   // Leaving a game in progress costs the entry fee: it is asked in a dialog that names it
+  // What leaving costs, in numbers: the entry fee of this game (already paid when it started) is lost; the balance
+  // that the player has now (what is left after the fee, with the prizes obtained) is saved. A credit is said in the
+  // singular when it is one.
+  const quota = game?.requiredCredits;
+  const saldo = currentPlayer?.gettoni ?? 0;
+  const persi = typeof quota === "number"
+    ? `perdi ${quota === 1 ? "il credito" : `i ${quota} crediti`} che hai pagato per partecipare`
+    : "perdi i crediti che hai pagato per partecipare";
+  const restano = saldo > 0
+    ? saldo === 1
+      ? "Il tuo credito resta tuo: viene salvato."
+      : `I tuoi ${saldo} crediti restano tuoi: vengono salvati.`
+    : "Non ti restano crediti da salvare.";
+
   const handleTornaAllaHall = () => {
     if (game && game.status === "playing") {
       setConfermaUscita(true);
@@ -338,6 +372,7 @@ function GameScreen() {
       espulso={espulso}
       turno={turno ? { scadenza: turno.ricevutoA + turno.scadenzaIn, sospeso: turno.sospeso, restanteMs: turno.scadenzaIn } : null}
       status={game?.status}
+      offline={offline}
       drawCooldown={attesaEstrazione}
       attesaTotale={game?.settings?.drawCooldownSeconds}
       durataJolly={durataJolly}
@@ -475,6 +510,7 @@ function GameScreen() {
             jollyBloccatoDa={pausa && !pausaMia ? pausa.name : null}
             onJollyMode={isGameFinished ? () => {} : handleAttivaModalitaJolly}
             isGameFinished={isGameFinished}
+            offline={offline}
           />
         </div>
 
@@ -493,9 +529,9 @@ function GameScreen() {
         onClose={() => setConfermaUscita(false)}
       >
         <p className="text-testo">
-          La partita è ancora in corso. Se esci ora perdi i crediti spesi per partecipare e non potrai rientrare.
+          La partita è ancora in corso. Se esci ora {persi} e non potrai rientrare.
         </p>
-        <p className="mt-2 text-testo-2">I crediti che hai adesso vengono salvati.</p>
+        <p className="mt-2 text-testo-2">{restano}</p>
         <div className="mt-4 flex flex-col gap-2 sm:flex-row-reverse">
           <Button variant="danger" onClick={esciDallaPartita} className="flex-1">
             Esci dalla partita

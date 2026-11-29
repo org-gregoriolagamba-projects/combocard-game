@@ -36,6 +36,14 @@ describe('GET /api/test/outbox', () => {
     expect(payload).toEqual({ messages: [{ subject: 'Uno', text: 'Codice 123456' }] });
   });
 
+  test('gives the page (HTML) too, when the message has one', async () => {
+    await sendMail({ to: 'a@example.com', subject: 'Uno', text: 'Codice 123456', html: '<p>123456</p>' }, { provider: 'memory' });
+
+    const { payload } = await call({ to: 'a@example.com' });
+
+    expect(payload.messages).toEqual([{ subject: 'Uno', text: 'Codice 123456', html: '<p>123456</p>' }]);
+  });
+
   test('without an address it is a 400', async () => {
     await expect(call({})).rejects.toMatchObject({ statusCode: 400 });
   });

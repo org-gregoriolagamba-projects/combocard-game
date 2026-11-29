@@ -18,6 +18,7 @@ const state = ({ isPrivate = true, asCreator = true } = {}) => {
       currentPlayer: null,
       game: {
         id: 'abc123',
+        code: 'AB-123-CD',
         status: 'waiting',
         isPrivate,
         requiredCredits: 50,
@@ -41,7 +42,7 @@ describe('LobbyScreen', () => {
   test('shows the game code and how friends join with it', () => {
     renderWithProviders(<LobbyScreen />, { preloadedState: state() });
 
-    expect(screen.getByText('abc123')).toBeInTheDocument();
+    expect(screen.getByText('AB-123-CD')).toBeInTheDocument();
     expect(screen.getByText(/Unisciti a Partita Privata/i)).toBeInTheDocument();
   });
 
@@ -66,8 +67,73 @@ describe('LobbyScreen', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Copia il codice della partita' }));
 
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith('abc123'));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('AB-123-CD'));
     await waitFor(() => expect(store.getState().ui.toasts.at(-1).message).toMatch(/codice copiato/i));
+  });
+
+  test('says that leaving a game that has not started costs nothing', () => {
+    renderWithProviders(<LobbyScreen />, { preloadedState: state() });
+
+    expect(screen.getByText(/Uscire ora non costa niente: la quota d'ingresso si paga quando la partita parte/)).toBeInTheDocument();
+  });
+
+  test('shows the short code, big, and not the id of the game', () => {
+    renderWithProviders(<LobbyScreen />, { preloadedState: state() });
+
+    expect(screen.getByText('AB-123-CD')).toBeInTheDocument();
+    expect(screen.queryByText('abc123')).not.toBeInTheDocument();
+  });
+
+  describe('"Condividi"', () => {
+    afterEach(() => {
+      delete navigator.share;
+    });
+
+    test('hands the invitation to the phone: the text with the code and the link that opens the code', async () => {
+      const share = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+      renderWithProviders(<LobbyScreen />, { preloadedState: state() });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Condividi' }));
+
+      await waitFor(() =>
+        expect(share).toHaveBeenCalledWith({
+          title: 'ComboCard',
+          text: 'Entra nella mia partita su ComboCard: AB-123-CD',
+          url: `${window.location.origin}/?codice=AB-123-CD`,
+        }),
+      );
+    });
+
+    test('a player who closes the sheet of the phone gets no error', async () => {
+      const share = vi.fn().mockRejectedValue(Object.assign(new Error('closed'), { name: 'AbortError' }));
+      Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+      const { store } = renderWithProviders(<LobbyScreen />, { preloadedState: state() });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Condividi' }));
+
+      await waitFor(() => expect(share).toHaveBeenCalled());
+      expect(store.getState().ui.toasts).toHaveLength(0);
+    });
+
+    test('where the phone cannot share, it copies the invitation (text and link) and says so', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+      const { store } = renderWithProviders(<LobbyScreen />, { preloadedState: state() });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Condividi' }));
+
+      await waitFor(() =>
+        expect(writeText).toHaveBeenCalledWith(`Entra nella mia partita su ComboCard: AB-123-CD\n${window.location.origin}/?codice=AB-123-CD`),
+      );
+      await waitFor(() => expect(store.getState().ui.toasts.at(-1).message).toMatch(/invito copiato/i));
+    });
+
+    test('its button is easy to tap', () => {
+      renderWithProviders(<LobbyScreen />, { preloadedState: state() });
+
+      expect(screen.getByRole('button', { name: 'Condividi' }).className).toContain('min-h-[44px]');
+    });
   });
 
   test('without the clipboard (plain http on the LAN) it still copies', async () => {

@@ -4,7 +4,7 @@
  * Manages Socket.IO connection and event handling for the game.
  */
 
-import { useEffect, useCallback } from "react";
+import { useEffect, useCallback, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import socketService from "../services/socketService";
 import { gameService } from "../services";
@@ -19,11 +19,14 @@ import {
   updatePlayerGettoni,
   clearGame,
 } from "../store/slices/gameSlice";
-import { setScreen, addToast, setVittoriaRecente } from "../store/slices/uiSlice";
+import { setScreen, addToast, setVittoriaRecente, setConnessione } from "../store/slices/uiSlice";
 import { updateCredits, clearPlayer } from "../store/slices/playerSlice";
 import { setAccessToken } from "../services/api";
 import { fetchStatus, setAnnouncement, setMaintenance } from "../store/slices/noticeSlice";
 import { suona, setPartitaConSuoni } from "../services/soundService";
+
+// A lapse shorter than this is not shown (the banner waits as long), and its return is not told
+export const RITARDO_BANDA_MS = 2000;
 
 /**
  * Hook to manage socket connections and game events
@@ -99,6 +102,33 @@ export function useSocket() {
       socket.off("manutenzione", handleManutenzione);
     };
   }, [playerId, mustChangePassword, currentGameId, dispatch]);
+
+  // The state of the connection goes into the store (the banner and the game screen read it). When it comes
+  // back after a problem the game is read again, for the cards that were drawn while the player was offline;
+  // and if the problem lasted long enough for the banner to show, the return is told.
+  const refreshRef = useRef(refreshGameState);
+  useEffect(() => {
+    refreshRef.current = refreshGameState;
+  }, [refreshGameState]);
+  useEffect(() => {
+    if (!playerId || mustChangePassword) return undefined;
+
+    let precedente = "ok";
+    let dal = 0;
+    return socketService.onStato?.((nuovo) => {
+      dispatch(setConnessione(nuovo));
+      if (nuovo.stato !== "ok" && precedente === "ok") {
+        dal = Date.now();
+      }
+      if (nuovo.stato === "ok" && precedente !== "ok") {
+        if (Date.now() - dal >= RITARDO_BANDA_MS) {
+          dispatch(addToast({ message: "Sei di nuovo connesso", type: "success" }));
+        }
+        refreshRef.current();
+      }
+      precedente = nuovo.stato;
+    });
+  }, [playerId, mustChangePassword, dispatch]);
 
   // Join game room when gameId changes
   useEffect(() => {

@@ -6,6 +6,8 @@
  * what happens at the end. It is hidden from screen readers so it does not read a number every second;
  * the sentence around it says who is drawing. While a player chooses the card for the jolly the turn
  * is stopped and so is the count. Red in the last ten seconds, with the number as well as the colour.
+ * Without a connection the count stops on its last value, dim, and says "ultimo dato": the server may
+ * have moved on, and a clock that goes on would pretend to know.
  */
 
 import React, { useEffect, useState } from "react";
@@ -18,14 +20,14 @@ export const formattaTempo = (ms) => {
   return `${Math.floor(secondi / 60)}:${String(secondi % 60).padStart(2, "0")}`;
 };
 
-function ConteggioTurno({ scadenza, sospeso = false, restanteMs = 0, className = "" }) {
+function ConteggioTurno({ scadenza, sospeso = false, restanteMs = 0, offline = false, className = "" }) {
   const [ora, setOra] = useState(() => Date.now());
 
   useEffect(() => {
-    if (sospeso) return undefined;
+    if (sospeso || offline) return undefined;
     const timer = setInterval(() => setOra(Date.now()), 500);
     return () => clearInterval(timer);
-  }, [sospeso]);
+  }, [sospeso, offline]);
 
   const restante = sospeso ? restanteMs : Math.max(0, scadenza - ora);
   const urgente = restante <= SECONDI_URGENTI * 1000;
@@ -33,11 +35,13 @@ function ConteggioTurno({ scadenza, sospeso = false, restanteMs = 0, className =
   return (
     <span
       data-testid="conto-turno"
-      data-urgente={urgente ? "true" : "false"}
+      data-urgente={urgente && !offline ? "true" : "false"}
+      data-offline={offline ? "true" : "false"}
       aria-hidden="true"
-      className={`tabular-nums font-bold ${urgente ? "text-errore" : ""} ${className}`}
+      className={`tabular-nums font-bold ${urgente && !offline ? "text-errore" : ""} ${offline ? "opacity-60" : ""} ${className}`}
     >
       {formattaTempo(restante)}
+      {offline && <span className="ml-1 text-xs font-normal"> ultimo dato</span>}
     </span>
   );
 }
@@ -46,6 +50,7 @@ ConteggioTurno.propTypes = {
   scadenza: PropTypes.number.isRequired,
   sospeso: PropTypes.bool,
   restanteMs: PropTypes.number,
+  offline: PropTypes.bool,
   className: PropTypes.string,
 };
 

@@ -75,6 +75,37 @@ describe('mail service', () => {
     });
   });
 
+  describe('the page (HTML) of a message', () => {
+    const WITH_PAGE = { ...MESSAGE, html: '<p>Il codice è <b>123456</b></p>' };
+
+    test('goes to Resend next to the text: the same message in two versions', async () => {
+      fetchSpy.mockResolvedValue({ ok: true });
+
+      await sendMail(WITH_PAGE, RESEND);
+
+      const body = JSON.parse(fetchSpy.mock.calls[0][1].body);
+      expect(body.text).toBe(MESSAGE.text);
+      expect(body.html).toBe(WITH_PAGE.html);
+    });
+
+    test('a message without a page is sent as it was: no empty html', async () => {
+      fetchSpy.mockResolvedValue({ ok: true });
+
+      await sendMail(MESSAGE, RESEND);
+
+      expect(JSON.parse(fetchSpy.mock.calls[0][1].body)).not.toHaveProperty('html');
+    });
+
+    test('the memory transport keeps it for the tests, and the console writes only the text', async () => {
+      await sendMail(WITH_PAGE, { provider: 'memory' });
+      await sendMail(WITH_PAGE, { provider: 'console' });
+
+      expect(getOutbox(ADDRESS)[0].html).toBe(WITH_PAGE.html);
+      expect(logSpy.mock.calls.flat().join('\n')).toContain(MESSAGE.text);
+      expect(logSpy.mock.calls.flat().join('\n')).not.toContain('<p>');
+    });
+  });
+
   describe('memory', () => {
     test('keeps the messages and gives back only the ones for that address', async () => {
       await sendMail(MESSAGE, { provider: 'memory' });

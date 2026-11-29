@@ -41,6 +41,17 @@ describe('CollezioniPanel', () => {
     expect(onJollyMode).not.toHaveBeenCalled();
   });
 
+  test('offline the jolly button is off, and says why', () => {
+    const onJollyMode = vi.fn();
+    renderPanel({ offline: true, onJollyMode });
+
+    const bottone = within(row('tris')).getByRole('button', { name: 'Jolly per TRIS: sei offline, aspetta di ricollegarti' });
+    fireEvent.click(bottone);
+
+    expect(bottone).toBeDisabled();
+    expect(onJollyMode).not.toHaveBeenCalled();
+  });
+
   test('without a pause the jolly button is active as usual', () => {
     renderPanel({ jollyBloccatoDa: null });
 

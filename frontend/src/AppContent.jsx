@@ -21,8 +21,9 @@ import { HallScreen, LobbyScreen, GameScreen, RegoleScreen, ChangePasswordScreen
 import { AdminScreen } from "./components/admin";
 import { LoadingSpinner } from "./components/common";
 import { InformativaScreen, TerminiScreen, TerminiGate } from "./components/legal";
-import { AvvisoBanner, ManutenzioneScreen } from "./components/notices";
+import { AvvisoBanner, BandaConnessione, ManutenzioneScreen } from "./components/notices";
 import { fetchStatus } from "./store/slices/noticeSlice";
+import { codiceDaUrl, salvaCodiceInvito } from "./utils/codicePartita";
 
 // How often a visitor without a session asks again whether the maintenance is over
 const STATUS_REFRESH_MS = 30000;
@@ -45,6 +46,17 @@ function AppContent() {
 
   // Initialize socket connection
   useSocket();
+
+  // An invitation in the link (?codice=AB-123-CD) waits for the login, and the address goes back clean
+  useEffect(() => {
+    const codice = codiceDaUrl(window.location.search);
+    if (codice) {
+      salvaCodiceInvito(codice);
+    }
+    if (new URLSearchParams(window.location.search).has("codice")) {
+      window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+    }
+  }, []);
 
   // The maintenance and the announcement are public: they are read before anybody has logged in
   useEffect(() => {
@@ -161,6 +173,7 @@ function AppContent() {
 
   return (
     <>
+      <BandaConnessione />
       <AvvisoBanner />
       {renderMain()}
     </>

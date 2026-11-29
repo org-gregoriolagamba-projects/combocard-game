@@ -1,6 +1,6 @@
 {
   "name": "combocard-backend",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "COMBOCARD Game Backend - Express.js with Socket.IO",
   "private": true,
   "type": "module",
@@ -15,7 +15,8 @@
     "lint": "eslint src",
     "lint:fix": "eslint src --fix",
     "db:migrate": "node src/db/migrate.cli.js",
-    "admin:promote": "node src/db/admin-promote.cli.js"
+    "admin:promote": "node src/db/admin-promote.cli.js",
+    "mail:preview": "node src/mail-preview.cli.js"
   },
   "dependencies": {
     "argon2": "^0.45.1",

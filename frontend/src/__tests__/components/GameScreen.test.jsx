@@ -4,6 +4,7 @@ import '@testing-library/jest-dom';
 import { GameScreen } from '../../components/game';
 import { renderWithProviders, mockGameState } from '../test-utils';
 import * as gameService from '../../services/gameService';
+import { setConnessione } from '../../store/slices/uiSlice';
 
 vi.mock('../../services/gameService');
 
@@ -60,6 +61,27 @@ describe('GameScreen', () => {
 
       expect(screen.getAllByRole('button', { name: /Estrai Carta/ })[0]).toBeEnabled();
       expect(screen.getAllByTestId('conto-turno')[0]).toHaveTextContent(/0:(39|40)/);
+    });
+
+    test('without a connection the draw is off with the reason, the count is the last data and nothing is sent', () => {
+      const { store } = renderWithProviders(<GameScreen />, { preloadedState: withTurn('carlo', { playerId: 'carlo' }) });
+
+      act(() => {
+        store.dispatch(setConnessione({ stato: 'riprovo', tentativo: 2 }));
+      });
+
+      const button = screen.getAllByRole('button', { name: /Sei offline: aspetta di ricollegarti/ })[0];
+      expect(button).toBeDisabled();
+      fireEvent.click(button);
+      expect(gameService.drawCard).not.toHaveBeenCalled();
+      expect(screen.getAllByTestId('conto-turno')[0]).toHaveAttribute('data-offline', 'true');
+
+      act(() => {
+        store.dispatch(setConnessione({ stato: 'ok' }));
+      });
+
+      expect(screen.getAllByRole('button', { name: /Estrai Carta/ })[0]).toBeEnabled();
+      expect(screen.getAllByTestId('conto-turno')[0]).toHaveAttribute('data-offline', 'false');
     });
 
     test('the creator who is not on turn does not draw: he sees who does', () => {
@@ -230,9 +252,55 @@ describe('GameScreen', () => {
       leave();
 
       const dialog = screen.getByRole('dialog', { name: 'Uscire dalla partita?' });
-      expect(dialog).toHaveTextContent('perdi i crediti spesi per partecipare');
+      expect(dialog).toHaveTextContent('perdi');
+      expect(dialog).toHaveTextContent('non potrai rientrare');
       expect(window.confirm).not.toHaveBeenCalled();
       expect(gameService.leaveGame).not.toHaveBeenCalled();
+    });
+
+    test('says how many credits are lost: the entry fee of this game, which is already paid', () => {
+      const state = stateFor('carlo');
+      state.game.game = { ...state.game.game, requiredCredits: 150 };
+      renderWithProviders(<GameScreen />, { preloadedState: state });
+
+      leave();
+
+      expect(screen.getByRole('dialog', { name: 'Uscire dalla partita?' })).toHaveTextContent(
+        'perdi i 150 crediti che hai pagato per partecipare e non potrai rientrare',
+      );
+    });
+
+    test('says what stays: the balance of the player is kept', () => {
+      const state = stateFor('carlo');
+      state.game.currentPlayer = { ...state.game.currentPlayer, gettoni: 30 };
+      renderWithProviders(<GameScreen />, { preloadedState: state });
+
+      leave();
+
+      expect(screen.getByRole('dialog')).toHaveTextContent('I tuoi 30 crediti restano tuoi: vengono salvati');
+    });
+
+    test('with no credits left it says so, and does not promise a number', () => {
+      const state = stateFor('carlo');
+      state.game.currentPlayer = { ...state.game.currentPlayer, gettoni: 0 };
+      renderWithProviders(<GameScreen />, { preloadedState: state });
+
+      leave();
+
+      expect(screen.getByRole('dialog')).toHaveTextContent('Non ti restano crediti da salvare');
+      expect(screen.getByRole('dialog')).not.toHaveTextContent('restano tuoi');
+    });
+
+    test('a credit is said in the singular when it is one', () => {
+      const state = stateFor('carlo');
+      state.game.game = { ...state.game.game, requiredCredits: 1 };
+      state.game.currentPlayer = { ...state.game.currentPlayer, gettoni: 1 };
+      renderWithProviders(<GameScreen />, { preloadedState: state });
+
+      leave();
+
+      expect(screen.getByRole('dialog')).toHaveTextContent('perdi il credito che hai pagato');
+      expect(screen.getByRole('dialog')).toHaveTextContent('Il tuo credito resta tuo: viene salvato');
     });
 
     test('"Resta in partita" closes the dialog and stays', () => {

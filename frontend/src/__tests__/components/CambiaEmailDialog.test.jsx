@@ -27,6 +27,12 @@ describe('CambiaEmailDialog', () => {
     return { ...view, onClose, onChanged };
   };
 
+  test('the password has an eye', () => {
+    open('anna@example.com');
+
+    expect(screen.getAllByRole('button', { name: 'Mostra la password' })).toHaveLength(1);
+  });
+
   test('the title says add when there is no address and change when there is one', () => {
     open(null);
     expect(screen.getByRole('dialog')).toHaveTextContent('Aggiungi e-mail');

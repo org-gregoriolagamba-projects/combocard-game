@@ -31,6 +31,17 @@ describe('RecuperaPasswordDialog', () => {
     await screen.findByLabelText('Il codice che ti abbiamo mandato');
   };
 
+  describe('the eyes of the passwords', () => {
+    test('the second step has one for each of the two passwords, and the first step has none', async () => {
+      open();
+      expect(screen.queryAllByRole('button', { name: 'Mostra la password' })).toHaveLength(0);
+
+      await toSecondStep();
+
+      expect(screen.getAllByRole('button', { name: 'Mostra la password' })).toHaveLength(2);
+    });
+  });
+
   describe('the first step: the address', () => {
     test('asks for the e-mail, with the field of an address', () => {
       open();
