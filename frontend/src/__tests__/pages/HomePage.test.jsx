@@ -86,6 +86,34 @@ describe('HomePage', () => {
     expect(global.fetch.mock.calls[0][0]).toMatch(/\/auth\/register$/);
   });
 
+  describe('the recovery of the password', () => {
+    test('the link is in the login, not in the registration', () => {
+      renderWithProviders(<HomePage />);
+      expect(screen.getByRole('button', { name: 'Password dimenticata?' })).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /crea un account/i }));
+
+      expect(screen.queryByRole('button', { name: 'Password dimenticata?' })).not.toBeInTheDocument();
+    });
+
+    test('opens the dialog, which asks for the address, and "Annulla" closes it', () => {
+      renderWithProviders(<HomePage />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Password dimenticata?' }));
+
+      expect(screen.getByRole('dialog')).toHaveTextContent('Recupera la password');
+      expect(screen.getByLabelText('La tua e-mail')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Annulla' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    test('the link is easy to tap', () => {
+      renderWithProviders(<HomePage />);
+
+      expect(screen.getByRole('button', { name: 'Password dimenticata?' }).className).toContain('min-h-[44px]');
+    });
+  });
+
   describe('the declaration of age at the registration', () => {
     test('is only in the registration, not in the login', () => {
       renderWithProviders(<HomePage />);

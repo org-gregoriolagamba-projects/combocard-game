@@ -84,6 +84,8 @@ All the routes except `/api/auth` and `/api/health` need `Authorization: Bearer 
 - `PUT /api/auth/email` - Set or change the e-mail address
 - `POST /api/auth/email/code` - Send another code to verify it
 - `POST /api/auth/email/verify` - Verify it with the code
+- `POST /api/auth/password/forgot` - Ask for the code to recover a forgotten password
+- `POST /api/auth/password/reset` - Choose a new password with the code
 - `DELETE /api/auth/account` - Delete your own account
 
 ### Players

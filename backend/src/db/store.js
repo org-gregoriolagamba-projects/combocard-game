@@ -488,6 +488,33 @@ export function createMemoryStore({ drawCooldownSeconds } = {}) {
     async deleteExpiredEmailCodes({ olderThanSeconds = EXPIRED_CODE_KEPT_SECONDS } = {}) {
       return deleteStaleCodes(olderThanSeconds);
     },
+    async findAccountByVerifiedEmail(email) {
+      const account = [...accounts.values()].find((a) => a.emailVerifiedAt && a.email === email);
+      return account ? { playerId: account.playerId, suspended: Boolean(account.suspendedAt) } : null;
+    },
+    async resetPasswordWithCode(playerId, { codeHash, maxAttempts, passwordHash, actor } = {}) {
+      assertActor(actor);
+      const key = emailCodeKey(playerId, "password_reset");
+      const code = emailCodes.get(key);
+      const account = accountOf(playerId);
+      if (!code || !account || code.expiresAt <= new Date() || code.attempts >= maxAttempts) {
+        return { status: "invalid" };
+      }
+      // The try counts even if the code is wrong
+      code.attempts += 1;
+      if (!sameCodeHash(code.codeHash, codeHash)) {
+        return { status: "invalid" };
+      }
+      if (!account.emailVerifiedAt || account.email !== code.email || account.suspendedAt) {
+        return { status: "invalid" };
+      }
+      Object.assign(account, { passwordHash, mustChangePassword: false });
+      account.sessionVersion += 1;
+      revokeTokensOf(playerId);
+      emailCodes.delete(key);
+      pushAudit(actor, "password_recovered", playerId, {});
+      return { status: "recovered" };
+    },
     async changeAccountPassword(playerId, passwordHash, { actor } = {}) {
       assertActor(actor);
       const account = [...accounts.values()].find((a) => a.playerId === playerId);
@@ -1313,6 +1340,70 @@ export function createPostgresStore(pool, { retryDelayMs = DEFAULT_RETRY_DELAY_M
           [actor.type, actor.id ?? null, playerId],
         );
         return { status: "verified" };
+      });
+    },
+
+    /**
+     * The account that has verified an address, to send it the code to recover the password
+     * @param {string} email - Address, in lower case
+     * @returns {Promise<Object|null>} { playerId, suspended }, or null if nobody has verified it
+     */
+    async findAccountByVerifiedEmail(email) {
+      const { rows } = await pool.query(
+        `SELECT player_id AS "playerId", suspended_at IS NOT NULL AS suspended
+         FROM user_accounts WHERE email = $1 AND email_verified_at IS NOT NULL`,
+        [email],
+      );
+      return rows[0] ?? null;
+    },
+
+    /**
+     * Recover a password with the code that came by e-mail, in one step: it changes the password, ends every
+     * session, uses the code up and writes password_recovered. Every try counts, even a wrong one (it stays when
+     * the answer is "invalid"). The account row is locked before the code row, as the other writers do.
+     * @param {string} playerId - Player of the account
+     * @param {Object} recovery - { codeHash, maxAttempts, passwordHash, actor }
+     * @returns {Promise<Object>} { status: 'recovered' | 'invalid' }
+     */
+    async resetPasswordWithCode(playerId, { codeHash, maxAttempts, passwordHash, actor } = {}) {
+      assertActor(actor);
+      return withTransaction(async (client) => {
+        const { rows: accounts } = await client.query(
+          `SELECT email, email_verified_at IS NOT NULL AS verified, suspended_at IS NOT NULL AS suspended
+           FROM user_accounts WHERE player_id = $1 FOR UPDATE`,
+          [playerId],
+        );
+        if (accounts.length === 0) {
+          return { status: "invalid" };
+        }
+        const { rows } = await client.query(
+          `SELECT email, code_hash AS "codeHash", attempts, expires_at > now() AS alive
+           FROM email_codes WHERE player_id = $1 AND purpose = 'password_reset' FOR UPDATE`,
+          [playerId],
+        );
+        const code = rows[0];
+        if (!code || !code.alive || code.attempts >= maxAttempts) {
+          return { status: "invalid" };
+        }
+        await client.query("UPDATE email_codes SET attempts = attempts + 1 WHERE player_id = $1 AND purpose = 'password_reset'", [playerId]);
+        const account = accounts[0];
+        if (!sameCodeHash(code.codeHash, codeHash) || !account.verified || account.email !== code.email || account.suspended) {
+          return { status: "invalid" };
+        }
+        await client.query(
+          `UPDATE user_accounts
+           SET password_hash = $2, must_change_password = false, session_version = session_version + 1
+           WHERE player_id = $1`,
+          [playerId, passwordHash],
+        );
+        await revokeTokensOf(client, playerId);
+        await client.query("DELETE FROM email_codes WHERE player_id = $1 AND purpose = 'password_reset'", [playerId]);
+        await client.query(
+          `INSERT INTO audit_log (actor_type, actor_id, action, target_id, details)
+           VALUES ($1, $2, 'password_recovered', $3, '{}')`,
+          [actor.type, actor.id ?? null, playerId],
+        );
+        return { status: "recovered" };
       });
     },
 

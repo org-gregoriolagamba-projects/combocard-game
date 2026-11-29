@@ -39,6 +39,7 @@ const EVENTS = [
   event(15, 'user_deleted', { role: 'player', reason: null, self: true }, { actorName: null, targetName: null }),
   event(16, 'email_verified', {}, { actorId: 'p1', actorName: 'Anna', targetId: 'p1', targetName: 'Anna' }),
   event(17, 'email_changed', { hadEmail: true, wasVerified: true }, { actorId: 'p1', actorName: 'Anna', targetId: 'p1', targetName: 'Anna' }),
+  event(18, 'password_recovered', {}, { actorId: 'p1', actorName: 'Anna', targetId: 'p1', targetName: 'Anna' }),
 ];
 
 describe('AdminScreen: the audit log', () => {
@@ -87,6 +88,7 @@ describe('AdminScreen: the audit log', () => {
     expect(sentences[14]).toContain('Un utente ha eliminato il proprio account');
     expect(sentences[15]).toContain('Anna ha verificato la propria e-mail');
     expect(sentences[16]).toContain('Anna ha cambiato la propria e-mail');
+    expect(sentences[17]).toContain('Anna ha recuperato la propria password con il codice');
   });
 
   test('every action has its time', async () => {

@@ -64,6 +64,26 @@ export function buildVerificationMessage({ code, ttlMinutes }) {
 }
 
 /**
+ * The message that carries the code to recover a password: what it is, how long it lasts and what to do if it
+ * was not asked for. It does not say anything about the account.
+ * @param {Object} options - { code, ttlMinutes }
+ * @returns {{ subject: string, text: string }} The message
+ */
+export function buildPasswordResetMessage({ code, ttlMinutes }) {
+  return {
+    subject: "Il tuo codice per reimpostare la password di ComboCard",
+    text: [
+      `Il tuo codice per reimpostare la password è ${code}.`,
+      `Vale ${ttlMinutes} minuti.`,
+      "Se non sei stato tu, ignora questo messaggio: la tua password non cambia.",
+    ].join("\n"),
+  };
+}
+
+// The message of each purpose of a code
+const MESSAGES = { verify_email: buildVerificationMessage, password_reset: buildPasswordResetMessage };
+
+/**
  * A limit on how many codes an address can receive in a window, whoever asks. Unverified addresses are not
  * unique, so many accounts can use the address of somebody else: without this, a stranger could fill that
  * mailbox and use up the daily quota of the mail provider. It lives in memory (a restart empties it) and
@@ -112,20 +132,20 @@ export function createRecipientLimiter({ max, windowMs }) {
 export const recipientLimiter = createRecipientLimiter({ max: mailConfig.codeMaxPerAddress, windowMs: 60 * 60 * 1000 });
 
 /**
- * Issue a code to verify an address and send it. The code is kept only as a hash; if the message cannot be
- * sent the code stays (the player asks for another after the wait).
+ * Issue a code and send it: to verify an address or to recover a password. The code is kept only as a hash; if
+ * the message cannot be sent the code stays (the player asks for another after the wait).
  * @param {Object} store - Store of the application
- * @param {Object} account - { playerId, email }
+ * @param {Object} account - { playerId, email, purpose }: purpose is 'verify_email' (the default) or 'password_reset'
  * @param {Object} [cfg] - Mail settings (for the tests)
  * @returns {Promise<Object>} { sent: true }, or { sent: false, reason: "cooldown" | "recipient", retryAfter } (too
  *   soon for the account, or too many codes to that address), or { sent: false, reason: "mail" } if the message
  *   could not be sent
  */
-export async function requestVerification(store, { playerId, email }, cfg = mailConfig) {
+export async function requestVerification(store, { playerId, email, purpose = "verify_email" }, cfg = mailConfig) {
   const code = generateCode();
-  const issued = await store.issueEmailCode(playerId, "verify_email", {
+  const issued = await store.issueEmailCode(playerId, purpose, {
     email,
-    codeHash: hashCode(playerId, "verify_email", code),
+    codeHash: hashCode(playerId, purpose, code),
     ttlSeconds: cfg.codeTtlMinutes * 60,
     cooldownSeconds: cfg.codeResendSeconds,
   });
@@ -140,11 +160,11 @@ export async function requestVerification(store, { playerId, email }, cfg = mail
     return { sent: false, reason: "recipient", retryAfter: place.retryAfter };
   }
   try {
-    await sendMail({ to: email, ...buildVerificationMessage({ code, ttlMinutes: cfg.codeTtlMinutes }) }, cfg);
+    await sendMail({ to: email, ...MESSAGES[purpose]({ code, ttlMinutes: cfg.codeTtlMinutes }) }, cfg);
     return { sent: true };
   } catch (err) {
     // Never the address, and never the code
-    console.error(`❌ Could not send the verification code of player ${playerId}: ${err.message}`);
+    console.error(`❌ Could not send the ${purpose === "verify_email" ? "verification" : "password recovery"} code of player ${playerId}: ${err.message}`);
     return { sent: false, reason: "mail" };
   }
 }

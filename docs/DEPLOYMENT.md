@@ -389,13 +389,13 @@ The same command is the way out if no admin is left, and `--demote` makes an adm
 
 ### E-mail (Resend)
 
-The server sends one kind of message: the code of 6 digits that verifies the e-mail of an account (and, with the recovery of the password, the one that recovers it). It sends it with [Resend](https://resend.com) over HTTPS, because Render and many hosts block the SMTP ports.
+The server sends one kind of message: the code of 6 digits that verifies the e-mail of an account and the one that recovers a forgotten password. It sends it with [Resend](https://resend.com) over HTTPS, because Render and many hosts block the SMTP ports.
 
 1. Create an account on Resend, **add your domain** and choose a region (the region decides where the messages are sent from, **not** where Resend keeps its data: account data, metadata and logs stay in the United States, as the privacy notice says).
 2. Copy the DNS records that Resend shows for the domain (DKIM and the others) into the DNS of the domain, **as they are shown**. On Cloudflare create them as "DNS only" (grey cloud). Do not touch the `MX` records of the mailbox: they are the ones of OVHcloud and the mail of the domain depends on them. If Resend asks for an `SPF` record on the main domain, **join** it to the one that already exists (`include:` of both): a domain can have only one. Add a `DMARC` record too, for example `v=DMARC1; p=none; rua=mailto:privacy@combocard.it`, and look at the reports before you tighten it.
 3. Wait until Resend says the domain is verified, then create an API key with only the permission to send.
 4. Set `MAIL_PROVIDER=resend`, `RESEND_API_KEY` and `MAIL_FROM` (an address of the verified domain, for example `ComboCard <no-reply@game.example.com>`) in `backend/.env`.
-5. Register a test account with an address you read and check that the code arrives (also in the junk folder): if it does not, the player can ask for another one after 60 seconds, and the server writes `Could not send the verification code of player …` in the log (never the address).
+5. Register a test account with an address you read and check that the code arrives (also in the junk folder): if it does not, the player can ask for another one after 60 seconds, and the server writes `Could not send the verification code of player …` (or `… password recovery code …`) in the log (never the address).
 
 For a rehearsal on a real server **without** Resend, `MAIL_PROVIDER=console` with `MAIL_ALLOW_CONSOLE=true` writes the messages in the log of the server: the codes are readable by whoever reads the log, so use it only for a short test. **Never** `MAIL_PROVIDER=memory` with `MAIL_ALLOW_MEMORY=true`: it is for the end-to-end tests and shows every code at `/api/test/outbox` to anybody.
 
@@ -412,7 +412,7 @@ An admin turns the maintenance on from the Amministrazione screen, tab "Avvisi" 
 - **Players already registered:** at the first access after the update they see a screen to accept the terms of use before they can create or join a game or take credits; a game in progress is not interrupted.
 - **Free credits:** the cash desk adds credits without any payment, which is fine only as long as they have no real value.
 - **E-mail:** `MAIL_PROVIDER=resend` with the key and the sender (see [E-mail](#e-mail-resend)), the domain verified on Resend and a test registration that received its code. **Resend** is among the providers of the privacy notice (outside the European Economic Area), and the terms have a new version, so who is already registered accepts again.
-- **Forgotten passwords:** there is no recovery with the e-mail yet (#44, second part): until then a player who forgets the password depends on an admin, who resets it.
+- **Forgotten passwords:** a player with a verified e-mail recovers the password from the login ("Password dimenticata?", with a code sent by e-mail: see [AUTH.md](AUTH.md)). Without a verified address the player still depends on an admin, who resets it with a temporary password. Do the whole recovery on the real site before opening it (right after the test registration).
 
 ---
 

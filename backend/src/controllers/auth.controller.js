@@ -351,6 +351,74 @@ export const verifyEmail = asyncHandler(async (req, res) => {
 });
 
 /**
+ * A player who has forgotten the password asks for a code. The answer is **always the same**, and it leaves
+ * before any work is done, so that neither what it says nor how long it takes shows whether the address has an
+ * account: the code is issued and sent after it, and only to an account that has verified that address and is
+ * not suspended.
+ * POST /api/auth/password/forgot
+ */
+export const forgotPassword = asyncHandler(async (req, res) => {
+  const { email } = req.body;
+  res.set("Cache-Control", "no-store");
+  sendSuccess(res, null, "If the address belongs to an account that has verified it, a code has been sent");
+
+  try {
+    const account = await req.store.findAccountByVerifiedEmail(email);
+    if (account && !account.suspended) {
+      await requestVerification(req.store, { playerId: account.playerId, email, purpose: "password_reset" });
+    }
+  } catch (err) {
+    // The answer has already gone: nothing to tell, only to write down (never the address)
+    console.error(`❌ Could not issue a code to recover a password: ${err.message}`);
+  }
+});
+
+/**
+ * Choose a new password with the code. Wrong, expired, used, never asked for, too tried, an unknown address
+ * or an account that cannot recover: always the same 400. When it works every session of the account ends.
+ * POST /api/auth/password/reset
+ */
+export const resetPassword = asyncHandler(async (req, res) => {
+  const { email, code, newPassword } = req.body;
+  // The new password is always hashed first: an unknown address costs the same time as a known one
+  const passwordHash = await hashPassword(newPassword);
+
+  let account;
+  try {
+    account = await req.store.findAccountByVerifiedEmail(email);
+  } catch (err) {
+    console.error(`❌ Could not look for the account of a recovery: ${err.message}`);
+    throw new AppError(STORAGE_UNAVAILABLE, 503);
+  }
+  if (!account || account.suspended) {
+    throw new AppError("Invalid or expired code", 400);
+  }
+
+  let result;
+  try {
+    result = await req.store.resetPasswordWithCode(account.playerId, {
+      codeHash: hashCode(account.playerId, "password_reset", code),
+      maxAttempts: mailConfig.codeMaxAttempts,
+      passwordHash,
+      actor: { type: "player", id: account.playerId },
+    });
+  } catch (err) {
+    console.error(`❌ Could not recover the password of player ${account.playerId}: ${err.message}`);
+    throw new AppError(STORAGE_UNAVAILABLE, 503);
+  }
+  if (result.status !== "recovered") {
+    throw new AppError("Invalid or expired code", 400);
+  }
+
+  // The sessions are over: the connections are told and closed, and this browser forgets its cookie
+  req.io.to(playerRoom(account.playerId)).emit("sessionEnded", { reason: "revoked" });
+  req.io.in(playerRoom(account.playerId)).disconnectSockets(true);
+  clearRefreshCookie(res);
+  res.set("Cache-Control", "no-store");
+  sendSuccess(res, { recovered: true }, "Password recovered");
+});
+
+/**
  * Delete the own account, for good. The password is asked again (a stolen token is not enough); nobody who
  * is in a game, and not the last active admin, can. The sessions of every device end.
  * DELETE /api/auth/account

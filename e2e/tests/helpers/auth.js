@@ -94,6 +94,39 @@ export async function registerPlayer(request, apiUrl, base, { acceptRules = true
 }
 
 /**
+ * How many messages were sent to an address (the server keeps the mail in memory while the tests run)
+ * @param {APIRequestContext} request - Playwright request context
+ * @param {string} apiUrl - Backend URL
+ * @param {string} address - E-mail address
+ * @returns {Promise<Array<{ subject: string, text: string }>>} The messages, the oldest first
+ */
+export async function messagesTo(request, apiUrl, address) {
+  const response = await request.get(`${apiUrl}/api/test/outbox`, { params: { to: address } });
+  return (await response.json()).messages;
+}
+
+/**
+ * The code of the message that arrives after the ones already known: a code that is asked for is sent after the
+ * answer, so the test waits for it.
+ * @param {APIRequestContext} request - Playwright request context
+ * @param {string} apiUrl - Backend URL
+ * @param {string} address - E-mail address
+ * @param {number} known - How many messages there were before
+ * @returns {Promise<string>} The 6 digits of the new message
+ * @throws {Error} If no message arrives in 8 seconds
+ */
+export async function nextCode(request, apiUrl, address, known) {
+  for (let i = 0; i < 40; i++) {
+    const messages = await messagesTo(request, apiUrl, address);
+    if (messages.length > known) {
+      return messages.at(-1).text.match(/\b(\d{6})\b/)[1];
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  throw new Error(`No message arrived for ${address}`);
+}
+
+/**
  * The code of the last message sent to an address. The server keeps the mail in memory while the end-to-end
  * tests run (MAIL_PROVIDER=memory) and shows it at /api/test/outbox.
  * @param {APIRequestContext} request - Playwright request context

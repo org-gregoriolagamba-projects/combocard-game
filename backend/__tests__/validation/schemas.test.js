@@ -8,6 +8,8 @@ import {
   registerSchema,
   setEmailSchema,
   verifyEmailSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
   acceptTermsSchema,
   adminAnnouncementSchema,
   adminMaintenanceSchema,
@@ -111,6 +113,53 @@ describe('verifyEmailSchema', () => {
 
   test('needs the code', () => {
     expect(isValid(verifyEmailSchema, {})).toBe(false);
+  });
+
+  test('the message of a malformed code does not repeat what was typed', () => {
+    const { error } = verifyEmailSchema.validate({ code: '12 3456' });
+
+    expect(error.message).not.toContain('12 3456');
+    expect(error.message).toMatch(/6 digits/);
+  });
+});
+
+describe('forgotPasswordSchema', () => {
+  test('needs an e-mail, trims it and turns it into lower case', () => {
+    expect(forgotPasswordSchema.validate({ email: ' Anna@Example.COM ' }).value).toEqual({ email: 'anna@example.com' });
+    expect(isValid(forgotPasswordSchema, {})).toBe(false);
+    expect(isValid(forgotPasswordSchema, { email: 'not an address' })).toBe(false);
+  });
+
+  test('does not take anything else', () => {
+    expect(forgotPasswordSchema.validate({ email: 'a@example.com', playerId: 'p1' }, { stripUnknown: true }).value).toEqual({ email: 'a@example.com' });
+  });
+});
+
+describe('resetPasswordSchema', () => {
+  const valid = { email: 'anna@example.com', code: '123456', newPassword: 'long enough' };
+
+  test('accepts the address, the 6 digits and a password of 8 to 128 characters', () => {
+    expect(isValid(resetPasswordSchema, valid)).toBe(true);
+    expect(isValid(resetPasswordSchema, { ...valid, newPassword: 'x'.repeat(128) })).toBe(true);
+  });
+
+  test.each([
+    ['without the address', { code: '123456', newPassword: 'long enough' }],
+    ['with a wrong address', { ...valid, email: 'anna' }],
+    ['without the code', { email: valid.email, newPassword: 'long enough' }],
+    ['with a code of 5 digits', { ...valid, code: '12345' }],
+    ['with a code that is not digits', { ...valid, code: 'abcdef' }],
+    ['without the password', { email: valid.email, code: '123456' }],
+    ['with a password that is too short', { ...valid, newPassword: 'short' }],
+    ['with a password that is too long', { ...valid, newPassword: 'x'.repeat(129) }],
+  ])('rejects a request %s', (_label, body) => {
+    expect(isValid(resetPasswordSchema, body)).toBe(false);
+  });
+
+  test('the message of a bad code or password does not repeat what was typed', () => {
+    const { error } = resetPasswordSchema.validate({ ...valid, code: '12 3456' }, { abortEarly: false });
+
+    expect(error.message).not.toContain('12 3456');
   });
 });
 
