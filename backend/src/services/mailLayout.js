@@ -22,8 +22,8 @@ const COLORS = {
   goldDark: "#e6b52e",
   light: "#b7bfdc",
 };
-const SANS = `-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif`;
-const MONO = `'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace`;
+const SANS = "-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+const MONO = "'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'Courier New', monospace";
 
 /**
  * What the HTML would read as markup becomes text
