@@ -57,9 +57,25 @@ export const setEmailSchema = Joi.object({
   password: Joi.string().max(128).required(),
 });
 
-// The code that came by e-mail: exactly 6 digits, as written
+// The code that came by e-mail: exactly 6 digits, as written. The message does not repeat what was typed.
+const emailCode = Joi.string()
+  .pattern(/^\d{6}$/)
+  .messages({ "string.pattern.base": "\"code\" must be 6 digits" });
+
 export const verifyEmailSchema = Joi.object({
-  code: Joi.string().pattern(/^\d{6}$/).required(),
+  code: emailCode.required(),
+});
+
+// A player who has forgotten the password asks for a code: only the address, and the answer is always the same
+export const forgotPasswordSchema = Joi.object({
+  email: email.required(),
+});
+
+// ... and answers with the address, the code and the new password (the same rules as at the registration)
+export const resetPasswordSchema = Joi.object({
+  email: email.required(),
+  code: emailCode.required(),
+  newPassword: Joi.string().min(8).max(128).required(),
 });
 
 // The user deletes their own account: the password is asked again

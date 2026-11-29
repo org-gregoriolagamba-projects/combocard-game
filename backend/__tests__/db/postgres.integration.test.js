@@ -707,6 +707,98 @@ describeWithDb('PostgreSQL store', () => {
     });
   });
 
+  describe('recovery of the password with a code', () => {
+    const ANNA = 'anna@example.com';
+    const actor = { type: 'player', id: 'p1' };
+    const issue = { email: ANNA, codeHash: 'reset-hash', ttlSeconds: 600, cooldownSeconds: 60 };
+    const recover = (overrides = {}) => ({ codeHash: 'reset-hash', maxAttempts: 5, passwordHash: 'new-hash', actor, ...overrides });
+    const resetRow = async (playerId) =>
+      (await pool.query("SELECT * FROM email_codes WHERE player_id = $1 AND purpose = 'password_reset'", [playerId])).rows[0];
+
+    beforeEach(async () => {
+      await store.createAccount({ ...player, id: 'p1', name: 'p1' }, { username: 'p1', usernameKey: 'p1', passwordHash: 'old-hash', email: ANNA });
+      await store.createAccount({ ...player, id: 'p2', name: 'p2' }, { username: 'p2', usernameKey: 'p2', passwordHash: 'h2', email: 'carlo@example.com' });
+      await store.issueEmailCode('p1', 'verify_email', { ...issue, codeHash: 'verify-hash' });
+      await store.verifyEmailCode('p1', 'verify_email', { codeHash: 'verify-hash', maxAttempts: 5, actor });
+      await store.issueEmailCode('p1', 'password_reset', issue);
+    });
+
+    test('findAccountByVerifiedEmail finds only an address that is verified, and says if the account is suspended', async () => {
+      await expect(store.findAccountByVerifiedEmail(ANNA)).resolves.toEqual({ playerId: 'p1', suspended: false });
+      await expect(store.findAccountByVerifiedEmail('carlo@example.com')).resolves.toBeNull();
+      await expect(store.findAccountByVerifiedEmail('nobody@example.com')).resolves.toBeNull();
+
+      await store.setAccountSuspended('p1', true, { actor: { type: 'system' }, reason: 'prova' });
+
+      await expect(store.findAccountByVerifiedEmail(ANNA)).resolves.toEqual({ playerId: 'p1', suspended: true });
+    });
+
+    test('changes the password, ends the sessions, uses the code up and writes password_recovered, in one step', async () => {
+      await store.resetAccountPassword('p1', 'temporary-hash', { actor: { type: 'system' }, reason: 'prova' });
+      await store.createRefreshToken({ tokenHash: 'rt1', familyId: 'f1', playerId: 'p1', expiresAt: new Date(Date.now() + 86400000) });
+      const before = (await store.findAccountById('p1')).sessionVersion;
+
+      await expect(store.resetPasswordWithCode('p1', recover())).resolves.toEqual({ status: 'recovered' });
+
+      await expect(store.getPasswordHash('p1')).resolves.toBe('new-hash');
+      await expect(store.findAccountById('p1')).resolves.toMatchObject({ mustChangePassword: false, sessionVersion: before + 1 });
+      await expect(store.rotateRefreshToken('rt1', { tokenHash: 'rt2', expiresAt: new Date(Date.now() + 86400000), graceSeconds: 10 })).resolves.toBeNull();
+      await expect(resetRow('p1')).resolves.toBeUndefined();
+      const [event] = await store.listAuditEvents({ targetId: 'p1', limit: 1 });
+      expect(event).toMatchObject({ action: 'password_recovered', actorId: 'p1', details: {} });
+      expect(JSON.stringify(event)).not.toContain(ANNA);
+    });
+
+    test('a failed try keeps the try that was counted, and after the maximum even the right code is refused', async () => {
+      await expect(store.resetPasswordWithCode('p1', recover({ codeHash: 'wrong' }))).resolves.toEqual({ status: 'invalid' });
+      expect((await resetRow('p1')).attempts).toBe(1);
+
+      for (let i = 0; i < 4; i++) {
+        await store.resetPasswordWithCode('p1', recover({ codeHash: 'wrong' }));
+      }
+
+      await expect(store.resetPasswordWithCode('p1', recover())).resolves.toEqual({ status: 'invalid' });
+      await expect(store.getPasswordHash('p1')).resolves.toBe('old-hash');
+    });
+
+    test('ten wrong codes at the same time count at most the maximum, and then the right one is refused', async () => {
+      const results = await Promise.all(Array.from({ length: 10 }, () => store.resetPasswordWithCode('p1', recover({ codeHash: 'wrong' }))));
+
+      expect(results.every((r) => r.status === 'invalid')).toBe(true);
+      expect((await resetRow('p1')).attempts).toBe(5);
+      await expect(store.resetPasswordWithCode('p1', recover())).resolves.toEqual({ status: 'invalid' });
+    });
+
+    test('two right codes at the same time recover once: the code is used up', async () => {
+      const results = await Promise.all([
+        store.resetPasswordWithCode('p1', recover({ passwordHash: 'first' })),
+        store.resetPasswordWithCode('p1', recover({ passwordHash: 'second' })),
+      ]);
+
+      expect(results.map((r) => r.status).sort()).toEqual(['invalid', 'recovered']);
+      const hash = await store.getPasswordHash('p1');
+      expect(['first', 'second']).toContain(hash);
+    });
+
+    test('an expired code, a code of another purpose, an address changed or an account suspended are all invalid', async () => {
+      await pool.query("UPDATE email_codes SET expires_at = now() - interval '1 second' WHERE purpose = 'password_reset'");
+      await expect(store.resetPasswordWithCode('p1', recover())).resolves.toEqual({ status: 'invalid' });
+
+      await pool.query("UPDATE email_codes SET expires_at = now() + interval '10 minutes' WHERE purpose = 'password_reset'");
+      await store.setAccountEmail('p1', 'new@example.com', { actor });
+      await expect(store.resetPasswordWithCode('p1', recover())).resolves.toEqual({ status: 'invalid' });
+
+      await expect(store.resetPasswordWithCode('p2', recover({ codeHash: 'verify-hash' }))).resolves.toEqual({ status: 'invalid' });
+      await expect(store.getPasswordHash('p1')).resolves.toBe('old-hash');
+    });
+
+    test('a suspended account does not recover', async () => {
+      await store.setAccountSuspended('p1', true, { actor: { type: 'system' }, reason: 'prova' });
+
+      await expect(store.resetPasswordWithCode('p1', recover())).resolves.toEqual({ status: 'invalid' });
+    });
+  });
+
   describe('the e-mail and the accounts that exist (migration 015)', () => {
     test('the accounts of before have no address, and the table of the codes exists', async () => {
       const upTo014 = await mkdtemp(path.join(os.tmpdir(), 'migrations-'));

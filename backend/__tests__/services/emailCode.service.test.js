@@ -5,7 +5,7 @@
  */
 
 import { jest } from '@jest/globals';
-import { generateCode, hashCode, codesEqual, buildVerificationMessage, createRecipientLimiter } from '../../src/services/emailCode.service.js';
+import { generateCode, hashCode, codesEqual, buildVerificationMessage, buildPasswordResetMessage, createRecipientLimiter } from '../../src/services/emailCode.service.js';
 
 describe('generateCode', () => {
   test('keeps the leading zeros', () => {
@@ -125,5 +125,23 @@ describe('createRecipientLimiter', () => {
     limiter.reset();
 
     expect(limiter.take('a@example.com', 1).allowed).toBe(true);
+  });
+});
+
+describe('the message of the recovery of the password', () => {
+  test('has the code, how long it lasts and what to do if it was not asked for, and nothing else', () => {
+    const { subject, text } = buildPasswordResetMessage({ code: '654321', ttlMinutes: 10 });
+
+    expect(subject).toBe('Il tuo codice per reimpostare la password di ComboCard');
+    expect(text).toContain('654321');
+    expect(text).toContain('10 minuti');
+    expect(text).toMatch(/se non sei stato tu, ignora questo messaggio/i);
+    expect(text).not.toMatch(/http|www\.|euro|€/i);
+    expect(subject).not.toContain('654321');
+  });
+
+  test('is not the message of the verification of the address', () => {
+    expect(buildPasswordResetMessage({ code: '111111', ttlMinutes: 10 }).text).toMatch(/reimpostare la password/);
+    expect(buildVerificationMessage({ code: '111111', ttlMinutes: 10 }).text).not.toMatch(/reimpostare/);
   });
 });

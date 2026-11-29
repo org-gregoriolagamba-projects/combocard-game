@@ -7,7 +7,7 @@
 
 import authRouter from '../../src/routes/auth.routes.js';
 import { requireAuth, requireAuthToChangePassword } from '../../src/middleware/auth.middleware.js';
-import { emailLimiter, emailVerifyLimiter } from '../../src/middleware/rateLimiter.middleware.js';
+import { emailLimiter, emailVerifyLimiter, loginLimiter, strictLimiter } from '../../src/middleware/rateLimiter.middleware.js';
 
 const routeOf = (path, method) =>
   authRouter.stack.find((layer) => layer.route?.path === path && layer.route.methods[method])?.route;
@@ -33,6 +33,18 @@ describe('auth router', () => {
     expect(handlers).not.toContain(requireAuthToChangePassword);
     // the login comes first: the limit needs to know the player
     expect(handlers.indexOf(requireAuth)).toBeLessThan(handlers.indexOf(limiter));
+  });
+
+  test.each([
+    ['/password/forgot', 'post', strictLimiter],
+    ['/password/reset', 'post', loginLimiter],
+  ])('%s is open without a login (the player has forgotten the password), limited and validated', (path, method, limiter) => {
+    const handlers = routeOf(path, method).stack.map((layer) => layer.handle);
+
+    expect(handlers).toContain(limiter);
+    expect(handlers).not.toContain(requireAuth);
+    expect(handlers).not.toContain(requireAuthToChangePassword);
+    expect(handlers.length).toBeGreaterThanOrEqual(3); // limit, validation, handler
   });
 
   test('the routes with a body validate it', () => {
