@@ -17,6 +17,7 @@ import Credito from "./Credito";
 import DeleteAccountDialog from "./DeleteAccountDialog";
 import EmailBanner from "./EmailBanner";
 import VerificaEmailDialog from "./VerificaEmailDialog";
+import RegoleLink from "./RegoleLink";
 import CambiaEmailDialog from "./CambiaEmailDialog";
 
 // The number typed in a field, NaN when it is empty or is not a whole number
@@ -284,6 +285,7 @@ function HallScreen() {
               <History size={18} aria-hidden="true" />
               Storico e statistiche
             </button>
+            <RegoleLink />
             {/* Only an admin sees the way in: the server refuses everybody else anyway */}
             {role === "admin" ? (
               <button
@@ -544,8 +546,9 @@ function HallScreen() {
 
       {showDelete && <DeleteAccountDialog onClose={() => setShowDelete(false)} />}
       {emailDialog === "verify" && <VerificaEmailDialog onClose={() => setEmailDialog(null)} />}
+      {emailDialog === "verify-sent" && <VerificaEmailDialog alreadySent onClose={() => setEmailDialog(null)} />}
       {emailDialog === "change" && (
-        <CambiaEmailDialog onClose={() => setEmailDialog(null)} onChanged={() => setEmailDialog("verify")} />
+        <CambiaEmailDialog onClose={() => setEmailDialog(null)} onChanged={() => setEmailDialog("verify-sent")} />
       )}
     </div>
   );

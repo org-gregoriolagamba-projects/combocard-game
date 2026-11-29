@@ -45,6 +45,14 @@ describe('LobbyScreen', () => {
     expect(screen.getByText(/Unisciti a Partita Privata/i)).toBeInTheDocument();
   });
 
+  test('has the button of the rules, to read them again before the start', () => {
+    renderWithProviders(<LobbyScreen />, { preloadedState: state() });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Le regole' }));
+
+    expect(screen.getByRole('dialog', { name: 'Le regole del gioco' })).toBeInTheDocument();
+  });
+
   test('a public game does not explain the private entrance', () => {
     renderWithProviders(<LobbyScreen />, { preloadedState: state({ isPrivate: false }) });
 

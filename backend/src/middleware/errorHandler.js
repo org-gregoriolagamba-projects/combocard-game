@@ -37,6 +37,11 @@ const retryAfterOf = (err, res) => {
 const codeOf = (err) => (typeof err.code === "string" ? { code: err.code } : {});
 
 /**
+ * A refused body carries `fields` ([{ field, type }]): which field failed and which rule it broke
+ */
+const fieldsOf = (err) => (Array.isArray(err.fields) ? { fields: err.fields } : {});
+
+/**
  * Send error response in development environment
  */
 const sendErrorDev = (err, res) => {
@@ -46,6 +51,7 @@ const sendErrorDev = (err, res) => {
     message: err.message,
     stack: err.stack,
     ...codeOf(err),
+    ...fieldsOf(err),
     ...retryAfterOf(err, res),
   });
 };
@@ -60,6 +66,7 @@ const sendErrorProd = (err, res) => {
       status: err.status,
       message: err.message,
       ...codeOf(err),
+      ...fieldsOf(err),
       ...retryAfterOf(err, res),
     });
   } else {

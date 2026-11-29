@@ -1,4 +1,4 @@
-import { translateServerError } from '../../utils/errors.utils';
+import { translateServerError, fieldMessage, refusalByField, TERMS_MESSAGE, ADULT_MESSAGE } from '../../utils/errors.utils';
 
 describe('translateServerError', () => {
   test.each([
@@ -138,5 +138,42 @@ describe('translateServerError', () => {
     test('a setting it does not know is shown with its key', () => {
       expect(translateServerError('"values.cheat" must be an integer')).toBe('cheat: scrivi un numero intero');
     });
+  });
+});
+
+describe('the refusal of the server, by field', () => {
+  test('gives a message in Italian for the field and the rule that failed', () => {
+    expect(fieldMessage('email', 'string.email')).toBe("Controlla l'indirizzo e-mail: non sembra valido");
+    expect(fieldMessage('username', 'string.pattern.base')).toBe('Il nome utente può contenere solo lettere, numeri, spazi e i simboli _ . -');
+    expect(fieldMessage('password', 'string.min')).toBe('La password deve avere almeno 8 caratteri');
+  });
+
+  test('a field or a rule that is not known has no message: the English rule never reaches the player', () => {
+    expect(fieldMessage('email', 'string.base')).toBeNull();
+    expect(fieldMessage('nickname', 'string.min')).toBeNull();
+  });
+
+  test('names each field of the refusal, and the declarations as terms and adult', () => {
+    const { found, unknown } = refusalByField([
+      { field: 'email', type: 'string.email' },
+      { field: 'confirmAdult', type: 'any.only' },
+      { field: 'acceptTerms', type: 'any.only' },
+    ]);
+
+    expect(found).toEqual({ email: "Controlla l'indirizzo e-mail: non sembra valido", adult: ADULT_MESSAGE, terms: TERMS_MESSAGE });
+    expect(unknown).toBe(false);
+  });
+
+  test('says that something has no field in the form (the generic message stays)', () => {
+    const { found, unknown } = refusalByField([{ field: 'termsVersion', type: 'any.only' }]);
+
+    expect(found).toEqual({});
+    expect(unknown).toBe(true);
+  });
+
+  test('a username taken and an address in use name no field, but belong to one', () => {
+    expect(refusalByField(undefined, 'Questo nome utente è già in uso').found).toEqual({ username: 'Questo nome utente è già in uso' });
+    expect(refusalByField(undefined, 'Questo indirizzo è già in uso').found).toEqual({ email: 'Questo indirizzo è già in uso' });
+    expect(refusalByField(undefined, 'Nome utente o password non corretti').found).toEqual({});
   });
 });

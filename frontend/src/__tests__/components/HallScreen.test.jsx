@@ -549,13 +549,24 @@ describe('HallScreen: the e-mail', () => {
     settingsService.getSettings.mockResolvedValue({ values: readySettings.values, limits: readySettings.limits, defaults: readySettings.values });
   });
 
-  test('a player with an address not verified sees the notice, and it opens the verification', async () => {
+  test('has the button of the rules, with the numbers of the server', () => {
+    renderWithProviders(<HallScreen />, { preloadedState: withEmail({ address: 'anna@example.com', verified: true }) });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Le regole' }));
+
+    expect(screen.getByRole('dialog', { name: 'Le regole del gioco' })).toHaveTextContent('Si gioca da 2 a 10.');
+  });
+
+  test('a player with an address not verified sees the notice, and it opens the verification and sends the code', async () => {
+    authService.requestEmailCode.mockResolvedValue({ address: 'anna@example.com', verified: false, codeSent: true });
     renderWithProviders(<HallScreen />, { preloadedState: withEmail({ address: 'anna@example.com', verified: false }) });
 
     expect(screen.getByRole('status')).toHaveTextContent('Verifica la tua e-mail');
     fireEvent.click(screen.getByRole('button', { name: 'Verifica e-mail' }));
 
     expect(await screen.findByRole('dialog')).toHaveTextContent('anna@example.com');
+    await waitFor(() => expect(authService.requestEmailCode).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText(/Ti abbiamo mandato un codice di 6 cifre a/)).toBeInTheDocument();
   });
 
   test('a player with the address verified does not see the notice', () => {
@@ -575,6 +586,8 @@ describe('HallScreen: the e-mail', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Salva e-mail' }));
 
     expect(await screen.findByLabelText('Il codice che ti abbiamo mandato')).toBeInTheDocument();
+    // The code left with the change of address: the dialog does not send a second one
+    expect(authService.requestEmailCode).not.toHaveBeenCalled();
   });
 
   test('without an address the button says add', () => {

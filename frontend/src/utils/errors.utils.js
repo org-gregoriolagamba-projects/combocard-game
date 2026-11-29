@@ -7,6 +7,7 @@
  */
 
 import { etichettaParametro } from "../config/parametri";
+import { LEGALE } from "../config/legale";
 
 const GENERIC = "Qualcosa non ha funzionato: riprova tra poco";
 const NETWORK = "Impossibile contattare il server: controlla la connessione e riprova";
@@ -103,6 +104,78 @@ const PATTERNS = [
 ];
 
 const NETWORK_FAILURE = /failed to fetch|load failed|networkerror|network request failed/i;
+
+// What a form says under a field, for a refusal of the server that names the field (fields: [{ field, type }]).
+// `type` is the rule that was broken (string.min, string.email, any.required, ...). A rule that is not here
+// has no message: the form falls back to the generic one, and never shows the rule in English.
+const FIELD_MESSAGES = {
+  username: {
+    "any.required": "Inserisci un nome utente",
+    "string.empty": "Inserisci un nome utente",
+    "string.min": "Il nome utente deve avere almeno 3 caratteri",
+    "string.max": "Il nome utente può avere al massimo 30 caratteri",
+    "string.pattern.base": "Il nome utente può contenere solo lettere, numeri, spazi e i simboli _ . -",
+  },
+  password: {
+    "any.required": "Inserisci la password",
+    "string.empty": "Inserisci la password",
+    "string.min": "La password deve avere almeno 8 caratteri",
+    "string.max": "La password può avere al massimo 128 caratteri",
+  },
+  email: {
+    "any.required": "Inserisci il tuo indirizzo e-mail",
+    "string.empty": "Inserisci il tuo indirizzo e-mail",
+    "string.email": "Controlla l'indirizzo e-mail: non sembra valido",
+    "string.max": "L'indirizzo e-mail è troppo lungo",
+  },
+};
+
+/**
+ * The message, in Italian, for a field that the server refused
+ * @param {string} field - The name of the field (username, password, email)
+ * @param {string} type - The rule that was broken
+ * @returns {string|null} The message, or null if there is none for that field and rule
+ */
+export function fieldMessage(field, type) {
+  return FIELD_MESSAGES[field]?.[type] ?? null;
+}
+
+// The two declarations of the registration have their own message, under their box
+export const TERMS_MESSAGE = "Per registrarti devi accettare l'informativa e i termini d'uso";
+export const ADULT_MESSAGE = `Per registrarti devi dichiarare di avere almeno ${LEGALE.etaMinima} anni`;
+
+/**
+ * The refusal of the server, by field: the message that goes under each field it names
+ * (the declarations are `adult` and `terms`). Two refusals that name no field belong to one: a username
+ * already taken and an address already in use. `unknown` is true when the server named something that has
+ * no field in the form: the generic message of the form stays too.
+ * @param {Array<{field: string, type: string}>} [fields] - What the server named
+ * @param {string} [text] - The message of the refusal, already in Italian
+ * @returns {{found: Object, unknown: boolean}} The messages by field, and whether something has no field
+ */
+export function refusalByField(fields, text) {
+  const found = {};
+  let unknown = false;
+  for (const { field, type } of fields ?? []) {
+    if (field === "confirmAdult") {
+      found.adult = ADULT_MESSAGE;
+    } else if (field === "acceptTerms") {
+      found.terms = TERMS_MESSAGE;
+    } else {
+      const known = fieldMessage(field, type);
+      if (known) {
+        found[field] ??= known;
+      } else {
+        unknown = true;
+      }
+    }
+  }
+  if (Object.keys(found).length === 0) {
+    if (text === translateServerError("Username already taken")) found.username = text;
+    if (text === translateServerError("Email already in use")) found.email = text;
+  }
+  return { found, unknown };
+}
 
 /**
  * Translate a message sent by the server, or by the browser when it cannot reach it

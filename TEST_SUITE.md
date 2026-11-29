@@ -2,13 +2,13 @@
 
 Tre livelli di test: unitari e di integrazione del backend, test dei componenti del frontend, test end-to-end con Playwright.
 
-I numeri sotto sono quelli dell'ultima verifica (versione 3.0.0) e cambiano a ogni attività: per quelli aggiornati esegui i comandi, oppure guarda l'ultima esecuzione della CI.
+I numeri sotto sono quelli dell'ultima verifica (versione 3.1.0) e cambiano a ogni attività: per quelli aggiornati esegui i comandi, oppure guarda l'ultima esecuzione della CI.
 
-| Livello | Strumento | Test (3.0.0) | Comando |
+| Livello | Strumento | Test (3.1.0) | Comando |
 |---------|-----------|--------------|---------|
-| Backend | Jest | 1164 (con il database) | `npm run test:backend` |
-| Frontend | Vitest + Testing Library | 1073 | `npm run test:frontend` |
-| End-to-end | Playwright | 269 per progetto | `npm run test:e2e` |
+| Backend | Jest | 1171 (con il database) | `npm run test:backend` |
+| Frontend | Vitest + Testing Library | 1104 | `npm run test:frontend` |
+| End-to-end | Playwright | 272 per progetto | `npm run test:e2e` |
 
 Senza `TEST_DATABASE_URL` i test del backend che hanno bisogno di PostgreSQL vengono saltati, quindi il totale è più basso.
 

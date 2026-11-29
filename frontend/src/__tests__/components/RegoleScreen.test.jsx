@@ -1,5 +1,5 @@
 import React from 'react';
-import { screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { screen, fireEvent, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { RegoleScreen } from '../../components/game';
 import { renderWithProviders, readySettings } from '../test-utils';
@@ -20,54 +20,43 @@ const serve = (values = {}) => settingsService.getSettings.mockResolvedValue({
   defaults: readySettings.values,
 });
 
-// A fake IntersectionObserver that lets the test say when the end of the rules is seen
-let observers;
-const installObserver = () => {
-  observers = [];
-  window.IntersectionObserver = class {
-    constructor(callback) {
-      this.callback = callback;
-      observers.push(this);
-    }
-    observe() {}
-    disconnect() {}
-  };
-};
-const reachTheEnd = () => act(() => observers.forEach((o) => o.callback([{ isIntersecting: true }])));
+const label = /Ho letto l'essenziale delle regole/;
+const openAll = () => fireEvent.click(screen.getByRole('button', { name: 'Leggi tutte le regole' }));
 
 describe('RegoleScreen: the rules every new player must read', () => {
   beforeEach(() => {
-    installObserver();
     serve();
   });
-  afterEach(() => {
-    delete window.IntersectionObserver;
-  });
 
-  test('says why it is there and shows the whole rules', () => {
+  test('says why it is there and gives the essential, with the whole rules closed under a button', () => {
     renderWithProviders(<RegoleScreen />, { preloadedState: state() });
 
     expect(screen.getByRole('heading', { name: 'Prima di giocare: le regole' })).toBeInTheDocument();
     expect(screen.getByText(/non inizia finché tutti i giocatori nuovi/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: "L'essenziale" })).toBeInTheDocument();
+    expect(within(screen.getByRole('list')).getByText(/perdi i crediti d'ingresso/)).toBeInTheDocument();
+    // The whole rules are there, closed: their sections are not seen until the button opens them
+    expect(screen.getByRole('button', { name: 'Leggi tutte le regole' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('heading', { name: 'Come funziona una partita' })).not.toBeInTheDocument();
+  });
+
+  test('"Leggi tutte le regole" opens the whole rules, the same sections as the dialog "Le regole"', () => {
+    renderWithProviders(<RegoleScreen />, { preloadedState: state() });
+
+    openAll();
+
+    expect(screen.getByRole('button', { name: 'Leggi tutte le regole' })).toHaveAttribute('aria-expanded', 'true');
     for (const titolo of ['Lo scopo', 'Come funziona una partita', 'La cartella', 'Le collezioni', 'Il Jolly', 'Come finisce']) {
       expect(screen.getByRole('heading', { name: titolo })).toBeInTheDocument();
     }
   });
 
-  test('the player cannot declare to have read until the end of the rules has been seen', () => {
+  test('the declaration can be ticked at once, without scrolling anything, and only then the player can continue', () => {
     renderWithProviders(<RegoleScreen />, { preloadedState: state() });
 
-    expect(screen.getByLabelText(/Ho letto e compreso le regole/)).toBeDisabled();
-    expect(screen.getByText(/Scorri fino in fondo/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Confermo e continuo' })).toBeDisabled();
-  });
-
-  test('at the end the declaration can be ticked, and only then the player can continue', () => {
-    renderWithProviders(<RegoleScreen />, { preloadedState: state() });
-    reachTheEnd();
-
-    const casella = screen.getByLabelText(/Ho letto e compreso le regole/);
+    const casella = screen.getByLabelText(label);
     expect(casella).toBeEnabled();
+    expect(screen.queryByText(/Scorri fino in fondo/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Confermo e continuo' })).toBeDisabled();
 
     fireEvent.click(casella);
@@ -75,11 +64,17 @@ describe('RegoleScreen: the rules every new player must read', () => {
     expect(screen.getByRole('button', { name: 'Confermo e continuo' })).toBeEnabled();
   });
 
+  test('the declaration does not say that everything was read: only the essential', () => {
+    renderWithProviders(<RegoleScreen />, { preloadedState: state() });
+
+    expect(screen.queryByLabelText(/letto e compreso/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(label)).toBeInTheDocument();
+  });
+
   test('confirming tells the server and stores the date', async () => {
     playerService.acceptRules.mockResolvedValue({ regoleAccettateIl: '2026-11-03T10:00:00.000Z' });
     const { store } = renderWithProviders(<RegoleScreen />, { preloadedState: state() });
-    reachTheEnd();
-    fireEvent.click(screen.getByLabelText(/Ho letto e compreso le regole/));
+    fireEvent.click(screen.getByLabelText(label));
 
     fireEvent.click(screen.getByRole('button', { name: 'Confermo e continuo' }));
 
@@ -90,8 +85,7 @@ describe('RegoleScreen: the rules every new player must read', () => {
   test('a double tap confirms once', async () => {
     playerService.acceptRules.mockResolvedValue({ regoleAccettateIl: '2026-11-03T10:00:00.000Z' });
     renderWithProviders(<RegoleScreen />, { preloadedState: state() });
-    reachTheEnd();
-    fireEvent.click(screen.getByLabelText(/Ho letto e compreso le regole/));
+    fireEvent.click(screen.getByLabelText(label));
 
     const conferma = screen.getByRole('button', { name: 'Confermo e continuo' });
     fireEvent.click(conferma);
@@ -103,20 +97,12 @@ describe('RegoleScreen: the rules every new player must read', () => {
   test('if the server cannot be reached the reason is shown and the player can try again', async () => {
     playerService.acceptRules.mockRejectedValue(new Error('Impossibile contattare il server: controlla la connessione e riprova'));
     renderWithProviders(<RegoleScreen />, { preloadedState: state() });
-    reachTheEnd();
-    fireEvent.click(screen.getByLabelText(/Ho letto e compreso le regole/));
+    fireEvent.click(screen.getByLabelText(label));
 
     fireEvent.click(screen.getByRole('button', { name: 'Confermo e continuo' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Impossibile contattare il server');
     expect(screen.getByRole('button', { name: 'Confermo e continuo' })).toBeEnabled();
-  });
-
-  test('a browser without IntersectionObserver lets the player declare at once', () => {
-    delete window.IntersectionObserver;
-    renderWithProviders(<RegoleScreen />, { preloadedState: state() });
-
-    expect(screen.getByLabelText(/Ho letto e compreso le regole/)).toBeEnabled();
   });
 
   describe('the numbers of the rules are the ones of the server', () => {
@@ -139,6 +125,7 @@ describe('RegoleScreen: the rules every new player must read', () => {
     test('if they cannot be read the rules say so with "Riprova", and no number is invented', async () => {
       settingsService.getSettings.mockRejectedValue(new Error('Impossibile contattare il server'));
       renderWithProviders(<RegoleScreen />, { preloadedState: state(noSettings) });
+      openAll();
 
       expect(await screen.findByText('Impossibile contattare il server')).toBeInTheDocument();
       expect(screen.getByText(/Il numero di giocatori lo decide chi gestisce il gioco/)).toBeInTheDocument();

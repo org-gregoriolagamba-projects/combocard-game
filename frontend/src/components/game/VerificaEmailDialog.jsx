@@ -16,12 +16,15 @@ const CODE_LENGTH = 6;
 const RESEND_SECONDS = 60;
 const GENERIC = "Qualcosa non ha funzionato: riprova tra poco";
 
-function VerificaEmailDialog({ onClose }) {
+function VerificaEmailDialog({ onClose, alreadySent = false }) {
   const dispatch = useDispatch();
   const address = useSelector((state) => state.player.email?.address);
   const [code, setCode] = useState("");
   const [problem, setProblem] = useState(null);
   const [sending, setSending] = useState(false);
+  // What the first lines say: "sending" while the code leaves when the dialog opens, "sent", "recent" when the
+  // server says that one left a moment ago (it is still good), "failed" when it could not be sent
+  const [intro, setIntro] = useState(alreadySent ? "sent" : "sending");
   // Seconds until another code can be asked for
   const [wait, setWait] = useState(0);
   // A double tap must not send it twice: the ref answers at once, the state would not
@@ -36,6 +39,41 @@ function VerificaEmailDialog({ onClose }) {
     const timer = setInterval(() => setWait((seconds) => Math.max(0, seconds - 1)), 1000);
     return () => clearInterval(timer);
   }, [waiting]);
+
+  // From the banner no code has been sent yet (or the one of the registration has expired): it leaves when the
+  // dialog opens. The ref makes it one request even if React runs the effect twice.
+  const started = useRef(false);
+  useEffect(() => {
+    if (alreadySent || started.current) {
+      return;
+    }
+    started.current = true;
+    dispatch(requestEmailCode())
+      .unwrap()
+      .then(() => {
+        setIntro("sent");
+        setWait(RESEND_SECONDS);
+      })
+      .catch((error) => {
+        if (typeof error?.retryAfter === "number") {
+          // Too soon: the code sent a moment ago is still valid. No error, only the wait for another one
+          setIntro("recent");
+          setWait(error.retryAfter);
+          return;
+        }
+        setIntro("failed");
+        setProblem(error?.message ?? GENERIC);
+      });
+  }, [alreadySent, dispatch]);
+
+  // When the first code has been sent (or could not be), the cursor goes to the field: it is the next thing to
+  // do. Not on opening (the dialog takes the focus itself and gives it back to the button when it closes).
+  const form = useRef(null);
+  useEffect(() => {
+    if (started.current && intro !== "sending") {
+      form.current?.querySelector("input")?.focus();
+    }
+  }, [intro]);
 
   const submit = async (event) => {
     event?.preventDefault();
@@ -83,9 +121,20 @@ function VerificaEmailDialog({ onClose }) {
 
   return (
     <Modal isOpen onClose={onClose} title="Verifica la tua e-mail">
-      <form onSubmit={submit} noValidate className="space-y-4">
-        <p className="text-testo-2 [overflow-wrap:anywhere]">
-          Ti abbiamo mandato un codice di {CODE_LENGTH} cifre a <strong className="text-testo">{address}</strong>. Vale 10 minuti.
+      <form ref={form} onSubmit={submit} noValidate className="space-y-4">
+        <p className="text-testo-2 [overflow-wrap:anywhere]" aria-live="polite">
+          {intro === "sending" && (
+            <>Ti stiamo mandando un codice di {CODE_LENGTH} cifre a <strong className="text-testo">{address}</strong>…</>
+          )}
+          {intro === "sent" && (
+            <>Ti abbiamo mandato un codice di {CODE_LENGTH} cifre a <strong className="text-testo">{address}</strong>. Vale 10 minuti.</>
+          )}
+          {intro === "recent" && (
+            <>Aspetta un momento: il codice che ti abbiamo mandato poco fa vale ancora. Lo trovi in <strong className="text-testo">{address}</strong>.</>
+          )}
+          {intro === "failed" && (
+            <>Non siamo riusciti a mandare il codice a <strong className="text-testo">{address}</strong>: usa «Invia un altro codice».</>
+          )}
         </p>
 
         <Input
@@ -122,6 +171,8 @@ function VerificaEmailDialog({ onClose }) {
 
 VerificaEmailDialog.propTypes = {
   onClose: PropTypes.func.isRequired,
+  // True when the code has just been sent (after the registration or a change of address)
+  alreadySent: PropTypes.bool,
 };
 
 export default VerificaEmailDialog;
