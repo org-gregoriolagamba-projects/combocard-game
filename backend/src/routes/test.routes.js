@@ -21,7 +21,7 @@ router.get("/outbox", (req, res, next) => {
   if (typeof to !== "string" || to === "") {
     return next(new AppError("The address is needed", 400));
   }
-  return res.json({ messages: getOutbox(to).map(({ subject, text }) => ({ subject, text })) });
+  return res.json({ messages: getOutbox(to).map(({ subject, text, html }) => ({ subject, text, ...(html ? { html } : {}) })) });
 });
 
 /**
