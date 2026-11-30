@@ -1,13 +1,15 @@
 /**
  * InfoDialog
  *
- * "Info e contatti": the version and the date of the build, a few words about the game
- * and where to find the author. It opens from the login screen and from the hall.
+ * "Info e contatti": the version and the date of the build, a few words about the game, the invitation to
+ * install the app (where it can be installed) and where to find the author. It opens from the login screen and from
+ * the hall.
  */
 
 import React from "react";
 import PropTypes from "prop-types";
 import Modal from "./Modal";
+import InstallaApp from "./InstallaApp";
 import { APP_VERSION, BUILD_DATE, formatBuildDate } from "../../config/buildInfo";
 import { CONTATTI, CREDITI_MAZZO } from "../../config/contatti";
 
@@ -53,6 +55,8 @@ function InfoDialog({ onClose }) {
           </dd>
         </div>
       </dl>
+
+      <InstallaApp />
 
       <div className="mt-4 border-t border-linea pt-4">
         <h3 className="titolo text-lg text-testo">Le carte</h3>
