@@ -24,6 +24,7 @@ import { updateCredits, clearPlayer } from "../store/slices/playerSlice";
 import { setAccessToken } from "../services/api";
 import { fetchStatus, setAnnouncement, setMaintenance } from "../store/slices/noticeSlice";
 import { suona, setPartitaConSuoni } from "../services/soundService";
+import { useRitornoInPrimoPiano } from "./useRitornoInPrimoPiano";
 
 // A lapse shorter than this is not shown (the banner waits as long), and its return is not told
 export const RITARDO_BANDA_MS = 2000;
@@ -129,6 +130,20 @@ export function useSocket() {
       precedente = nuovo.stato;
     });
   }, [playerId, mustChangePassword, dispatch]);
+
+  // The app comes back in front (a phone that was locked, the network that comes back): the socket may be dead without
+  // the app knowing, and the game stopped. A socket that is down connects again at once (and its return reads the
+  // game); one that is up reads the game and the notices again, because events may have been missed while it slept.
+  useRitornoInPrimoPiano(
+    () => {
+      const riconnette = socketService.assicuraConnessione?.() ?? false;
+      if (!riconnette) {
+        refreshRef.current();
+        dispatch(fetchStatus());
+      }
+    },
+    { attivo: Boolean(playerId) && !mustChangePassword },
+  );
 
   // Join game room when gameId changes
   useEffect(() => {
