@@ -19,6 +19,8 @@ export default defineConfig({
       injectRegister: false,
       registerType: 'prompt',
       devOptions: { enabled: false },
+      // The icons of the manifest are asked by the system when the app is installed, not by the page: they are not kept
+      includeManifestIcons: false,
       manifest: {
         id: '/',
         name: 'ComboCard',
@@ -42,7 +44,11 @@ export default defineConfig({
         // Code, style and icons (files with a hash do not change): kept. Not index.html (always from the network, so a
         // deploy is seen at once) and not the images of the deck (they are kept when they are asked for)
         globPatterns: ['**/*.{js,css,svg,png,webmanifest}', 'offline.html'],
-        globIgnores: ['**/carte/**', '**/carte-mini/**', '**/semi/**'],
+        // The big icons and the source of the logo are for the system, not for the page: the offline page uses the 192
+        globIgnores: [
+          '**/carte/**', '**/carte-mini/**', '**/semi/**',
+          '**/icons/pwa-512.png', '**/icons/pwa-maskable-*.png', '**/icons/apple-touch-icon.png', '**/icons/icon.svg',
+        ],
       },
     }),
   ],

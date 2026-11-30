@@ -1,14 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <title>ComboCard</title>
-  <rect width="512" height="512" fill="#0b1130"/>
-  <!-- drawing -->
-  <!-- the card behind, in the ink of the Coppe: the combo -->
-  <g transform="rotate(15 256 262)"><rect x="148" y="84" width="216" height="332" rx="30" fill="#ff6a55"/></g>
-  <!-- the card of the sheet, covered by the gold seal -->
-  <g transform="rotate(-8 256 262)">
-    <rect x="148" y="84" width="216" height="332" rx="30" fill="#f7f1e1"/>
-    <circle cx="256" cy="250" r="84" fill="#ffcf4a"/>
-    <circle cx="256" cy="250" r="84" fill="none" stroke="#e6b52e" stroke-width="9"/>
-    <path d="M216 252l30 30 56-62" fill="none" stroke="#1a1208" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
-  </g>
+<title>ComboCard</title>
+<defs>
+<radialGradient id="bg" cx="50%" cy="36%" r="78%"><stop offset="0" stop-color="#22307a"/><stop offset=".5" stop-color="#0f1740"/><stop offset="1" stop-color="#060a1c"/></radialGradient>
+<linearGradient id="gold" x1="0.15" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="#fff4bf"/><stop offset=".38" stop-color="#ffcf4a"/><stop offset=".72" stop-color="#e6a51f"/><stop offset="1" stop-color="#b57a0c"/></linearGradient>
+<radialGradient id="goldr" cx="34%" cy="26%" r="80%"><stop offset="0" stop-color="#fff7cf"/><stop offset=".35" stop-color="#ffd556"/><stop offset=".75" stop-color="#e3a01a"/><stop offset="1" stop-color="#b9780a"/></radialGradient>
+<linearGradient id="ivory" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#fffef8"/><stop offset="1" stop-color="#eee3c6"/></linearGradient>
+<linearGradient id="coral" x1="0" y1="0" x2="0.3" y2="1"><stop offset="0" stop-color="#ff9a86"/><stop offset=".5" stop-color="#ff6a55"/><stop offset="1" stop-color="#d9452f"/></linearGradient>
+<linearGradient id="blue" x1="0" y1="0" x2="0.3" y2="1"><stop offset="0" stop-color="#a9c0ff"/><stop offset=".5" stop-color="#6f97ff"/><stop offset="1" stop-color="#4668d8"/></linearGradient>
+<linearGradient id="green" x1="0" y1="0" x2="0.3" y2="1"><stop offset="0" stop-color="#7df5bf"/><stop offset=".5" stop-color="#3ddc97"/><stop offset="1" stop-color="#1fa66f"/></linearGradient>
+<linearGradient id="goldcard" x1="0" y1="0" x2="0.3" y2="1"><stop offset="0" stop-color="#fff0a8"/><stop offset=".5" stop-color="#ffcf4a"/><stop offset="1" stop-color="#d4961a"/></linearGradient>
+<radialGradient id="halo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffd966" stop-opacity=".55"/><stop offset=".45" stop-color="#ffcf4a" stop-opacity=".16"/><stop offset="1" stop-color="#ffcf4a" stop-opacity="0"/></radialGradient>
+<linearGradient id="sheen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".0"/><stop offset=".42" stop-color="#fff" stop-opacity=".0"/><stop offset=".5" stop-color="#fff" stop-opacity=".55"/><stop offset=".58" stop-color="#fff" stop-opacity=".0"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<linearGradient id="holo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff6a55"/><stop offset=".3" stop-color="#ffcf4a"/><stop offset=".62" stop-color="#3ddc97"/><stop offset="1" stop-color="#6f97ff"/></linearGradient>
+<filter id="sh" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="9" stdDeviation="9" flood-color="#000" flood-opacity=".5"/></filter>
+<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>
+</defs>
+<rect width="512" height="512" fill="url(#bg)"/>
+<!-- drawing -->
+<!-- effects --><circle cx="256" cy="236" r="270" fill="url(#halo)"/><circle cx="256" cy="236" r="150" fill="url(#halo)"/><!-- /effects -->
+<!-- the fan of the four suits, the front card with the gold seal -->
+<g transform="translate(256 300) scale(0.8) translate(-256 -300)"><g transform="rotate(-48 256 470)" filter="url(#sh)"><rect x="171.0" y="178" width="170" height="292" rx="26" fill="url(#coral)"/><rect x="172.5" y="179.5" width="167" height="289" rx="25" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="3"/></g><g transform="rotate(-16 256 470)" filter="url(#sh)"><rect x="171.0" y="178" width="170" height="292" rx="26" fill="url(#blue)"/><rect x="172.5" y="179.5" width="167" height="289" rx="25" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="3"/></g><g transform="rotate(16 256 470)" filter="url(#sh)"><rect x="171.0" y="178" width="170" height="292" rx="26" fill="url(#green)"/><rect x="172.5" y="179.5" width="167" height="289" rx="25" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="3"/></g><g transform="rotate(48 256 470)" filter="url(#sh)"><rect x="171.0" y="178" width="170" height="292" rx="26" fill="url(#ivory)"/><rect x="172.5" y="179.5" width="167" height="289" rx="25" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="3"/></g><circle cx="379.6890247524575" cy="358.62990187763165" r="95.2" fill="url(#halo)"/><g filter="url(#sh)"><circle cx="379.6890247524575" cy="358.62990187763165" r="56" fill="url(#goldr)"/></g><circle cx="379.6890247524575" cy="358.62990187763165" r="50.4" fill="none" stroke="#fff3b0" stroke-opacity=".55" stroke-width="3"/><circle cx="379.6890247524575" cy="358.62990187763165" r="56" fill="none" stroke="#b9780a" stroke-opacity=".65" stroke-width="5"/><path d="M357.2890247524575 362.62990187763165l19.040000000000003 19.040000000000003 36.96-41.44" fill="none" stroke="#fff6cf" stroke-opacity=".7" stroke-width="16.8" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 3)"/><path d="M357.2890247524575 362.62990187763165l19.040000000000003 19.040000000000003 36.96-41.44" fill="none" stroke="#2a1a04" stroke-width="16.8" stroke-linecap="round" stroke-linejoin="round"/></g>
+<!-- effects --><path d="M112 101Q112 118 129 118Q112 118 112 135Q112 118 95 118Q112 118 112 101Z" fill="#fff6d0" opacity="0.9"/><path d="M414 80Q414 92 426 92Q414 92 414 104Q414 92 402 92Q414 92 414 80Z" fill="#fff6d0" opacity="0.8"/><path d="M452 206Q452 214 460 214Q452 214 452 222Q452 214 444 214Q452 214 452 206Z" fill="#fff6d0" opacity="0.6"/><path d="M72 241Q72 248 79 248Q72 248 72 255Q72 248 65 248Q72 248 72 241Z" fill="#fff6d0" opacity="0.5"/><!-- /effects -->
 </svg>

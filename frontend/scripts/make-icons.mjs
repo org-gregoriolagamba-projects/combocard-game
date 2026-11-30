@@ -3,11 +3,13 @@
  *
  *   node frontend/scripts/make-icons.mjs
  *
- * The logo is drawn by hand as an SVG (a card with the gold seal over a card in the ink of the Coppe, on the night
- * of the table). From it this script writes, in public/icons/, the PNG that the manifest and the phones ask for:
- * 192 and 512 (the whole square), the same two "maskable" (the logo at 80% with the background up to the edge, so
- * that the shapes that Android cuts leave it whole) and the apple-touch-icon of 180; and public/favicon.svg and
- * favicon-32.png for the tab. The files are committed: this script is run again only when the logo changes.
+ * The logo is drawn by hand as an SVG: a fan of four cards, one for each suit (coral, blue, green and ivory), the
+ * front one with the gold seal, lit by a warm glow and a few sparkles, on the night of the table. From it this script
+ * writes, in public/icons/, the PNG that the manifest and the phones ask for: 192 and 512 (the whole square), the
+ * same two "maskable" (the logo at 80% with the background up to the edge, so that the shapes that Android cuts
+ * leave it whole) and the apple-touch-icon of 180; and public/favicon.svg and favicon-32.png for the tab, which have
+ * the drawing without the effects (the glow and the sparkles are lost at 32 px, and the tab wants round corners).
+ * The files are committed: this script is run again only when the logo changes.
  * It draws with Chromium (the Playwright of the end-to-end tests, in ../e2e), so it needs no other package.
  */
 
@@ -21,17 +23,20 @@ const publicDir = join(here, "..", "public");
 const iconsDir = join(publicDir, "icons");
 const { chromium } = createRequire(join(here, "..", "..", "e2e", "package.json"))("@playwright/test");
 
-const NIGHT = "#0b1130";
-// The drawing of the logo, without its background: the cards and the seal, in a square of 512
+// The logo is in three parts: the definitions (gradients, shadows), the background, and the drawing. The effects of the
+// drawing (the glow, the sparkles) are between <!-- effects --> and <!-- /effects -->.
 const source = readFileSync(join(iconsDir, "icon.svg"), "utf8");
+const defs = source.match(/<defs>[\s\S]*?<\/defs>/)[0];
+const background = source.match(/<\/defs>\s*(<rect[^>]*\/>)/)[1];
 const drawing = source.replace(/^[\s\S]*?<!-- drawing -->/, "").replace(/<\/svg>\s*$/, "");
+const withoutEffects = drawing.replace(/<!-- effects -->[\s\S]*?<!-- \/effects -->/g, "").replace(/ filter="url\(#sh\)"/g, "");
 
-const svg = (inner) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">${inner}</svg>`;
-const whole = svg(`<rect width="512" height="512" fill="${NIGHT}"/>${drawing}`);
+const svg = (inner) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">${defs}${inner}</svg>`;
+const whole = svg(`${background}${drawing}`);
 // The logo at 80%, centered: the safe zone of a maskable icon is a circle of 80% of the width
-const maskable = svg(`<rect width="512" height="512" fill="${NIGHT}"/><g transform="translate(51.2 51.2) scale(0.8)">${drawing}</g>`);
-// The tab: the same, with the corners round (a square would be a block of blue in the list of tabs)
-const favicon = svg(`<rect width="512" height="512" rx="112" fill="${NIGHT}"/>${drawing}`);
+const maskable = svg(`${background}<g transform="translate(51.2 51.2) scale(0.8)">${drawing}</g>`);
+// The tab: the drawing without the effects, with the corners round (a square would be a block of blue in the list of tabs)
+const favicon = svg(`<rect width="512" height="512" rx="112" fill="url(#bg)"/>${withoutEffects}`);
 
 writeFileSync(join(publicDir, "favicon.svg"), `${favicon}\n`);
 
