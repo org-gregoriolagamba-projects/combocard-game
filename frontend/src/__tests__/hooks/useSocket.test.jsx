@@ -350,6 +350,86 @@ describe('the events of the notices', () => {
   });
 });
 
+describe('the app comes back in front', () => {
+  const away = (ms) => {
+    const now = vi.spyOn(Date, 'now');
+    now.mockReturnValue(10_000);
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    now.mockReturnValue(10_000 + ms);
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    socketService.disconnect();
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+  });
+
+  test('with the socket down it connects again at once, and does not read the game twice (the return of the socket reads it)', async () => {
+    gameService.getGame.mockResolvedValue(mockGameState.game);
+    vi.spyOn(socketService, 'assicuraConnessione').mockReturnValue(true);
+    arrange();
+
+    away(60_000);
+
+    expect(socketService.assicuraConnessione).toHaveBeenCalledTimes(1);
+    await Promise.resolve();
+    expect(gameService.getGame).not.toHaveBeenCalled();
+  });
+
+  test('with the socket connected it reads the game and the notices again: events may have been missed while it slept', async () => {
+    gameService.getGame.mockResolvedValue(mockGameState.game);
+    statusService.getStatus.mockResolvedValue({ announcement: null, maintenance: { active: false } });
+    vi.spyOn(socketService, 'assicuraConnessione').mockReturnValue(false);
+    arrange();
+
+    away(60_000);
+
+    await waitFor(() => expect(gameService.getGame).toHaveBeenCalledWith(mockGameState.currentGameId));
+    await waitFor(() => expect(statusService.getStatus).toHaveBeenCalled());
+  });
+
+  test('the network that comes back is the same: the socket first, the game if it is up', async () => {
+    gameService.getGame.mockResolvedValue(mockGameState.game);
+    vi.spyOn(socketService, 'assicuraConnessione').mockReturnValue(false);
+    arrange();
+
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+
+    expect(socketService.assicuraConnessione).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(gameService.getGame).toHaveBeenCalled());
+  });
+
+  test('a lapse of a moment is nothing', () => {
+    vi.spyOn(socketService, 'assicuraConnessione').mockReturnValue(false);
+    arrange();
+
+    away(1_000);
+
+    expect(socketService.assicuraConnessione).not.toHaveBeenCalled();
+  });
+
+  test('somebody who is not logged in has no socket to look after', () => {
+    vi.spyOn(socketService, 'assicuraConnessione').mockReturnValue(false);
+    renderWithProviders(<Probe />, { preloadedState: { player: { id: null, name: '' } } });
+
+    away(60_000);
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+
+    expect(socketService.assicuraConnessione).not.toHaveBeenCalled();
+  });
+});
+
 describe('the state of the connection', () => {
   afterEach(() => {
     vi.restoreAllMocks();

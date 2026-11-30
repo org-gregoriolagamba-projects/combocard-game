@@ -135,6 +135,33 @@ describe('the state of the connection', () => {
     expect(socketService.getStato().stato).toBe('riprovo');
   });
 
+  describe('assicuraConnessione: the app is back in front', () => {
+    test('with the socket connected it does nothing and says so', () => {
+      fake.socket.connected = true;
+
+      expect(socketService.assicuraConnessione()).toBe(false);
+      expect(fake.socket.disconnect).not.toHaveBeenCalled();
+      expect(fake.socket.connect).not.toHaveBeenCalled();
+    });
+
+    test('with the socket down it connects again at once, without waiting for the next attempt, and says so', () => {
+      fake.fire('disconnect', 'transport close');
+      fake.socket.connected = false;
+
+      expect(socketService.assicuraConnessione()).toBe(true);
+
+      expect(fake.socket.disconnect).toHaveBeenCalled();
+      expect(fake.socket.connect).toHaveBeenCalled();
+      expect(socketService.getStato().stato).toBe('riprovo');
+    });
+
+    test('without a socket (nobody is logged in) there is nothing to do', () => {
+      socketService.disconnect();
+
+      expect(socketService.assicuraConnessione()).toBe(false);
+    });
+  });
+
   test('closing the service puts the state back to ok and stops the wait', () => {
     fake.fire('disconnect', 'transport close');
 
