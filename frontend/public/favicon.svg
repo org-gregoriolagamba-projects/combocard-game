@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#0b1130"/>
+  <!-- the card behind, in the ink of the Coppe: the combo -->
+  <g transform="rotate(15 256 262)"><rect x="148" y="84" width="216" height="332" rx="30" fill="#ff6a55"/></g>
+  <!-- the card of the sheet, covered by the gold seal -->
+  <g transform="rotate(-8 256 262)">
+    <rect x="148" y="84" width="216" height="332" rx="30" fill="#f7f1e1"/>
+    <circle cx="256" cy="250" r="84" fill="#ffcf4a"/>
+    <circle cx="256" cy="250" r="84" fill="none" stroke="#e6b52e" stroke-width="9"/>
+    <path d="M216 252l30 30 56-62" fill="none" stroke="#1a1208" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

@@ -90,7 +90,7 @@ jobs:
 
       - name: Start frontend server in background
         run: |
-          nohup npx serve -s frontend/build -l 3000 > /tmp/frontend.log 2>&1 &
+          nohup npx serve -s frontend/build -l 3000 -c ../../e2e/serve.json > /tmp/frontend.log 2>&1 &
           echo $! > /tmp/frontend.pid
           echo "Frontend PID: $(cat /tmp/frontend.pid)"
 
@@ -210,7 +210,7 @@ jobs:
         run: |
           nohup npm --prefix backend start > /tmp/backend.log 2>&1 &
           echo $! > /tmp/backend.pid
-          nohup npx serve -s frontend/build -l 3000 > /tmp/frontend.log 2>&1 &
+          nohup npx serve -s frontend/build -l 3000 -c ../../e2e/serve.json > /tmp/frontend.log 2>&1 &
           echo $! > /tmp/frontend.pid
         env:
           NODE_ENV: production

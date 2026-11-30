@@ -52,6 +52,10 @@ export default defineConfig({
     // Ignore HTTPS errors (useful for local development)
     ignoreHTTPSErrors: true,
 
+    // The app registers a service worker on the build of production: the tests of the game do not want one between
+    // them and the server. Only tests/ui/pwa.spec.js allows it (test.use)
+    serviceWorkers: 'block',
+
     // Default timeout for actions - longer on CI
     actionTimeout: process.env.CI ? 15000 : 10000,
 

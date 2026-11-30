@@ -21,6 +21,7 @@ The shares are the defaults and can be changed with the `PRIZE_*` variables (see
 Each player has one Jolly card that can be converted to any card needed to complete a collection, as long as that card is not already in the player's sheet. While a player chooses, the draws are paused. Use it strategically!
 
 ### Additional Gameplay Features
+- **Installable app (PWA)**: "Aggiungi a Home" on Android and iOS, full screen, with its icon; a new version is offered to the player and never applied in the middle of a game; it is not playable offline ([how it works](docs/DEPLOYMENT.md#the-app-that-can-be-installed-pwa))
 - **Private games** with a **short code** (`AB-123-CD`) that the lobby shows big, with "Copia codice" and "Condividi" (the text and a link that opens the code); the wrong codes are limited
 - **Max players** per game (2–10) with **auto-start** when the table is full
 - **Drawing by turns**: the creator chooses who draws, every player in turn (default in the app) or only the creator. The player on turn has 60 seconds, with a countdown for everybody and beeps in the last five seconds; if the time runs out the card is drawn automatically and the player gets a yellow card, then a red card (no more draws until the end of the game)
