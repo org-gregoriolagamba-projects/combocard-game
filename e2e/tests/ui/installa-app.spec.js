@@ -50,7 +50,8 @@ test.describe('The invitation to install the app @pwa', () => {
 
   test('the invitation can arrive while the dialog is open', async ({ page }) => {
     const dialog = await openInfo(page);
-    await expect(dialog.getByRole('heading', { name: "Installa l'app" })).toHaveCount(0);
+    // The button is there only with the event of the browser (on iOS, as in the project of WebKit, the steps are there already)
+    await expect(dialog.getByRole('button', { name: "Installa l'app" })).toHaveCount(0);
 
     await browserInvites(page);
 
