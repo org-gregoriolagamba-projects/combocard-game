@@ -18,7 +18,7 @@ ComboCard is a multiplayer card game using the Italian deck (40 cards with suits
 The shares are the defaults and can be changed with the `PRIZE_*` variables (see `backend/.env.example`).
 
 ### Jolly System
-Each player has one Jolly card that can be converted to any card needed to complete a collection, as long as that card is not already in the player's sheet. While a player chooses, the draws are paused. Use it strategically!
+Each player has one Jolly that can turn a card of the sheet into the card needed to complete a collection (when only that card is missing), as long as that card is not already in the player's sheet. The Jolly never ends a game: it is not used for the Combocard Reale, nor when the new card would complete it. While a player chooses, the draws are paused. Use it strategically!
 
 ### Additional Gameplay Features
 - **Installable app (PWA)**: "Aggiungi a Home" on Android and iOS, full screen, with its icon; an invitation to install it in "Info e contatti" (a button on Android, the steps of Safari on iOS); a new version is offered to the player and never applied in the middle of a game; the socket connects again at once when the app comes back in front; it is not playable offline ([how it works](docs/DEPLOYMENT.md#the-app-that-can-be-installed-pwa))

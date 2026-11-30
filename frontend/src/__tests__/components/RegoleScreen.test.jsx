@@ -105,36 +105,12 @@ describe('RegoleScreen: the rules every new player must read', () => {
     expect(screen.getByRole('button', { name: 'Confermo e continuo' })).toBeEnabled();
   });
 
-  describe('the numbers of the rules are the ones of the server', () => {
-    test('with the settings already read, the rules say them', () => {
-      renderWithProviders(<RegoleScreen />, { preloadedState: state({ ...readySettings, values: { ...readySettings.values, minPlayers: 3, maxPlayers: 8, drawCooldownSeconds: 12 } }) });
+  test('the rules carry no value that can change, so the screen does not read the settings of the server', () => {
+    renderWithProviders(<RegoleScreen />, { preloadedState: state(noSettings) });
+    openAll();
 
-      expect(screen.getByText(/Si gioca da 3 a 8\./)).toBeInTheDocument();
-      expect(screen.getByText(/Estrae una carta alla volta/)).toHaveTextContent('almeno 12 secondi');
-      expect(settingsService.getSettings).not.toHaveBeenCalled();
-    });
-
-    test('without them the screen reads them, and the numbers appear', async () => {
-      serve({ maxPlayers: 7 });
-      renderWithProviders(<RegoleScreen />, { preloadedState: state(noSettings) });
-
-      expect(screen.getByText(/Il numero di giocatori lo decide chi gestisce il gioco/)).toBeInTheDocument();
-      expect(await screen.findByText(/Si gioca da 2 a 7\./)).toBeInTheDocument();
-    });
-
-    test('if they cannot be read the rules say so with "Riprova", and no number is invented', async () => {
-      settingsService.getSettings.mockRejectedValue(new Error('Impossibile contattare il server'));
-      renderWithProviders(<RegoleScreen />, { preloadedState: state(noSettings) });
-      openAll();
-
-      expect(await screen.findByText('Impossibile contattare il server')).toBeInTheDocument();
-      expect(screen.getByText(/Il numero di giocatori lo decide chi gestisce il gioco/)).toBeInTheDocument();
-
-      serve({ maxPlayers: 6 });
-      fireEvent.click(screen.getByRole('button', { name: 'Riprova' }));
-
-      expect(await screen.findByText(/Si gioca da 2 a 6\./)).toBeInTheDocument();
-      expect(screen.queryByText('Impossibile contattare il server')).not.toBeInTheDocument();
-    });
+    expect(settingsService.getSettings).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Si gioca da/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Riprova' })).not.toBeInTheDocument();
   });
 });

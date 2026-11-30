@@ -7,10 +7,9 @@
  * The game does not start until every new player of it has confirmed.
  */
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { acceptRules, logout } from "../../store/slices/playerSlice";
-import { fetchSettings } from "../../store/slices/settingsSlice";
 import { Disclosure } from "../common";
 import RegoleEssenziali from "./RegoleEssenziali";
 import RegoleGioco from "./RegoleGioco";
@@ -18,18 +17,8 @@ import RegoleGioco from "./RegoleGioco";
 function RegoleScreen() {
   const dispatch = useDispatch();
   const { id: playerId, name: playerName, error } = useSelector((state) => state.player);
-  const { values: settings, status: settingsStatus, error: settingsError } = useSelector((state) => state.settings);
   const inFlight = useRef(false);
   const [dichiarato, setDichiarato] = useState(false);
-
-  // The numbers of the rules are the ones of the server: read them if the screen does not have them yet
-  useEffect(() => {
-    if (!settings) {
-      dispatch(fetchSettings());
-    }
-    // Only once, when the screen opens: the retry is the button
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   // A double tap must not send two confirmations: the ref answers at once, the state would not
   const conferma = async () => {
@@ -59,19 +48,7 @@ function RegoleScreen() {
           </div>
 
           <Disclosure title="Leggi tutte le regole" className="mt-4 border-t border-linea pt-2">
-            {settingsStatus === "error" && !settings && (
-              <div role="alert" className="mb-4 space-y-2 rounded-xl border border-linea-forte p-3 text-sm text-testo">
-                <p>{settingsError}</p>
-                <button
-                  type="button"
-                  onClick={() => dispatch(fetchSettings())}
-                  className="min-h-[44px] rounded-lg border-2 border-linea-forte bg-notte-700 px-4 font-bold text-testo transition hover:bg-notte-600"
-                >
-                  Riprova
-                </button>
-              </div>
-            )}
-            <RegoleGioco game={null} parametri={settings} />
+            <RegoleGioco />
           </Disclosure>
 
           <div className="mt-4 border-t border-linea pt-5">

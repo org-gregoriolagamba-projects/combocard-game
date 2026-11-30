@@ -20,6 +20,7 @@ import {
 import { registerPlayer, takeCredits, acceptRules } from '../../src/services/player.service.js';
 import { createMemoryStore } from '../../src/db/store.js';
 import { GAME_DEFAULTS } from '../../src/config/constants.js';
+import { generaMazzo } from '../../src/utils/card.utils.js';
 
 const card = (valore, seme) => ({ valore, seme, emoji: '', valoreNum: 0 });
 
@@ -352,6 +353,81 @@ describe('jolly hold: no draws while a player chooses the jolly card', () => {
       await call(leaveGame, anna.id, { params: { gameId } });
 
       expect(game.jollyInCorso).toMatchObject({ playerId: carlo.id });
+    });
+  });
+
+  describe('the jolly never ends the game', () => {
+    const mazzo = generaMazzo();
+    const get = (valore, seme) => mazzo.find((c) => c.valore === valore && c.seme === seme);
+
+    // Carlo's sheet: `carte` first (the first `coperte` of them covered), the rest are other cards of the deck
+    // that are neither in the list nor the Asso of Spade (the card that the jolly will become)
+    const foglioDi = (game, playerId, carte, coperte) => {
+      const player = game.players.find((p) => p.id === playerId);
+      const usate = new Set([...carte, get('Asso', 'Spade')].map((c) => `${c.valore}|${c.seme}`));
+      const altre = mazzo.filter((c) => !usate.has(`${c.valore}|${c.seme}`));
+      const tutte = [...carte, ...altre].slice(0, 25);
+      player.cartella = [0, 1, 2, 3, 4].map((r) => tutte.slice(r * 5, r * 5 + 5).map((c) => ({ ...c })));
+      player.coperte = player.cartella.map((riga, r) => riga.map((_, c) => r * 5 + c < coperte));
+      return player;
+    };
+
+    // Three of Spade in a row (Due, Tre, Quattro) and a free card of Spade: with the Asso of Spade the Combocard Reale is done
+    const fiancoDellaChiusura = (game, playerId) =>
+      foglioDi(game, playerId, [get('Due', 'Spade'), get('Tre', 'Spade'), get('Quattro', 'Spade'), get('Re', 'Spade')], 3);
+
+    test('declaring the jolly for the Combocard Reale is refused', async () => {
+      const { gameId, game } = await startedGame();
+      fiancoDellaChiusura(game, carlo.id);
+
+      await expect(
+        call(startJollyChoice, carlo.id, { params: { gameId }, body: { tipo: 'combocard_reale' } }),
+      ).rejects.toMatchObject({ statusCode: 400 });
+      expect(game.jollyInCorso ?? null).toBeNull();
+    });
+
+    test('using the jolly for the Combocard Reale is refused, and the sheet does not change', async () => {
+      const { gameId, game } = await startedGame();
+      const player = fiancoDellaChiusura(game, carlo.id);
+      const prima = JSON.stringify(player.cartella);
+
+      await expect(
+        call(useJolly, carlo.id, { params: { gameId }, body: { row: 0, col: 3, tipo: 'combocard_reale' } }),
+      ).rejects.toMatchObject({ statusCode: 400 });
+
+      expect(JSON.stringify(player.cartella)).toBe(prima);
+      expect(player.jollyUsato).toBeFalsy();
+      expect(game.status).toBe('playing');
+    });
+
+    test('a jolly for another collection is refused when the card it becomes would also close the game', async () => {
+      const { gameId, game } = await startedGame();
+      // Asso of Denari and of Coppe covered: the jolly makes the Tris with an Asso of Spade, and that card closes the Combocard Reale
+      const player = foglioDi(game, carlo.id, [
+        get('Due', 'Spade'), get('Tre', 'Spade'), get('Quattro', 'Spade'),
+        get('Asso', 'Denari'), get('Asso', 'Coppe'), get('Re', 'Spade'),
+      ], 5);
+      const prima = JSON.stringify(player.cartella);
+
+      await expect(
+        call(useJolly, carlo.id, { params: { gameId }, body: { row: 1, col: 0, tipo: 'tris' } }),
+      ).rejects.toMatchObject({ statusCode: 400 });
+
+      expect(JSON.stringify(player.cartella)).toBe(prima);
+      expect(player.coperte[1][0]).toBe(false);
+      expect(player.jollyUsato).toBeFalsy();
+      expect(game.status).toBe('playing');
+      expect(eventsNamed('jollyUsato')).toHaveLength(0);
+    });
+
+    test('the same jolly is fine when the card it becomes does not close the game', async () => {
+      const { gameId, game } = await startedGame();
+      prepareTrisFor(game, carlo.id);
+
+      const result = await call(useJolly, carlo.id, { params: { gameId }, body: { row: 0, col: 2, tipo: 'tris' } });
+
+      expect(result.success).toBe(true);
+      expect(game.status).toBe('playing');
     });
   });
 });
