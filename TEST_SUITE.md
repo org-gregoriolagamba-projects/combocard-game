@@ -2,15 +2,17 @@
 
 Tre livelli di test: unitari e di integrazione del backend, test dei componenti del frontend, test end-to-end con Playwright.
 
-I numeri sotto sono quelli dell'ultima verifica (versione 3.2.0) e cambiano a ogni attività: per quelli aggiornati esegui i comandi, oppure guarda l'ultima esecuzione della CI.
+I numeri sotto sono quelli dell'ultima verifica (versione 3.3.0) e cambiano a ogni attività: per quelli aggiornati esegui i comandi, oppure guarda l'ultima esecuzione della CI.
 
-| Livello | Strumento | Test (3.2.0) | Comando |
+| Livello | Strumento | Test (3.3.0) | Comando |
 |---------|-----------|--------------|---------|
-| Backend | Jest | 1243 (con il database) | `npm run test:backend` |
-| Frontend | Vitest + Testing Library | 1187 | `npm run test:frontend` |
-| End-to-end | Playwright | 279 per progetto | `npm run test:e2e` |
+| Backend | Jest | 1257 (con il database) | `npm run test:backend` |
+| Frontend | Vitest + Testing Library | 1276 | `npm run test:frontend` |
+| End-to-end | Playwright | 290 per progetto | `npm run test:e2e` |
 
 Senza `TEST_DATABASE_URL` i test del backend che hanno bisogno di PostgreSQL vengono saltati, quindi il totale è più basso.
+
+Gli e2e di `tests/ui/pwa.spec.js` (app installabile, service worker, cache) girano solo sul **build di produzione** servito da un server, come in CI (`npm --prefix frontend run build`, poi `serve -s frontend/build -l 3000 -c ../../e2e/serve.json`): sul server di sviluppo di Vite, che non ha il service worker, si saltano da soli. Gli altri e2e bloccano il service worker (`serviceWorkers: 'block'` in `e2e/playwright.config.js`).
 
 ## Struttura
 
