@@ -2,9 +2,9 @@
 
 Tre livelli di test: unitari e di integrazione del backend, test dei componenti del frontend, test end-to-end con Playwright.
 
-I numeri sotto sono quelli dell'ultima verifica (versione 3.3.0) e cambiano a ogni attività: per quelli aggiornati esegui i comandi, oppure guarda l'ultima esecuzione della CI.
+I numeri sotto sono quelli dell'ultima verifica (versione 3.3.1) e cambiano a ogni attività: per quelli aggiornati esegui i comandi, oppure guarda l'ultima esecuzione della CI.
 
-| Livello | Strumento | Test (3.3.0) | Comando |
+| Livello | Strumento | Test (3.3.1) | Comando |
 |---------|-----------|--------------|---------|
 | Backend | Jest | 1257 (con il database) | `npm run test:backend` |
 | Frontend | Vitest + Testing Library | 1276 | `npm run test:frontend` |
