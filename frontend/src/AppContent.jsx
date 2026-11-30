@@ -21,7 +21,7 @@ import { HallScreen, LobbyScreen, GameScreen, RegoleScreen, ChangePasswordScreen
 import { AdminScreen } from "./components/admin";
 import { LoadingSpinner } from "./components/common";
 import { InformativaScreen, TerminiScreen, TerminiGate } from "./components/legal";
-import { AvvisoBanner, BandaConnessione, ManutenzioneScreen } from "./components/notices";
+import { AggiornamentoApp, AvvisoBanner, BandaConnessione, ManutenzioneScreen } from "./components/notices";
 import { fetchStatus } from "./store/slices/noticeSlice";
 import { codiceDaUrl, salvaCodiceInvito } from "./utils/codicePartita";
 
@@ -174,6 +174,7 @@ function AppContent() {
   return (
     <>
       <BandaConnessione />
+      <AggiornamentoApp />
       <AvvisoBanner />
       {renderMain()}
     </>

@@ -417,6 +417,20 @@ For a rehearsal on a real server **without** Resend, `MAIL_PROVIDER=console` wit
 
 The free plan of Resend (3,000 messages a month, 100 a day) is enough for the verification codes of a small game: when the limit is reached the registration still works, with `codeSent: false`, and the players ask for the code again later.
 
+### The app that can be installed (PWA)
+
+The build is an installable app: on Android (Chrome) and iOS (Safari, "Condividi" → "Aggiungi a Home") it opens full screen with the icon of the game. It is **not** playable offline (the game is real time): the service worker makes it installable and quick to open, nothing more.
+
+- **What is in the build:** `manifest.webmanifest` (name, colours of the night of the table, icons), the icons in `icons/` (192 and 512, the same two "maskable", `apple-touch-icon`), `favicon.svg`, the service worker `sw.js` and the polite page `offline.html` ("Serve la connessione per giocare", with "Riprova"). The logo is drawn by hand as an SVG (`frontend/public/icons/icon.svg`); `node frontend/scripts/make-icons.mjs` draws the icons from it again (the files are committed: it is run only when the logo changes).
+- **What the worker keeps:** the code, the style and the icons (files with a hash), and the images of the deck once they are asked for (60 days, at most 200). **Never** the API and the socket: network only, whatever the origin (`frontend/src/sw/rules.js`, with its tests). Not the page itself: `index.html` is always asked to the network, so a deploy is seen at once.
+- **Updates:** a new version waits. The app tells the player ("Nuova versione disponibile · Ricarica · Più tardi"), who decides when; during a game in progress there is no button, only "Aggiorna quando la partita finisce". An app that is never closed looks for a new version every hour.
+- **What the server must do** (the Node server of Option 1 does it, `backend/src/utils/frontend.static.js`): answer `Cache-Control: no-cache` for `index.html`, `sw.js`, `manifest.webmanifest` and `offline.html` (a worker that stayed in the cache for days would never be replaced); `public, max-age=31536000, immutable` for `assets/` (files with a hash); and **404 for a path that has an extension and does not exist** (the page of the app would be taken by the browser for the worker or an icon, and the app would not install). With Nginx in front of the Node server, do not override these headers.
+- **Only on a single origin:** the app is supported when the backend serves the frontend (Option 1, or Nginx in front of it). With the frontend and the backend on different domains (Option 2) the cookie of the session is a third-party cookie, which iOS blocks, and the worker cannot be relied on: it works, but it is not supported.
+- **On iOS** the app added to the Home has storage separate from Safari: the first access from the app asks for the login; then the cookie lasts as long as the refresh token (7 days). Check it on a real device after a deploy.
+- **The invitation to install:** "Info e contatti" (and nowhere else: nothing interrupts who is playing) has the section "Installa l'app". Where the browser sends `beforeinstallprompt` (Chrome on Android and on a computer) it is a button that opens the invitation of the browser; on iOS, where Safari has none, the three steps of "Aggiungi a Home"; nothing if the app is already open as an app (`display-mode: standalone`) or was just installed. The event of the browser arrives early and only once, so the app keeps it from its start (`frontend/src/services/installaApp.js`).
+- **When the app comes back in front** (a phone that was locked, an installed app brought back) the socket of the game connects again at once and the game is read again (see `docs/GAME_DESIGN.md`, "The state of the connection").
+- **After a deploy,** check on a phone: install (with the button on Android, with the steps on iOS), open from the icon, log in, close and open again without a new login, lock the phone for a few minutes and open it again in a game, and (with the app open) that the new version is offered.
+
 ### Maintenance and announcements
 
 An admin turns the maintenance on from the Amministrazione screen, tab "Avvisi" (or `PUT /api/admin/maintenance`), with the message the players read and, if wanted, the time it should end (only an information: the admin turns it off). While it is on, nobody new registers and nobody creates, joins or starts a game; the games already in progress finish, the registered players can still log in and an admin works as always. A visitor sees a maintenance screen. To warn the players beforehand, publish an announcement first (same tab, or `PUT /api/admin/announcement`): it shows as a banner to everybody who is connected and to who comes in. `GET /api/health` tells `maintenance: true/false`, and `GET /api/status` is public. A full game that was waiting starts by itself when the maintenance is turned off.
@@ -593,6 +607,8 @@ Runs on every push and pull request:
 
 1. **Full E2E Tests**: Runs all Playwright tests on all browsers
 2. **Smoke Tests**: Quick validation on Chromium only
+
+Both serve the production build of the frontend with `serve` (`-c ../../e2e/serve.json`: the file `offline.html` must be served as a file, not as a clean URL). The tests of the game run with the service worker blocked (`serviceWorkers: 'block'` in `playwright.config.js`); only `tests/ui/pwa.spec.js` allows it, and it is skipped on the development server of Vite, which has none.
 
 ### Viewing Test Results
 

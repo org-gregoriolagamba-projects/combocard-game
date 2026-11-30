@@ -266,8 +266,9 @@ describe('AdminScreen: suspension and sessions', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Reimposta la password' }));
 
       const dialog = await screen.findByRole('dialog', { name: 'Accesso di Anna' });
+      // The dialog of the access was already open: it is the answer of the server that shows the password, so wait for it
+      expect(await within(dialog).findByLabelText('Password provvisoria')).toHaveTextContent(temporary);
       expect(adminService.resetPassword).toHaveBeenCalledWith('p1', { reason: 'dimenticata' });
-      expect(within(dialog).getByLabelText('Password provvisoria')).toHaveTextContent(temporary);
       expect(dialog).toHaveTextContent('non sarà più visibile');
       expect(within(dialog).queryByLabelText('Motivo')).not.toBeInTheDocument();
       expect(within(dialog).queryByRole('button', { name: "Sospendi l'accesso" })).not.toBeInTheDocument();

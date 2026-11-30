@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1130">
+<title>ComboCard · senza connessione</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b1130; color: #f4f1ea; font: 17px/1.5 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; }
+  img { width: 96px; height: 96px; border-radius: 22px; }
+  h1 { margin: 6px 0 0; font-size: 24px; font-weight: 800; }
+  p { margin: 0; max-width: 28em; color: #b7bfdc; }
+  button { margin-top: 10px; min-height: 48px; padding: 0 28px; border: 0; border-radius: 12px; background: #ffcf4a; color: #1a1208; font: 700 17px/1 inherit; cursor: pointer; }
+  button:focus-visible { outline: 3px solid #f4f1ea; outline-offset: 3px; }
+</style>
+</head>
+<body>
+<main>
+  <img src="/icons/pwa-192.png" alt="" width="96" height="96">
+  <h1>Serve la connessione per giocare</h1>
+  <p>ComboCard si gioca in tempo reale con gli altri giocatori: senza rete non si può entrare. Controlla il Wi-Fi o i dati del telefono e riprova.</p>
+  <button type="button" onclick="location.reload()">Riprova</button>
+</main>
+</body>
+</html>

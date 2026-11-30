@@ -105,6 +105,20 @@ class SocketService {
   }
 
   /**
+   * The app is back in front (the phone was locked, the network came back): a socket that is down connects again at
+   * once, without waiting for the next attempt of the wait that grows.
+   * @returns {boolean} True if it started to connect again (the return of the connection will say the rest), false if
+   *   the socket is up, or there is none
+   */
+  assicuraConnessione() {
+    if (!this.socket || this.socket.connected) {
+      return false;
+    }
+    this.riconnetti();
+    return true;
+  }
+
+  /**
    * The player asks to connect again at once, from a clean socket
    */
   riconnetti() {
