@@ -19,6 +19,7 @@ import { Server as SocketIO } from "socket.io";
 import config, { assertAuthConfig } from "./config/index.js";
 import mailConfig, { assertMailConfig } from "./config/mail.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
+import { mountFrontend } from "./utils/frontend.static.js";
 import { requestLogger } from "./middleware/requestLogger.js";
 import { apiLimiter } from "./middleware/rateLimiter.middleware.js";
 
@@ -138,14 +139,8 @@ if (config.nodeEnv === "production") {
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const staticPath = path.resolve(__dirname, "../../frontend/build");
 
-  app.use(express.static(staticPath));
-
-  app.get("/{*splat}", (req, res, next) => {
-    if (req.path.startsWith("/api/")) {
-      return next();
-    }
-    res.sendFile(path.join(staticPath, "index.html"));
-  });
+  // With the cache rules of an installable app, and a 404 for a file that does not exist
+  mountFrontend(app, staticPath);
 }
 
 // ========================
