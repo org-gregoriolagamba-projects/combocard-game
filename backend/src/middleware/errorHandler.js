@@ -17,7 +17,8 @@ export const notFoundHandler = (req, res, next) => {
 
 /**
  * An error that carries `retryAfter` (a request that came too soon) tells the client how many seconds
- * to wait, in the body and in the Retry-After header
+ * to wait, in the body and in the Retry-After header, and the `reason` when it has one (a string that
+ * tells apart the causes of the wait, for instance "cooldown" and "recipient" for the codes by e-mail)
  * @param {Object} err - The error
  * @param {Object} res - Express response
  * @returns {Object} What to add to the body
@@ -27,7 +28,7 @@ const retryAfterOf = (err, res) => {
     return {};
   }
   res.set("Retry-After", String(err.retryAfter));
-  return { retryAfter: err.retryAfter };
+  return { retryAfter: err.retryAfter, ...(typeof err.reason === "string" ? { reason: err.reason } : {}) };
 };
 
 /**

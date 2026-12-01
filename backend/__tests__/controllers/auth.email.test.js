@@ -158,7 +158,8 @@ describe('e-mail of the account', () => {
 
       const failure = await ctx.call(requestEmailCode, { auth: asPlayer(first) }).catch((err) => err);
 
-      expect(failure).toMatchObject({ statusCode: 429 });
+      // Nothing was sent: the answer says it is the limit of the address, not a code sent a moment ago
+      expect(failure).toMatchObject({ statusCode: 429, reason: 'recipient' });
       expect(failure.retryAfter).toBeGreaterThan(0);
       expect(getOutbox(ANNA)).toHaveLength(3);
     });
@@ -273,7 +274,7 @@ describe('e-mail of the account', () => {
 
       const failure = await ctx.call(requestEmailCode, { auth: session }).catch((err) => err);
 
-      expect(failure).toMatchObject({ statusCode: 429, retryAfter: 40 });
+      expect(failure).toMatchObject({ statusCode: 429, retryAfter: 40, reason: 'cooldown' });
     });
 
     test('after the wait it sends a new code, which replaces the old one', async () => {
