@@ -122,6 +122,8 @@ async function fetchApi(endpoint, { quiet = false, ...options } = {}, isRetry = 
       throw Object.assign(new Error(translateServerError(data.message || data.error)), {
         status: response.status,
         ...(typeof data.retryAfter === "number" ? { retryAfter: data.retryAfter } : {}),
+        // Why the wait: a string, for the screens that tell the causes apart
+        ...(typeof data.reason === "string" ? { reason: data.reason } : {}),
         // A refused body names the fields that failed: [{ field, type }]
         ...(Array.isArray(data.fields) ? { fields: data.fields } : {}),
       });
