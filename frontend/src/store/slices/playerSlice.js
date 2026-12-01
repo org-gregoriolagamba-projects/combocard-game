@@ -56,8 +56,14 @@ export const restoreSession = createAsyncThunk(
   async () => authService.restoreSession()
 );
 
-// The three thunks of the e-mail reject with { message, status, retryAfter }: a dialog needs to know how long to wait
-const rejectionOf = (error) => ({ message: error.message, status: error.status, retryAfter: error.retryAfter });
+// The three thunks of the e-mail reject with { message, status, retryAfter, reason }: a dialog needs to know how long
+// to wait and why (a code left a moment ago, or too many codes to the address)
+const rejectionOf = (error) => ({
+  message: error.message,
+  status: error.status,
+  retryAfter: error.retryAfter,
+  reason: error.reason,
+});
 
 export const setEmail = createAsyncThunk("player/setEmail", async ({ email, password }, { rejectWithValue }) => {
   try {

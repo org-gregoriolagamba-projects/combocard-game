@@ -16,6 +16,9 @@ const CODE_LENGTH = 6;
 const RESEND_SECONDS = 60;
 const GENERIC = "Qualcosa non ha funzionato: riprova tra poco";
 
+// The wait in words: seconds when it is short, minutes (rounded up) when it is long
+const waitText = (seconds) => (seconds >= 120 ? `${Math.ceil(seconds / 60)} minuti` : `${seconds} secondi`);
+
 function VerificaEmailDialog({ onClose, alreadySent = false }) {
   const dispatch = useDispatch();
   const address = useSelector((state) => state.player.email?.address);
@@ -23,7 +26,8 @@ function VerificaEmailDialog({ onClose, alreadySent = false }) {
   const [problem, setProblem] = useState(null);
   const [sending, setSending] = useState(false);
   // What the first lines say: "sending" while the code leaves when the dialog opens, "sent", "recent" when the
-  // server says that one left a moment ago (it is still good), "failed" when it could not be sent
+  // server says that one left a moment ago, "limit" when the address has had too many codes (nothing was sent),
+  // "failed" when it could not be sent
   const [intro, setIntro] = useState(alreadySent ? "sent" : "sending");
   // Seconds until another code can be asked for
   const [wait, setWait] = useState(0);
@@ -56,8 +60,9 @@ function VerificaEmailDialog({ onClose, alreadySent = false }) {
       })
       .catch((error) => {
         if (typeof error?.retryAfter === "number") {
-          // Too soon: the code sent a moment ago is still valid. No error, only the wait for another one
-          setIntro("recent");
+          // Too soon: no error, only the wait for another code. Either a code left a moment ago (it may still
+          // be on its way), or the address has had too many codes and nothing was sent now
+          setIntro(error.reason === "recipient" ? "limit" : "recent");
           setWait(error.retryAfter);
           return;
         }
@@ -109,10 +114,16 @@ function VerificaEmailDialog({ onClose, alreadySent = false }) {
       dispatch(showSuccess("Ti abbiamo mandato un altro codice"));
       setWait(RESEND_SECONDS);
     } catch (error) {
-      setProblem(error?.message ?? GENERIC);
       // Too soon: the server says how long to wait. Any other failure leaves the button free
       if (typeof error?.retryAfter === "number") {
         setWait(error.retryAfter);
+        setProblem(
+          error.reason === "recipient"
+            ? `Per questo indirizzo hai chiesto troppi codici: riprova tra ${waitText(error.retryAfter)}.`
+            : (error?.message ?? GENERIC)
+        );
+      } else {
+        setProblem(error?.message ?? GENERIC);
       }
     } finally {
       inFlight.current = false;
@@ -130,7 +141,10 @@ function VerificaEmailDialog({ onClose, alreadySent = false }) {
             <>Ti abbiamo mandato un codice di {CODE_LENGTH} cifre a <strong className="text-testo">{address}</strong>. Vale 10 minuti.</>
           )}
           {intro === "recent" && (
-            <>Aspetta un momento: il codice che ti abbiamo mandato poco fa vale ancora. Lo trovi in <strong className="text-testo">{address}</strong>.</>
+            <>Ti abbiamo già mandato un codice poco fa a <strong className="text-testo">{address}</strong>: controlla anche la posta indesiderata. Se non arriva, potrai chiederne un altro tra poco.</>
+          )}
+          {intro === "limit" && (
+            <>Per questo indirizzo hai chiesto troppi codici: ne potrai chiedere un altro tra {waitText(wait)}. Se ne hai già uno valido per <strong className="text-testo">{address}</strong>, scrivilo qui sotto.</>
           )}
           {intro === "failed" && (
             <>Non siamo riusciti a mandare il codice a <strong className="text-testo">{address}</strong>: usa «Invia un altro codice».</>
@@ -162,7 +176,7 @@ function VerificaEmailDialog({ onClose, alreadySent = false }) {
         </div>
 
         <Button type="button" variant="secondary" onClick={another} disabled={wait > 0} className="w-full [overflow-wrap:anywhere]">
-          {wait > 0 ? `Puoi chiederne un altro tra ${wait} secondi` : "Invia un altro codice"}
+          {wait > 0 ? `Puoi chiederne un altro tra ${waitText(wait)}` : "Invia un altro codice"}
         </Button>
       </form>
     </Modal>

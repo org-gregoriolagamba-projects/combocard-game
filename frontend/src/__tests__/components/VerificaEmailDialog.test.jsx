@@ -58,14 +58,29 @@ describe('VerificaEmailDialog', () => {
       expect(screen.getByRole('dialog')).toHaveTextContent('Ti abbiamo mandato un codice di 6 cifre');
     });
 
-    test('too soon (the code of a minute ago is still good): no error, the old code works, the wait is the one of the server', async () => {
-      authService.requestEmailCode.mockRejectedValue(failure('Aspetta un momento prima di chiedere un altro codice', { status: 429, retryAfter: 40 }));
+    test('too soon (a code left a minute ago): no error, it does not promise the code arrived, the wait is the one of the server', async () => {
+      authService.requestEmailCode.mockRejectedValue(failure('Aspetta un momento prima di chiedere un altro codice', { status: 429, retryAfter: 40, reason: 'cooldown' }));
       open({});
 
       expect(await screen.findByText(/tra 40 secondi/)).toBeInTheDocument();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-      expect(screen.getByRole('dialog')).toHaveTextContent('il codice che ti abbiamo mandato poco fa vale ancora');
+      const dialog = screen.getByRole('dialog');
+      expect(dialog).toHaveTextContent('Ti abbiamo già mandato un codice poco fa');
+      expect(dialog).toHaveTextContent('controlla anche la posta indesiderata');
+      expect(dialog).not.toHaveTextContent('vale ancora');
       expect(codeField()).toBeEnabled();
+    });
+
+    test('too many codes to the address: nothing was sent, and it says so with the wait in minutes', async () => {
+      authService.requestEmailCode.mockRejectedValue(failure('Aspetta un momento prima di chiedere un altro codice', { status: 429, retryAfter: 1750, reason: 'recipient' }));
+      open({});
+
+      const dialog = await screen.findByRole('dialog');
+      expect((await screen.findAllByText(/tra 30 minuti/)).length).toBeGreaterThan(0);
+      expect(dialog).toHaveTextContent('Per questo indirizzo hai chiesto troppi codici');
+      expect(dialog).not.toHaveTextContent('poco fa');
+      expect(dialog).not.toHaveTextContent('vale ancora');
+      expect(screen.getByRole('button', { name: /Puoi chiederne un altro tra 30 minuti/ })).toBeDisabled();
     });
 
     test('if the e-mail cannot be sent it says so, keeps the field and leaves "Invia un altro codice" free', async () => {
