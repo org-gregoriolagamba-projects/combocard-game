@@ -1,96 +1,110 @@
 /**
  * Progress Calculation Utilities
- * 
- * Calculates progress towards different collection types.
+ *
+ * How far a player is from each collection. The count is the best, among the combinations that are
+ * completely ON THE SHEET (covered or not), of the cards already covered: a combination that needs a card
+ * the sheet does not have can never be completed, so it does not count. The jolly does not enter the count
+ * (it is offered apart, by jolly.utils). "ne manca 1" is `total - count === 1`.
  */
 
-// The most values present in any window of `lunghezza` consecutive values. It is the count the jolly
-// and the server work with: a window with one value missing is one card away, wherever the gap is.
-function migliorFinestra(numeri, lunghezza) {
-  const presenti = new Set(numeri);
-  let best = 0;
-  for (let inizio = 1; inizio + lunghezza - 1 <= 10; inizio++) {
-    let n = 0;
-    for (let v = inizio; v < inizio + lunghezza; v++) if (presenti.has(v)) n++;
-    if (n > best) best = n;
+const TOTALI = {
+  tris: 3,
+  sequenza: 4,
+  scopa: 5,
+  napola: 5,
+  combocard_reale: 4,
+};
+
+const LUNGHEZZA = 4;
+const VALORE_MASSIMO = 10;
+
+const raggruppa = (carte, chiave) => {
+  const gruppi = {};
+  carte.forEach((x) => (gruppi[chiave(x)] ??= []).push(x));
+  return Object.values(gruppi);
+};
+const coperteDi = (gruppo) => gruppo.filter((x) => x.coperta).length;
+
+// Windows of four consecutive values: [1..4], [2..5], ... [7..10]
+const finestre = () =>
+  Array.from({ length: VALORE_MASSIMO - LUNGHEZZA + 1 }, (_, i) =>
+    Array.from({ length: LUNGHEZZA }, (__, j) => i + 1 + j)
+  );
+
+// Of a window: how many of its values have a covered card, or null if one value has no card at all on the sheet
+function copertiDellaFinestra(finestra, perValore) {
+  let coperti = 0;
+  for (const valore of finestra) {
+    const carte = perValore[valore];
+    if (!carte?.length) return null;
+    if (carte.some((x) => x.coperta)) coperti++;
   }
-  return best;
+  return coperti;
+}
+
+function migliorSequenza(carte) {
+  const perValore = {};
+  carte.forEach((x) => (perValore[x.numero] ??= []).push(x));
+  return Math.max(0, ...finestre().map((f) => copertiDellaFinestra(f, perValore) ?? 0));
+}
+
+function migliorCombocardReale(carte) {
+  return Math.max(0, ...raggruppa(carte, (x) => x.carta.seme).map((delSeme) => migliorSequenza(delSeme)));
+}
+
+function migliorNapola(carte) {
+  const gruppi = raggruppa(carte, (x) => x.carta.valore);
+  let migliore = 0;
+  gruppi.forEach((tris, i) => {
+    if (tris.length < 3) return;
+    gruppi.forEach((coppia, j) => {
+      if (i === j || coppia.length < 2) return;
+      migliore = Math.max(migliore, Math.min(coperteDi(tris), 3) + Math.min(coperteDi(coppia), 2));
+    });
+  });
+  return migliore;
 }
 
 export function calcolaProgresso(currentPlayer, tipo) {
   if (!currentPlayer) return { count: 0, total: 0, status: "far" };
 
-  const totali = {
-    tris: 3,
-    sequenza: 4,
-    scopa: 5,
-    napola: 5,
-    combocard_reale: 4,
-  };
+  const total = TOTALI[tipo] || 0;
 
-  const total = totali[tipo] || 0;
-
-  const covered = [];
-  for (let r = 0; r < 5; r++) {
-    for (let c = 0; c < 5; c++) {
-      if (currentPlayer.coperte[r]?.[c]) {
-        covered.push(currentPlayer.cartella[r][c]);
-      }
-    }
-  }
+  // Every card of the sheet, with the place of the numbers it counts by
+  const carte = [];
+  currentPlayer.cartella.forEach((riga, r) =>
+    riga.forEach((carta, c) => {
+      carte.push({ carta, coperta: Boolean(currentPlayer.coperte[r]?.[c]), numero: carta.valoreNum });
+    })
+  );
 
   let count = 0;
 
   if (tipo === "tris") {
-    const counts = {};
-    covered.forEach((c) => {
-      counts[c.valore] = (counts[c.valore] || 0) + 1;
-    });
-    const max = Object.values(counts).length
-      ? Math.max(...Object.values(counts))
-      : 0;
-    count = Math.min(max, total);
+    // Three of one value: it needs three of them on the sheet
+    count = Math.max(
+      0,
+      ...raggruppa(carte, (x) => x.carta.valore)
+        .filter((g) => g.length >= 3)
+        .map((g) => Math.min(coperteDi(g), 3))
+    );
   } else if (tipo === "sequenza") {
-    count = Math.min(migliorFinestra(covered.map((c) => c.valoreNum), total), total);
+    count = migliorSequenza(carte);
   } else if (tipo === "scopa") {
-    const suits = {};
-    covered.forEach((c) => (suits[c.seme] = (suits[c.seme] || 0) + 1));
-    const max = Object.values(suits).length
-      ? Math.max(...Object.values(suits))
-      : 0;
-    count = Math.min(max, total);
+    // Five of one suit: it needs five of them on the sheet
+    count = Math.max(
+      0,
+      ...raggruppa(carte, (x) => x.carta.seme)
+        .filter((g) => g.length >= 5)
+        .map((g) => Math.min(coperteDi(g), 5))
+    );
   } else if (tipo === "napola") {
-    const values = {};
-    covered.forEach((c) => {
-      values[c.valore] = (values[c.valore] || 0) + 1;
-    });
-    const counts = Object.values(values).sort((a, b) => b - a);
-    if (counts.length >= 2) {
-      if (counts[0] >= 3 && counts[1] >= 2) {
-        count = 5;
-      } else {
-        const countTris = Math.min(counts[0], 3);
-        const countCoppia = Math.min(counts[1], 2);
-        count = countTris + countCoppia;
-      }
-    } else if (counts.length === 1) {
-      count = Math.min(counts[0], 3);
-    }
-    count = Math.min(count, total);
+    count = migliorNapola(carte);
   } else if (tipo === "combocard_reale") {
-    const perSeme = {};
-    covered.forEach((c) => {
-      perSeme[c.seme] = perSeme[c.seme] || [];
-      perSeme[c.seme].push(c.valoreNum);
-    });
-
-    let best = 0;
-    for (const s in perSeme) {
-      best = Math.max(best, migliorFinestra(perSeme[s], total));
-    }
-    count = Math.min(best, total);
+    count = migliorCombocardReale(carte);
   }
 
+  count = Math.min(count, total);
   const missing = total - count;
   let status = "far";
   if (missing <= 2 && missing > 0) status = "near";
