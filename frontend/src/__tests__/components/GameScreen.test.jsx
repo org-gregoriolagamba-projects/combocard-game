@@ -228,7 +228,8 @@ describe('GameScreen', () => {
 
     expect(screen.getByRole('button', { name: 'Usa il Jolly per TRIS' })).toBeEnabled();
     expect(screen.getByRole('button', { name: /Jolly per SCOPA: non ancora possibile/ })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /Jolly per COMBOCARD REALE: non ancora possibile/ })).toBeDisabled();
+    // The Combocard Reale ends the game: the jolly has no button there
+    expect(screen.queryByRole('button', { name: /Jolly per COMBOCARD REALE/ })).not.toBeInTheDocument();
   });
 
   test('the collections cannot be claimed by hand: the server wins them by itself', () => {
@@ -351,7 +352,7 @@ describe('GameScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: /Giocatori \(2\)/ }));
 
     expect(screen.getByText('Carlo (Tu)')).toBeVisible();
-    expect(screen.getByText(/Hai un Jolly a partita/)).not.toBeVisible();
+    expect(screen.getByText(/Il Jolly è un aiuto speciale/)).not.toBeVisible();
   });
 
   test('a finished game shows the way back instead of the draw button', () => {

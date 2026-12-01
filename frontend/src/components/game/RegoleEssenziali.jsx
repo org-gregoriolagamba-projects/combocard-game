@@ -23,7 +23,7 @@ function RegoleEssenziali() {
           Completa Tris, Sequenza, Scopa, Napola o Combocard Reale per ottenere i crediti in palio. La Combocard Reale
           chiude la partita.
         </li>
-        <li>Hai un Jolly a partita, per la carta che ti manca.</li>
+        <li>Hai un Jolly a partita, per la carta che ti manca. Non vale per la Combocard Reale.</li>
         <li>
           Se esci prima della fine, <strong className="text-testo">perdi i crediti d&apos;ingresso</strong>.
         </li>

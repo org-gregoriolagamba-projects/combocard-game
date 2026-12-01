@@ -595,12 +595,12 @@ describe('HallScreen: the e-mail', () => {
     settingsService.getSettings.mockResolvedValue({ values: readySettings.values, limits: readySettings.limits, defaults: readySettings.values });
   });
 
-  test('has the button of the rules, with the numbers of the server', () => {
+  test('has the button of the rules, with no value that can change', () => {
     renderWithProviders(<HallScreen />, { preloadedState: withEmail({ address: 'anna@example.com', verified: true }) });
 
     fireEvent.click(screen.getByRole('button', { name: 'Le regole' }));
 
-    expect(screen.getByRole('dialog', { name: 'Le regole del gioco' })).toHaveTextContent('Si gioca da 2 a 10.');
+    expect(screen.getByRole('dialog', { name: 'Le regole del gioco' })).not.toHaveTextContent('Si gioca da');
   });
 
   test('a player with an address not verified sees the notice, and it opens the verification and sends the code', async () => {

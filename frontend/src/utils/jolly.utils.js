@@ -6,11 +6,12 @@
  *
  * - tris, sequenza, napola: the card changes value and keeps its suit
  * - scopa: the card changes suit and keeps its value
- * - combocard reale: the card changes value and suit
+ * - combocard reale: never, it is the collection that ends the game; and the jolly never becomes a card that completes it
  * - it never becomes a card that is already in the sheet, its own card included
  */
 
 import { VALORI_IN_ORDINE } from "./mazzo.utils";
+import { celleVincenti } from "./vincite.utils";
 
 const NUMERO = Object.fromEntries(VALORI_IN_ORDINE.map((v, i) => [v, i + 1]));
 const NOME = (numero) => VALORI_IN_ORDINE[numero - 1];
@@ -20,11 +21,34 @@ const LUNGHEZZA = 4;
 const giaInCartella = (cartella, valore, seme) =>
   cartella.some((riga) => riga.some((carta) => carta.valore === valore && carta.seme === seme));
 
+// The collection that ends the game: the jolly is never used for it, nor becomes a card that completes it
+const CHE_CHIUDE = "combocard_reale";
+
+// Would the sheet complete the collection that ends the game once the card at (row, col) becomes `conversione`?
+function chiudeLaPartita(cartella, coperte, row, col, conversione) {
+  const dopo = cartella.map((riga, r) =>
+    riga.map((carta, c) =>
+      r === row && c === col
+        ? { ...carta, valore: conversione.valore, seme: conversione.seme, valoreNum: NUMERO[conversione.valore] }
+        : carta
+    )
+  );
+  const coperteDopo = cartella.map((riga, r) => riga.map((_, c) => (r === row && c === col) || Boolean(coperte[r]?.[c])));
+  return celleVincenti(dopo, coperteDopo, CHE_CHIUDE).length > 0;
+}
+
 /**
  * The card the jolly would make of the card at (row, col) for a collection,
  * or null when it cannot complete it.
  */
 export function anteprimaJolly(cartella, coperte, row, col, tipo) {
+  if (tipo === CHE_CHIUDE) return null;
+  const conversione = conversionePerTipo(cartella, coperte, row, col, tipo);
+  if (!conversione) return null;
+  return chiudeLaPartita(cartella, coperte, row, col, conversione) ? null : conversione;
+}
+
+function conversionePerTipo(cartella, coperte, row, col, tipo) {
   const carta = cartella[row]?.[col];
   if (!carta) return null;
 
@@ -86,26 +110,6 @@ export function anteprimaJolly(cartella, coperte, row, col, tipo) {
     }
     if (migliore && massimo >= 4 && libera(carta.valore, migliore)) {
       return { valore: carta.valore, seme: migliore };
-    }
-    return null;
-  }
-
-  if (tipo === "combocard_reale") {
-    const perSeme = {};
-    coperti.forEach((c) => {
-      (perSeme[c.seme] ??= []).push(numeroDi(c));
-    });
-    for (const seme of Object.keys(perSeme)) {
-      const numeri = [...new Set(perSeme[seme])];
-      for (let inizio = 1; inizio <= 10 - LUNGHEZZA + 1; inizio++) {
-        const presenti = [];
-        for (let v = inizio; v < inizio + LUNGHEZZA; v++) if (numeri.includes(v)) presenti.push(v);
-        if (presenti.length === LUNGHEZZA - 1) {
-          const numero = [...Array(LUNGHEZZA).keys()].map((i) => inizio + i).find((v) => !numeri.includes(v));
-          const valore = NOME(numero);
-          if (libera(valore, seme)) return { valore, seme };
-        }
-      }
     }
     return null;
   }

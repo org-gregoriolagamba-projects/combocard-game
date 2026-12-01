@@ -4,15 +4,39 @@
  * Contains logic for Jolly card conversion to complete collections.
  */
 
-import { VALORI_NUM, GAME_DEFAULTS } from "../config/constants.js";
+import { VALORI_NUM, GAME_DEFAULTS, COLLECTION_TYPES } from "../config/constants.js";
 import { cartaEsisteInCartella } from "../utils/card.utils.js";
+import { verificaCollezione } from "./game.service.js";
+
+/**
+ * The jolly never ends a game: it cannot be used for the collection that closes it,
+ * and it cannot become a card that completes that collection as a side effect.
+ */
+export const COLLEZIONE_CHE_CHIUDE = COLLECTION_TYPES.COMBOCARD_REALE;
+
+/**
+ * Would the sheet complete the collection that closes the game once the jolly at
+ * `jollyPos` becomes `conversione`? Works on a copy: the sheet is not touched.
+ */
+export function conversioneChiudeLaPartita(cartella, coperte, jollyPos, conversione) {
+  const cartellaDopo = cartella.map((riga) => [...riga]);
+  cartellaDopo[jollyPos.row][jollyPos.col] = {
+    ...cartella[jollyPos.row][jollyPos.col],
+    valore: conversione.valore,
+    seme: conversione.seme,
+    valoreNum: VALORI_NUM[conversione.valore],
+  };
+  const coperteDopo = coperte.map((riga) => [...riga]);
+  coperteDopo[jollyPos.row][jollyPos.col] = true;
+  return verificaCollezione(cartellaDopo, coperteDopo, COLLEZIONE_CHE_CHIUDE);
+}
 
 /**
  * Find the best conversion for a Jolly card to complete a collection
  * @param {Array} cartella - Player's card grid
  * @param {Array} coperte - Boolean grid of covered cards
  * @param {Object} jollyPos - Position of the jolly card
- * @param {string} tipo - Collection type to aim for
+ * @param {string} tipo - Collection type to aim for (never the one that closes the game)
  * @returns {Object|null} Best conversion { valore, seme } or null
  */
 export function trovaMiglioreConversioneJolly(cartella, coperte, jollyPos, tipo) {
@@ -107,43 +131,6 @@ export function trovaMiglioreConversioneJolly(cartella, coperte, jollyPos, tipo)
     if (bestSeme && maxCount >= 4) {
       if (!cartaEsisteInCartella(cartella, null, jollyCard.valore, bestSeme)) {
         return { valore: jollyCard.valore, seme: bestSeme };
-      }
-    }
-  } else if (tipo === "combocard_reale") {
-    // Find the suit with longest sequence and convert to that suit
-    const perSeme = {};
-    covered.forEach((c) => {
-      if (!perSeme[c.seme]) {
-        perSeme[c.seme] = [];
-      }
-      perSeme[c.seme].push(c.valoreNum);
-    });
-
-    for (const seme in perSeme) {
-      const valori = [...new Set(perSeme[seme])].sort((a, b) => a - b);
-
-      // Check if adding our card could complete a sequence of 4
-      for (let start = 1; start <= 10 - 4 + 1; start++) {
-        const missing = [];
-        const present = [];
-        for (let v = start; v < start + 4; v++) {
-          if (valori.includes(v)) {
-            present.push(v);
-          } else {
-            missing.push(v);
-          }
-        }
-
-        if (missing.length === 1 && present.length === 3) {
-          const missingNum = missing[0];
-          const missingValore = Object.keys(VALORI_NUM).find(
-            (k) => VALORI_NUM[k] === missingNum,
-          );
-
-          if (!cartaEsisteInCartella(cartella, null, missingValore, seme)) {
-            return { valore: missingValore, seme: seme };
-          }
-        }
       }
     }
   }

@@ -186,7 +186,7 @@ function LobbyScreen() {
                 Gli amici entrano dalla Hall con «Unisciti a Partita Privata» e questo codice.
               </p>
             )}
-            <RegoleLink game={game} className="-ml-3 mt-1" />
+            <RegoleLink className="-ml-3 mt-1" />
           </div>
 
           <h2 className="titolo mb-3 flex items-center gap-2 text-xl text-testo">

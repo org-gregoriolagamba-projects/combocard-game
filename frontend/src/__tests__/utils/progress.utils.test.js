@@ -8,7 +8,8 @@ import { VALORI_IN_ORDINE } from '../../utils/mazzo.utils';
 
 describe('calcolaProgresso e Jolly', () => {
   // The count says "one card away" exactly when the jolly can complete the collection
-  test.each(['sequenza', 'combocard_reale'])('%s: one card away if and only if the jolly has a card to offer', (tipo) => {
+  // (the Combocard Reale is not here: the jolly never works for it, it ends the game)
+  test.each(['sequenza'])('%s: one card away if and only if the jolly has a card to offer', (tipo) => {
     const semi = ['Denari', 'Coppe', 'Spade', 'Bastoni'];
     const carta = (seme, i) => ({ seme, valore: VALORI_IN_ORDINE[i], valoreNum: i + 1 });
     // Row 0: Asso, Due, Quattro covered (three of a window, the Tre missing), the Tre of Spade not covered

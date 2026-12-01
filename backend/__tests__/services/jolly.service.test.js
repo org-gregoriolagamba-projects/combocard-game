@@ -44,13 +44,6 @@ describe('the jolly never becomes a card that is already in the sheet, itself in
     expect(trovaMiglioreConversioneJolly(cartella, cop, { row: 0, col: 4 }, 'scopa')).toBeNull();
   });
 
-  test('combocard reale: the missing card of the suit cannot be turned into itself', () => {
-    const { cartella, cop } = foglio(
-      [get('Due', 'Spade'), get('Tre', 'Spade'), get('Cinque', 'Spade'), get('Quattro', 'Spade')], 3);
-
-    expect(trovaMiglioreConversioneJolly(cartella, cop, { row: 0, col: 3 }, 'combocard_reale')).toBeNull();
-  });
-
   test('another card of the sheet can still become the missing one', () => {
     const { cartella, cop } = foglio(
       [get('Due', 'Spade'), get('Tre', 'Coppe'), get('Cinque', 'Denari'), get('Asso', 'Bastoni')], 3);

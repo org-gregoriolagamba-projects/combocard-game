@@ -62,7 +62,9 @@ function CollezioniPanel({
           const progresso = calcolaProgresso(currentPlayer, tipo);
           const vicina = progresso.total - progresso.count === 1;
           const nonSubito = jollyPossibili ? !(jollyPossibili[tipo] > 0) : false;
-          const canJolly = !currentPlayer?.jollyUsato && !ottenuta && !isGameFinished;
+          // The jolly never ends a game: it has no place on the collection that does
+          const chiudeLaPartita = tipo === "combocard_reale";
+          const canJolly = !currentPlayer?.jollyUsato && !ottenuta && !isGameFinished && !chiudeLaPartita;
 
           return (
             <li
@@ -80,6 +82,9 @@ function CollezioniPanel({
                   </span>
                 </p>
                 <p className="text-xs text-testo-2 [text-wrap:pretty]">{regola}</p>
+                {chiudeLaPartita && !ottenuta && !currentPlayer?.jollyUsato && !isGameFinished && (
+                  <p className="text-xs text-testo-2 [text-wrap:pretty]">Qui il Jolly non vale: chiude la partita.</p>
+                )}
 
                 {ottenuta ? (
                   <p className="mt-1 break-words text-xs font-bold text-bastoni">
@@ -152,7 +157,7 @@ function CollezioniPanel({
         title="Come si gioca"
         className="mt-1 border-t-2 border-linea lg:mt-2"
       >
-        <RegoleGioco game={game} />
+        <RegoleGioco />
       </Disclosure>
     </div>
   );
