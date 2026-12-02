@@ -171,6 +171,7 @@ The screen therefore lays the sheet out like a tombola sheet: the deck as a tabl
 - If players are on the same LAN and open the game via an IP address (e.g. `http://192.168.1.42:3000`),
   the backend must allow that origin in its CORS configuration; otherwise, the UI may load but live updates
   (draws, covers, token changes) may not propagate correctly.
+- **Leaving a finished game** ("Torna alla hall" at the end) takes the player out of the game, not out of its record: a finished game keeps all its players with the collections they won, because the personal statistics read them from it. A game still waiting or in progress removes the player who leaves.
 - **Leaving a game in progress** asks first, in the dialog "Uscire dalla partita?", and says the numbers: the **entry fee of the game is lost** (it was charged at the start: "perdi i 100 crediti che hai pagato per partecipare") and the player cannot come back; the balance that the player has is kept ("I tuoi 400 crediti restano tuoi: vengono salvati", or "Non ti restano crediti da salvare"). Leaving a game that has not started costs nothing, and the lobby says so.
 
 

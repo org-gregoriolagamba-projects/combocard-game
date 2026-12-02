@@ -709,7 +709,11 @@ export const leaveGame = asyncHandler(async (req, res) => {
     }
 
     const eraDiTurno = game.turno?.playerId === playerId;
-    game.players = game.players.filter((p) => p.id !== playerId);
+    // A finished game is the record of who played it and what they won (the statistics read the collections from
+    // it): the player gets out of the game, but not out of its record
+    if (game.status !== GAME_STATUS.FINISHED) {
+      game.players = game.players.filter((p) => p.id !== playerId);
+    }
     player.currentGameId = null;
     // The turn does not stay with someone who is no longer in the game
     if (eraDiTurno) {
