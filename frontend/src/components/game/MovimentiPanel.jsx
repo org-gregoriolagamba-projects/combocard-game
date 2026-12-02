@@ -6,7 +6,7 @@
  * with a filter by type and by period. Without the database nothing is kept and it says so.
  */
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Button } from "../common";
 import { meService } from "../../services";
 import Pager from "../admin/Pager";
@@ -38,6 +38,7 @@ function MovimentiPanel() {
   const [type, setType] = useState("");
   const [dal, setDal] = useState("");
   const [al, setAl] = useState("");
+  const campoDal = useRef(null);
   const [reloads, setReloads] = useState(0);
   // The last page that arrived (it stays on screen while the next one loads), and how the
   // request of the moment ended: { key, error } once it is over
@@ -81,6 +82,14 @@ function MovimentiPanel() {
     setPage(1);
   };
 
+  // Both dates back to empty: the native clear button of a date field is missing or hidden on some phones
+  const azzeraDate = () => {
+    setDal("");
+    setAl("");
+    setPage(1);
+    campoDal.current?.focus();
+  };
+
   if (error) {
     return (
       <div className="space-y-3">
@@ -116,12 +125,19 @@ function MovimentiPanel() {
         </label>
         <label className="block text-sm font-bold text-testo-2">
           Dal
-          <input type="date" className={`${CAMPO} mt-1`} value={dal} max={al || undefined} onChange={filtra(setDal)} />
+          <input ref={campoDal} type="date" className={`${CAMPO} mt-1`} value={dal} max={al || undefined} onChange={filtra(setDal)} />
         </label>
         <label className="block text-sm font-bold text-testo-2">
           Al
           <input type="date" className={`${CAMPO} mt-1`} value={al} min={dal || undefined} onChange={filtra(setAl)} />
         </label>
+        {(dal || al) && (
+          <div className="sm:col-span-3">
+            <Button type="button" variant="outline" onClick={azzeraDate} className="min-h-[44px]">
+              Azzera le date
+            </Button>
+          </div>
+        )}
       </div>
 
       {data.items.length === 0 ? (
