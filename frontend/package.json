@@ -68,9 +68,12 @@
   "overrides": {
     "workbox-build": {
       "glob": {
-        ".": "^13.0.7",
-        "minimatch": "^11.0.1"
+        ".": "^14.0.6",
+        "minimatch": "^11.0.7"
       }
+    },
+    "engine.io-client": {
+      "ws": "^8.23.0"
     }
   }
 }
