@@ -7,11 +7,12 @@
  * an information for the players. The server decides what is allowed.
  */
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { useDispatch } from "react-redux";
 import { Button, Input } from "../common";
 import { adminService } from "../../services";
+import { useRilettura } from "../../hooks/useRilettura";
 import { addToast } from "../../store/slices/uiSlice";
 
 const MESSAGE_MAX = 280;
@@ -68,6 +69,28 @@ function AvvisiPanel({ onForbidden }) {
       current = false;
     };
   }, [reloads, onForbidden]);
+
+  // The announcement and the maintenance follow the clock and the other admins: an announcement that expires is
+  // seen as expired without a reload. Not while a change of this admin is on its way (its answer is the newer
+  // state), and a failure is silent.
+  const rileggi = useCallback(() => {
+    if (inFlight.current) {
+      return undefined;
+    }
+    return adminService
+      .getNotices()
+      .then((result) => {
+        if (!inFlight.current) {
+          setNotices(result);
+        }
+      })
+      .catch((err) => {
+        if (err.status === 403) {
+          onForbidden();
+        }
+      });
+  }, [onForbidden]);
+  useRilettura(rileggi, { attivo: notices !== null });
 
   if (loadError && !notices) {
     return (
@@ -162,7 +185,7 @@ function AvvisiPanel({ onForbidden }) {
       <form noValidate onSubmit={pubblica} className="space-y-4" aria-labelledby="avviso-titolo">
         <h2 id="avviso-titolo" className="titolo text-xl text-testo">Avviso a tutti i giocatori</h2>
         <p className="text-sm text-testo-2 [overflow-wrap:anywhere]">
-          {announcement.active
+          {announcement.inCorso
             ? `Avviso attivo (versione ${announcement.version}): «${announcement.message}»`
             : "Nessun avviso attivo"}
         </p>
@@ -216,7 +239,7 @@ function AvvisiPanel({ onForbidden }) {
         {erroreAvviso && <p role="alert" className="text-sm font-bold text-coppe [overflow-wrap:anywhere]">{erroreAvviso}</p>}
         <div className="flex flex-wrap gap-3">
           <Button type="submit" disabled={sending}>Pubblica</Button>
-          <Button type="button" variant="secondary" disabled={sending || !announcement.active} onClick={ritira}>Ritira</Button>
+          <Button type="button" variant="secondary" disabled={sending || !announcement.inCorso} onClick={ritira}>Ritira</Button>
         </div>
       </form>
 
