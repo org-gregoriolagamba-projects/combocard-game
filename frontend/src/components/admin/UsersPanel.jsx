@@ -5,11 +5,12 @@
  * (edit the name or the role, adjust the credits).
  */
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { useDispatch, useSelector } from "react-redux";
 import { Button, Input } from "../common";
 import { adminService } from "../../services";
+import { useRilettura } from "../../hooks/useRilettura";
 import { setPlayer, setRole, updateCredits } from "../../store/slices/playerSlice";
 import { addToast, setScreen } from "../../store/slices/uiSlice";
 import AccessDialog from "./AccessDialog";
@@ -68,6 +69,30 @@ function UsersPanel({ onForbidden }) {
       current = false;
     };
   }, [key, q, role, page, onForbidden]);
+
+  // The list follows what changes by itself (credits taken, a new e-mail, a new name) every few seconds while the
+  // tab is in front. A failure is silent (the list stays, the next reading tries again) and an answer that comes
+  // after the search or the page changed is not shown.
+  const chiaveCorrente = useRef(key);
+  useEffect(() => {
+    chiaveCorrente.current = key;
+  }, [key]);
+  const rileggi = useCallback(() => {
+    const richiesta = key;
+    return adminService
+      .listUsers({ q, role, page, limit: PAGE_SIZE })
+      .then((result) => {
+        if (chiaveCorrente.current === richiesta) {
+          setData(result);
+        }
+      })
+      .catch((err) => {
+        if (err.status === 403) {
+          onForbidden();
+        }
+      });
+  }, [key, q, role, page, onForbidden]);
+  useRilettura(rileggi, { attivo: data !== null && !error });
 
   const search = (event) => {
     event.preventDefault();

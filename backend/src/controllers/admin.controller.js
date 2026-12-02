@@ -13,6 +13,7 @@ import {
   publishAnnouncement as publishNotice,
   withdrawAnnouncement as withdrawNotice,
   setMaintenance as changeMaintenance,
+  announcementInCorso,
 } from "../services/notices.service.js";
 import { playerRoom } from "../sockets/index.js";
 import { resumeWaitingGames } from "./game.controller.js";
@@ -198,14 +199,19 @@ export const updateSettings = asyncHandler(async (req, res) => {
 const isoOrNull = (date) => (date ? new Date(date).toISOString() : null);
 
 // The announcement and the maintenance mode as the server has them now, with who changed them last
-const noticesOf = (req) => ({ announcement: { ...req.gameState.announcement }, maintenance: { ...req.gameState.maintenance } });
+// `inCorso` tells whether the players see the announcement at this moment (the stored `active` does not follow the clock)
+const withInCorso = (announcement) => ({ ...announcement, inCorso: announcementInCorso(announcement) });
+const noticesOf = (req) => ({ announcement: withInCorso(req.gameState.announcement), maintenance: { ...req.gameState.maintenance } });
 
 /**
  * The announcement and the maintenance mode, complete
  * GET /api/admin/notices
  */
 export const getNotices = asyncHandler(async (req, res) => {
-  sendSuccess(res, { announcement: await req.store.getAnnouncement(), maintenance: await req.store.getMaintenance() });
+  sendSuccess(res, {
+    announcement: withInCorso(await req.store.getAnnouncement()),
+    maintenance: await req.store.getMaintenance(),
+  });
 });
 
 /**
