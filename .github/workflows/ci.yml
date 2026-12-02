@@ -35,6 +35,9 @@ jobs:
       - name: Run frontend linting
         run: npm --prefix frontend run lint
 
+      - name: Test the CI scripts
+        run: bash .github/scripts/install-playwright.test.sh
+
   test-backend:
     name: Backend Tests
     runs-on: ubuntu-latest
