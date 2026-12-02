@@ -207,6 +207,69 @@ describe('StoricoScreen', () => {
     });
   });
 
+  describe('the dates written by keyboard (a desktop browser gives the values of the year as it is typed)', () => {
+    const scrivi = (campo, valori) => valori.forEach((value) => fireEvent.change(campo, { target: { value } }));
+    const apri = async () => {
+      renderWithProviders(<StoricoScreen />, { preloadedState: stato() });
+      await screen.findByRole('list', { name: 'Movimenti' });
+    };
+
+    test('the end date typed digit by digit never asks the server for a date before the start', async () => {
+      await apri();
+      fireEvent.change(screen.getByLabelText('Dal'), { target: { value: '2026-03-01' } });
+      await waitFor(() => expect(meService.getMovements).toHaveBeenLastCalledWith(expect.objectContaining({ from: expect.any(String) })));
+
+      scrivi(screen.getByLabelText('Al'), ['0002-03-31', '0020-03-31', '0202-03-31', '2026-03-31']);
+
+      await waitFor(() => {
+        const ultima = meService.getMovements.mock.calls.at(-1)[0];
+        expect(new Date(ultima.to).getTime()).toBe(new Date('2026-03-31T23:59:59.999').getTime());
+      });
+      for (const [filtri] of meService.getMovements.mock.calls) {
+        if (filtri.from && filtri.to) {
+          expect(new Date(filtri.to).getTime()).toBeGreaterThanOrEqual(new Date(filtri.from).getTime());
+        }
+      }
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    test('the field shows what is typed, even before the year is complete', async () => {
+      await apri();
+
+      scrivi(screen.getByLabelText('Al'), ['0202-03-31']);
+
+      expect(screen.getByLabelText('Al')).toHaveValue('0202-03-31');
+    });
+
+    test('an end date before the start is said on screen and is not sent to the server', async () => {
+      await apri();
+      fireEvent.change(screen.getByLabelText('Dal'), { target: { value: '2026-03-10' } });
+      await waitFor(() => expect(meService.getMovements).toHaveBeenLastCalledWith(expect.objectContaining({ from: expect.any(String) })));
+      const chiamate = meService.getMovements.mock.calls.length;
+
+      fireEvent.change(screen.getByLabelText('Al'), { target: { value: '2026-03-01' } });
+
+      expect(screen.getByText(/La data «Al» è prima della data «Dal»/)).toBeInTheDocument();
+      expect(meService.getMovements.mock.calls.length).toBe(chiamate);
+      fireEvent.change(screen.getByLabelText('Al'), { target: { value: '2026-03-20' } });
+      expect(screen.queryByText(/La data «Al» è prima della data «Dal»/)).not.toBeInTheDocument();
+    });
+
+    test('the fields stop the year at four digits and the dates at each other', async () => {
+      await apri();
+
+      expect(screen.getByLabelText('Dal')).toHaveAttribute('min', '2000-01-01');
+      expect(screen.getByLabelText('Dal')).toHaveAttribute('max', '2099-12-31');
+      expect(screen.getByLabelText('Al')).toHaveAttribute('max', '2099-12-31');
+
+      fireEvent.change(screen.getByLabelText('Dal'), { target: { value: '2026-03-10' } });
+      fireEvent.change(screen.getByLabelText('Al'), { target: { value: '2026-03-20' } });
+
+      expect(screen.getByLabelText('Dal')).toHaveAttribute('max', '2026-03-20');
+      expect(screen.getByLabelText('Al')).toHaveAttribute('min', '2026-03-10');
+    });
+  });
+
   describe('the statistics', () => {
     const apri = async () => {
       renderWithProviders(<StoricoScreen />, { preloadedState: stato() });

@@ -149,4 +149,20 @@ test.describe('Notices on screen @notices', () => {
     await page.getByRole('button', { name: 'Ritira' }).click();
     await expect(page.getByText('Nessun avviso attivo')).toBeVisible();
   });
+
+  test.describe('dates written by keyboard on a desktop', () => {
+    test.use({ viewport: { width: 1280, height: 800 }, hasTouch: false, locale: 'it-IT' });
+
+    test('the year stops at four digits and the cursor goes on to the time', async ({ page }) => {
+      await signIn(page, admin);
+      await page.getByRole('button', { name: 'Amministrazione' }).click();
+      await page.getByRole('tab', { name: 'Avvisi' }).click();
+
+      // Day, month, year, hour and minutes in a row: with a year of six digits the time would end up in the year
+      await page.getByLabel('Inizio (facoltativo)').click({ position: { x: 8, y: 10 } });
+      await page.keyboard.type('010620261030');
+
+      await expect(page.getByLabel('Inizio (facoltativo)')).toHaveValue('2026-06-01T10:30');
+    });
+  });
 });
