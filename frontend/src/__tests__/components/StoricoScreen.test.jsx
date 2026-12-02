@@ -165,6 +165,48 @@ describe('StoricoScreen', () => {
     });
   });
 
+  describe('the dates of the filter can be cleared', () => {
+    test('there is nothing to clear until a date is chosen', async () => {
+      renderWithProviders(<StoricoScreen />, { preloadedState: stato() });
+      await screen.findByRole('list', { name: 'Movimenti' });
+
+      expect(screen.queryByRole('button', { name: 'Azzera le date' })).not.toBeInTheDocument();
+    });
+
+    test('"Azzera le date" empties both dates, goes back to the first page and asks again without them', async () => {
+      meService.getMovements.mockResolvedValue(pagina([movimento(1)], 45));
+      renderWithProviders(<StoricoScreen />, { preloadedState: stato() });
+      await screen.findByText('Pagina 1 di 3');
+      fireEvent.change(screen.getByLabelText('Dal'), { target: { value: '2026-03-01' } });
+      fireEvent.change(screen.getByLabelText('Al'), { target: { value: '2026-03-31' } });
+      await screen.findByText('Pagina 1 di 3');
+      fireEvent.click(screen.getByRole('button', { name: 'Pagina successiva' }));
+      await screen.findByText('Pagina 2 di 3');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Azzera le date' }));
+
+      expect(screen.getByLabelText('Dal')).toHaveValue('');
+      expect(screen.getByLabelText('Al')).toHaveValue('');
+      await waitFor(() => {
+        const ultima = meService.getMovements.mock.calls.at(-1)[0];
+        expect(ultima.from).toBeUndefined();
+        expect(ultima.to).toBeUndefined();
+        expect(ultima.page).toBe(1);
+      });
+      expect(screen.queryByRole('button', { name: 'Azzera le date' })).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Dal')).toHaveFocus();
+    });
+
+    test('a single date can be cleared too: with only "Al" chosen the button is there', async () => {
+      renderWithProviders(<StoricoScreen />, { preloadedState: stato() });
+      await screen.findByRole('list', { name: 'Movimenti' });
+
+      fireEvent.change(screen.getByLabelText('Al'), { target: { value: '2026-03-31' } });
+
+      expect(screen.getByRole('button', { name: 'Azzera le date' })).toBeInTheDocument();
+    });
+  });
+
   describe('the statistics', () => {
     const apri = async () => {
       renderWithProviders(<StoricoScreen />, { preloadedState: stato() });
