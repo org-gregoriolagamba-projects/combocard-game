@@ -16,6 +16,7 @@
     "lint:fix": "eslint src --fix",
     "db:migrate": "node src/db/migrate.cli.js",
     "admin:promote": "node src/db/admin-promote.cli.js",
+    "db:recover-collections": "node src/db/recover-collections.cli.js",
     "mail:preview": "node src/mail-preview.cli.js"
   },
   "dependencies": {
