@@ -9,11 +9,11 @@ import { adminState, anna, failure, pageOf } from './fixtures';
 vi.mock('../../../services/adminService');
 
 const OFF = {
-  announcement: { version: 0, active: false, message: '', severity: 'info', startsAt: null, endsAt: null, updatedAt: null, updatedBy: null },
+  announcement: { version: 0, active: false, inCorso: false, message: '', severity: 'info', startsAt: null, endsAt: null, updatedAt: null, updatedBy: null },
   maintenance: { active: false, message: '', endsAt: null, updatedAt: null, updatedBy: null },
 };
 const ACTIVE = {
-  announcement: { version: 2, active: true, message: 'Alle 22 manutenzione', severity: 'importante', startsAt: null, endsAt: null, updatedAt: '2026-11-20T10:30:00.000Z', updatedBy: 'p3' },
+  announcement: { version: 2, active: true, inCorso: true, message: 'Alle 22 manutenzione', severity: 'importante', startsAt: null, endsAt: null, updatedAt: '2026-11-20T10:30:00.000Z', updatedBy: 'p3' },
   maintenance: { active: true, message: 'Torno alle 22', endsAt: null, updatedAt: '2026-11-20T10:30:00.000Z', updatedBy: 'p3' },
 };
 
@@ -121,7 +121,7 @@ describe('AdminScreen: the Avvisi tab', () => {
 
   test('withdrawing asks the server and shows that there is none', async () => {
     await open(ACTIVE);
-    adminService.withdrawAnnouncement.mockResolvedValue({ announcement: { ...ACTIVE.announcement, active: false }, maintenance: ACTIVE.maintenance });
+    adminService.withdrawAnnouncement.mockResolvedValue({ announcement: { ...ACTIVE.announcement, active: false, inCorso: false }, maintenance: ACTIVE.maintenance });
 
     fireEvent.click(screen.getByRole('button', { name: 'Ritira' }));
 

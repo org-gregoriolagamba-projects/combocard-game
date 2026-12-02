@@ -17,7 +17,11 @@ import {
   finishGame,
   settleGamePlayer,
 } from "../services/game.service.js";
-import { trovaMiglioreConversioneJolly } from "../services/jolly.service.js";
+import {
+  trovaMiglioreConversioneJolly,
+  conversioneChiudeLaPartita,
+  COLLEZIONE_CHE_CHIUDE,
+} from "../services/jolly.service.js";
 import { assertTermsAccepted } from "../services/player.service.js";
 import { assertNotInMaintenance, isMaintenance } from "../services/notices.service.js";
 import {
@@ -510,6 +514,10 @@ export const startJollyChoice = asyncHandler(async (req, res) => {
     throw new AppError("Jolly already used", 400);
   }
 
+  if (tipo === COLLEZIONE_CHE_CHIUDE) {
+    throw new AppError("The jolly cannot be used for the collection that ends the game", 400);
+  }
+
   if (game.collezioni[tipo].vinto) {
     throw new AppError("Collection already won", 400);
   }
@@ -609,6 +617,10 @@ export const useJolly = asyncHandler(async (req, res) => {
     throw new AppError("Collection type not specified", 400);
   }
 
+  if (tipo === COLLEZIONE_CHE_CHIUDE) {
+    throw new AppError("The jolly cannot be used for the collection that ends the game", 400);
+  }
+
   if (game.collezioni[tipo].vinto) {
     throw new AppError("Collection already won", 400);
   }
@@ -632,6 +644,10 @@ export const useJolly = asyncHandler(async (req, res) => {
       "Jolly cannot complete this collection or card already exists in grid",
       400,
     );
+  }
+
+  if (conversioneChiudeLaPartita(player.cartella, player.coperte, jollyPosTemp, conversione)) {
+    throw new AppError("The jolly cannot be used here: the card it becomes would end the game", 400);
   }
 
   player.cartella[row][col] = {
@@ -693,7 +709,11 @@ export const leaveGame = asyncHandler(async (req, res) => {
     }
 
     const eraDiTurno = game.turno?.playerId === playerId;
-    game.players = game.players.filter((p) => p.id !== playerId);
+    // A finished game is the record of who played it and what they won (the statistics read the collections from
+    // it): the player gets out of the game, but not out of its record
+    if (game.status !== GAME_STATUS.FINISHED) {
+      game.players = game.players.filter((p) => p.id !== playerId);
+    }
     player.currentGameId = null;
     // The turn does not stay with someone who is no longer in the game
     if (eraDiTurno) {

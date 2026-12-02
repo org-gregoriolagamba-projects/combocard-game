@@ -59,6 +59,31 @@ describe('notices controllers', () => {
     expect(res.data.maintenance).toMatchObject({ active: false, message: '' });
   });
 
+  describe('inCorso: whether the players see the announcement now (the stored flag does not follow the clock)', () => {
+    afterEach(() => jest.useRealTimers());
+
+    test('is true while the window is open, false before it starts and after it ends', async () => {
+      jest.useFakeTimers({ now: new Date('2026-12-01T09:00:00Z'), doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+      await call(publishAnnouncement, {
+        body: { message: 'Alle 22 manutenzione', severity: 'info', startsAt: new Date('2026-12-01T10:00:00Z'), endsAt: new Date('2026-12-01T12:00:00Z') },
+      });
+
+      expect((await call(getNotices)).data.announcement).toMatchObject({ active: true, inCorso: false });
+      jest.setSystemTime(new Date('2026-12-01T11:00:00Z'));
+      expect((await call(getNotices)).data.announcement).toMatchObject({ active: true, inCorso: true });
+      jest.setSystemTime(new Date('2026-12-01T12:00:01Z'));
+      expect((await call(getNotices)).data.announcement).toMatchObject({ active: true, inCorso: false });
+    });
+
+    test('the answers of publishing and withdrawing carry it too', async () => {
+      const published = await call(publishAnnouncement, { body: { message: 'Ciao', severity: 'info' } });
+      expect(published.data.announcement.inCorso).toBe(true);
+
+      const withdrawn = await call(withdrawAnnouncement);
+      expect(withdrawn.data.announcement).toMatchObject({ active: false, inCorso: false });
+    });
+  });
+
   test('publishing answers with the announcement, saves it with the caller as the actor and tells the players', async () => {
     const res = await call(publishAnnouncement, {
       body: { message: 'Alle 22 manutenzione', severity: 'importante', startsAt: new Date('2026-12-01T10:00:00Z'), endsAt: new Date('2026-12-01T12:00:00Z') },

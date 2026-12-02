@@ -87,7 +87,7 @@ describe('CollezioniPanel', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Usa il Jolly per TRIS' }));
 
-    expect(screen.getAllByRole('button', { name: /^Usa il Jolly per / })).toHaveLength(5);
+    expect(screen.getAllByRole('button', { name: /^Usa il Jolly per / })).toHaveLength(4);
     expect(onJollyMode).toHaveBeenCalledWith('tris');
   });
 
@@ -162,7 +162,15 @@ describe('CollezioniPanel', () => {
       expect(onJollyMode).not.toHaveBeenCalled();
     });
 
-    test('without the list every jolly is offered, as before', () => {
+    test('the Combocard Reale has no jolly button: it ends the game, and the row says so', () => {
+      renderPanel();
+
+      expect(within(row('combocard_reale')).queryByRole('button', { name: /Jolly/ })).not.toBeInTheDocument();
+      expect(row('combocard_reale')).toHaveTextContent('Qui il Jolly non vale: chiude la partita.');
+      expect(row('tris')).not.toHaveTextContent('Qui il Jolly non vale');
+    });
+
+    test('without the list every other jolly is offered, as before', () => {
       renderPanel();
 
       expect(within(row('scopa')).getByRole('button', { name: 'Usa il Jolly per SCOPA' })).toBeEnabled();
@@ -190,16 +198,16 @@ describe('CollezioniPanel', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Come si gioca/ }));
 
-    expect(screen.getByText(/una sola carta/)).toBeInTheDocument();
-    expect(screen.getByText(/Scopa: la carta cambia seme e tiene il valore/)).toBeInTheDocument();
+    expect(screen.getAllByText(/una sola carta/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Scopa: cambia il seme, il numero resta lo stesso/)).toBeInTheDocument();
   });
 
-  test('the rules under the collections use the settings of the game', () => {
+  test('the rules under the collections carry no value that can change', () => {
     renderPanel({ game: { ...baseGame(), settings: { minPlayers: 2, maxPlayers: 6, drawCooldownSeconds: 12 } } });
 
     fireEvent.click(screen.getByRole('button', { name: /Come si gioca/ }));
 
-    expect(screen.getByText(/Si gioca da 2 a 6\./)).toBeInTheDocument();
-    expect(screen.getByText(/Estrae una carta alla volta/)).toHaveTextContent('almeno 12 secondi');
+    expect(screen.queryByText(/Si gioca da/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Estrae una carta alla volta/)).not.toHaveTextContent('12 secondi');
   });
 });

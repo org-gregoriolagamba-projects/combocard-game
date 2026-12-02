@@ -46,8 +46,8 @@ describe('anteprimaJolly: what the jolly turns a card into', () => {
 
   test('scopa: four covered cards of one suit, the jolly keeps its value and takes the suit', () => {
     const { cartella, coperte } = sheet(
-      [k('Asso', 'Spade'), k('Due', 'Spade'), k('Tre', 'Spade'), k('Quattro', 'Spade'), k('Re', 'Coppe')],
-      ['Asso|Spade', 'Due|Spade', 'Tre|Spade', 'Quattro|Spade']
+      [k('Asso', 'Spade'), k('Tre', 'Spade'), k('Cinque', 'Spade'), k('Sette', 'Spade'), k('Re', 'Coppe')],
+      ['Asso|Spade', 'Tre|Spade', 'Cinque|Spade', 'Sette|Spade']
     );
 
     expect(anteprimaJolly(cartella, coperte, 0, 4, 'scopa')).toEqual({ valore: 'Re', seme: 'Spade' });
@@ -71,20 +71,40 @@ describe('anteprimaJolly: what the jolly turns a card into', () => {
     expect(anteprimaJolly(cartella, coperte, 0, 4, 'napola')).not.toBeNull();
   });
 
-  test('combocard reale: three of four consecutive in one suit, the jolly becomes the missing card of that suit', () => {
+  test('combocard reale: the jolly is never offered for the collection that ends the game', () => {
     const { cartella, coperte } = sheet(
       [k('Due', 'Spade'), k('Tre', 'Spade'), k('Cinque', 'Spade'), k('Re', 'Coppe')],
       ['Due|Spade', 'Tre|Spade', 'Cinque|Spade']
     );
 
-    expect(anteprimaJolly(cartella, coperte, 0, 3, 'combocard_reale')).toEqual({ valore: 'Quattro', seme: 'Spade' });
+    expect(anteprimaJolly(cartella, coperte, 0, 3, 'combocard_reale')).toBeNull();
+    expect(carteConJolly(cartella, coperte, 'combocard_reale')).toEqual([]);
+  });
+
+  test('another collection: not offered when the card it becomes would also end the game', () => {
+    // Asso of Denari and of Coppe covered: the tris wants an Asso of Spade, and with Due, Tre, Quattro of Spade that is a Combocard Reale
+    const { cartella, coperte } = sheet(
+      [k('Due', 'Spade'), k('Tre', 'Spade'), k('Quattro', 'Spade'), k('Asso', 'Denari'), k('Asso', 'Coppe'), k('Re', 'Spade')],
+      ['Due|Spade', 'Tre|Spade', 'Quattro|Spade', 'Asso|Denari', 'Asso|Coppe']
+    );
+
+    expect(anteprimaJolly(cartella, coperte, 0, 5, 'tris')).toBeNull();
+    expect(carteConJolly(cartella, coperte, 'tris')).toEqual([]);
+  });
+
+  test('another collection: offered when the card it becomes does not end the game', () => {
+    const { cartella, coperte } = sheet(
+      [k('Sei', 'Spade'), k('Sei', 'Coppe'), k('Asso', 'Denari')],
+      ['Sei|Spade', 'Sei|Coppe']
+    );
+
+    expect(anteprimaJolly(cartella, coperte, 0, 2, 'tris')).toEqual({ valore: 'Sei', seme: 'Denari' });
   });
 
   test('nothing is possible when the collection is more than one card away', () => {
     const { cartella, coperte } = sheet([k('Sei', 'Spade'), k('Asso', 'Coppe')], []);
 
     expect(anteprimaJolly(cartella, coperte, 0, 1, 'tris')).toBeNull();
-    expect(anteprimaJolly(cartella, coperte, 0, 1, 'combocard_reale')).toBeNull();
   });
 });
 

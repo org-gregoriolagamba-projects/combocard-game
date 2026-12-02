@@ -306,7 +306,11 @@ export const requestEmailCode = asyncHandler(async (req, res) => {
     throw new AppError(STORAGE_UNAVAILABLE, 503);
   }
   if (!result.sent && (result.reason === "cooldown" || result.reason === "recipient")) {
-    throw Object.assign(new AppError("Please wait before asking for another code", 429), { retryAfter: result.retryAfter });
+    // reason: "cooldown" (a code left a moment ago) or "recipient" (too many codes to this address: nothing was sent)
+    throw Object.assign(new AppError("Please wait before asking for another code", 429), {
+      retryAfter: result.retryAfter,
+      reason: result.reason,
+    });
   }
   if (!result.sent) {
     throw new AppError("Could not send the e-mail, please try again", 503);

@@ -12,7 +12,7 @@ const preloaded = {
 };
 
 describe('RegoleLink', () => {
-  test('is a button that opens the rules of the game, with the numbers of the server', () => {
+  test('is a button that opens the rules of the game', () => {
     renderWithProviders(<RegoleLink />, { preloadedState: preloaded });
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -22,8 +22,8 @@ describe('RegoleLink', () => {
     for (const titolo of ['Lo scopo', 'Come funziona una partita', 'La cartella', 'Le collezioni', 'Il Jolly', 'Come finisce']) {
       expect(within(dialog).getByRole('heading', { name: titolo })).toBeInTheDocument();
     }
-    expect(dialog).toHaveTextContent('Si gioca da 2 a 10.');
-    expect(dialog).toHaveTextContent('almeno 8 secondi');
+    expect(dialog).not.toHaveTextContent('Si gioca da');
+    expect(dialog).not.toHaveTextContent('almeno 8 secondi');
   });
 
   test('closes with its button, with Esc, and gives the focus back to the button', () => {
@@ -50,12 +50,12 @@ describe('RegoleLink', () => {
     expect(within(dialog).queryByText(/Confermo e continuo/)).not.toBeInTheDocument();
   });
 
-  test('inside a game it gives the shares of that game', () => {
+  test('inside a game it says the same rules, with no share of the pot', () => {
     const game = { montepremi: 200, collezioniDistribuzione: { tris: 20, sequenza: 30, scopa: 40, napola: 50, combocard_reale: 60 } };
     renderWithProviders(<RegoleLink game={game} />, { preloadedState: preloaded });
     fireEvent.click(screen.getByRole('button', { name: 'Le regole' }));
 
-    expect(screen.getByRole('dialog')).toHaveTextContent('(10% dei crediti in palio)');
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('% dei crediti in palio');
   });
 
   test('its button is easy to tap', () => {

@@ -169,3 +169,34 @@ test.describe('Player Grid System', () => {
     expect(foundValidSuit).toBe(true);
   });
 });
+
+test.describe('The jolly never ends a game', () => {
+  test('is refused for the Combocard Reale, both when declared and when used', async ({ request }) => {
+    const anna = await registerPlayer(request, API_URL, `JollyHost${Date.now()}`);
+    const carlo = await registerPlayer(request, API_URL, `JollyGuest${Date.now()}`);
+    for (const p of [anna, carlo]) {
+      await request.post(`${API_URL}/api/players/${p.id}/take-credits`, { headers: p.headers, data: { amount: 1000 } });
+    }
+    const created = await request.post(`${API_URL}/api/games`, {
+      headers: anna.headers,
+      data: { requiredCredits: 100, maxPlayers: 2 },
+    });
+    const { gameId } = (await created.json()).data;
+    await request.post(`${API_URL}/api/games/${gameId}/join`, { headers: anna.headers });
+    await request.post(`${API_URL}/api/games/${gameId}/join`, { headers: carlo.headers });
+    const started = await request.post(`${API_URL}/api/games/${gameId}/start`, { headers: anna.headers });
+    expect(started.ok()).toBe(true);
+
+    const declared = await request.post(`${API_URL}/api/games/${gameId}/jolly/start`, {
+      headers: carlo.headers,
+      data: { tipo: 'combocard_reale' },
+    });
+    expect(declared.status()).toBe(400);
+
+    const used = await request.post(`${API_URL}/api/games/${gameId}/jolly`, {
+      headers: carlo.headers,
+      data: { row: 0, col: 0, tipo: 'combocard_reale' },
+    });
+    expect(used.status()).toBe(400);
+  });
+});
