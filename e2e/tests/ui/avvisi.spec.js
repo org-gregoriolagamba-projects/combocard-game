@@ -151,18 +151,20 @@ test.describe('Notices on screen @notices', () => {
   });
 
   test.describe('dates written by keyboard on a desktop', () => {
-    test.use({ viewport: { width: 1280, height: 800 }, hasTouch: false, locale: 'it-IT' });
+    test.use({ viewport: { width: 1280, height: 800 }, hasTouch: false });
 
     test('the year stops at four digits and the cursor goes on to the time', async ({ page }) => {
       await signIn(page, admin);
       await page.getByRole('button', { name: 'Amministrazione' }).click();
       await page.getByRole('tab', { name: 'Avvisi' }).click();
 
-      // Day, month, year, hour and minutes in a row: with a year of six digits the time would end up in the year
+      // Day and month, year, hour and minutes in a row, then the "A" of AM. The format of the field follows the
+      // language of the browser (gg/mm/aaaa with 24 hours, or mm/dd/yyyy with AM/PM): 01/01 is the same in both, and
+      // an "A" after the minutes is ignored by the 24-hour one. With a year of six digits the time would end up in the year.
       await page.getByLabel('Inizio (facoltativo)').click({ position: { x: 8, y: 10 } });
-      await page.keyboard.type('010620261030');
+      await page.keyboard.type('010120261030A');
 
-      await expect(page.getByLabel('Inizio (facoltativo)')).toHaveValue('2026-06-01T10:30');
+      await expect(page.getByLabel('Inizio (facoltativo)')).toHaveValue('2026-01-01T10:30');
     });
   });
 });
