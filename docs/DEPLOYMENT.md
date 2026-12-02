@@ -387,6 +387,26 @@ No route makes an admin: it is done from the terminal of the server, after the f
 
 The same command is the way out if no admin is left, and `--demote` makes an admin a player again (the last admin cannot be demoted). Every change is written in the audit log as done by the system. The script needs a shell on the server, or a one-off command of the hosting platform, with the production `DATABASE_URL`: there is no other way to create an admin. If the server has not been restarted since the update, run `npm run db:migrate` first. Details in [AUTH.md](AUTH.md).
 
+### Recovering the collections lost by the statistics bug (once)
+
+Before the fix of the statistics, "Torna alla hall" at the end of a game removed the player from the saved game and with them the collections they had won: "Partite con almeno una collezione" and "Collezioni ottenute" counted zero for those games. The saved game still has the winner of each collection and the movements say who paid the fee, so the players and their collections can be put back. It is a one-time job, for the games finished before the fix.
+
+1. **Take a copy of the database first** (on Neon, a branch of the database is enough).
+2. **Check, without writing**, with the `DATABASE_URL` on the command line (never in a file):
+
+   ```bash
+   DATABASE_URL='postgres://…' npm --prefix backend run db:recover-collections
+   ```
+
+   It prints the games read, the games to fix, the players put back and the collections recovered per type.
+3. **Write**, in one transaction, adding `--apply`:
+
+   ```bash
+   DATABASE_URL='postgres://…' npm --prefix backend run db:recover-collections -- --apply
+   ```
+
+It only adds what is missing in the `state` of the **finished** games (the players who left get `id`, `name`, `collezioni` and `ricostruito: true`; the creator goes first). It removes nothing, does not touch credits, movements or games that are not finished, and running it again changes nothing.
+
 ### TRUST_PROXY behind proxies
 
 The limits of requests and of login attempts count by IP address, and the log of the server and the registration limit use it too. Behind a proxy the server sees the address of the proxy, not the one of the visitor, unless `TRUST_PROXY` says how many proxies to believe: the server then reads the address from the `X-Forwarded-For` header, skipping that many hops from its side.
