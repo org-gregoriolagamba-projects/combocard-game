@@ -267,7 +267,8 @@ describe('Cartella', () => {
 
   describe('the corner of the sheet shows how near the figures across the rows are', () => {
     const spade = (valore, valoreNum) => ({ valore, seme: 'Spade', valoreNum });
-    const sequenza3 = [spade('Asso', 1), spade('Due', 2), spade('Tre', 3), spade('Re', 10)];
+    // The fourth value of the window is on the sheet (a combination that is not completely on the sheet is not counted)
+    const sequenza3 = [spade('Asso', 1), spade('Due', 2), spade('Tre', 3), spade('Quattro', 4)];
 
     test('three consecutive values covered show SEQ 3/4 and REALE 3/4 when they are of one suit', () => {
       render(<Cartella cartella={[sequenza3]} coperte={[[true, true, true, false]]} />);
@@ -280,8 +281,10 @@ describe('Cartella', () => {
 
     test('a tris and a single of another value show NAPOLA 4/5', () => {
       const sei = (seme) => ({ valore: 'Sei', seme, valoreNum: 6 });
-      const cartella = [[sei('Spade'), sei('Coppe'), sei('Denari'), { valore: 'Re', seme: 'Spade', valoreNum: 10 }]];
-      render(<Cartella cartella={cartella} coperte={[[true, true, true, true]]} />);
+      // The pair can only come from a value with two cards on the sheet: the second Re is not covered yet
+      const re = (seme) => ({ valore: 'Re', seme, valoreNum: 10 });
+      const cartella = [[sei('Spade'), sei('Coppe'), sei('Denari'), re('Spade'), re('Coppe')]];
+      render(<Cartella cartella={cartella} coperte={[[true, true, true, true, false]]} />);
 
       expect(screen.getByText('NAPOLA 4/5')).toBeInTheDocument();
     });
