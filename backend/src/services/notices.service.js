@@ -34,6 +34,26 @@ export async function loadNotices(store, gameState) {
 }
 
 /**
+ * Whether an announcement is shown to the players at a moment: it is active (not withdrawn) and the moment is inside
+ * its window. The stored `active` flag does not follow the clock, so a window that has ended still has it.
+ * @param {Object|null} a - The announcement as it is stored
+ * @param {Date} [now] - The moment to look at
+ * @returns {boolean} True if the players see it
+ */
+export function announcementInCorso(a, now = new Date()) {
+  if (!a?.active) {
+    return false;
+  }
+  if (a.startsAt && now < new Date(a.startsAt)) {
+    return false;
+  }
+  if (a.endsAt && now >= new Date(a.endsAt)) {
+    return false;
+  }
+  return true;
+}
+
+/**
  * The announcement the players see now
  * @param {Object} gameState - Global game state
  * @param {Date} [now] - The moment to look at
@@ -41,13 +61,7 @@ export async function loadNotices(store, gameState) {
  */
 export function visibleAnnouncement(gameState, now = new Date()) {
   const a = gameState.announcement;
-  if (!a?.active) {
-    return null;
-  }
-  if (a.startsAt && now < new Date(a.startsAt)) {
-    return null;
-  }
-  if (a.endsAt && now >= new Date(a.endsAt)) {
+  if (!announcementInCorso(a, now)) {
     return null;
   }
   return { version: a.version, message: a.message, severity: a.severity, startsAt: a.startsAt, endsAt: a.endsAt };
