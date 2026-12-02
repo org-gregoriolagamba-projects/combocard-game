@@ -57,6 +57,42 @@ describe('AdminScreen: the Avvisi tab', () => {
     expect(screen.getByRole('button', { name: 'Ritira' })).toBeEnabled();
   });
 
+  describe('the dates written by keyboard', () => {
+    const CAMPI = ['Inizio (facoltativo)', 'Fine (facoltativa)', 'Fine prevista (facoltativa)'];
+
+    test('every date and time field stops the year at four digits (a limit from 2000 to 2099)', async () => {
+      await open(OFF);
+
+      for (const etichetta of CAMPI.slice(0, 2)) {
+        expect(screen.getByLabelText(etichetta)).toHaveAttribute('min', '2000-01-01T00:00');
+        expect(screen.getByLabelText(etichetta)).toHaveAttribute('max', '2099-12-31T23:59');
+      }
+      expect(screen.getByLabelText('Fine prevista (facoltativa)')).toHaveAttribute('max', '2099-12-31T23:59');
+    });
+
+    test('an announcement with a year that is not complete is not published, and the field says it', async () => {
+      await open(OFF);
+      write("Testo dell'avviso", 'Alle 22 manutenzione');
+      write('Inizio (facoltativo)', '0002-06-01T10:00');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Pubblica' }));
+
+      expect(await screen.findByText(/Controlla l'anno: da 2000 a 2099/)).toBeInTheDocument();
+      expect(adminService.publishAnnouncement).not.toHaveBeenCalled();
+    });
+
+    test('the maintenance with a year that is not complete is not turned on', async () => {
+      await open(OFF);
+      write('Messaggio per i giocatori', 'Torno alle 22');
+      write('Fine prevista (facoltativa)', '0202-06-01T10:00');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Accendi la manutenzione' }));
+
+      expect(await screen.findByText(/Controlla l'anno: da 2000 a 2099/)).toBeInTheDocument();
+      expect(adminService.setMaintenance).not.toHaveBeenCalled();
+    });
+  });
+
   test('the counter follows what is written and the field stops at 280 characters', async () => {
     await open();
 

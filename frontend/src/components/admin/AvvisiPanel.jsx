@@ -13,6 +13,7 @@ import { useDispatch } from "react-redux";
 import { Button, Input } from "../common";
 import { adminService } from "../../services";
 import { useRilettura } from "../../hooks/useRilettura";
+import { annoValido, ANNO_NON_VALIDO, DATAORA_MIN, DATAORA_MAX } from "../../utils/dataCampo";
 import { addToast } from "../../store/slices/uiSlice";
 
 const MESSAGE_MAX = 280;
@@ -139,7 +140,12 @@ function AvvisiPanel({ onForbidden }) {
     if (testo.trim() === "") {
       problemi.testo = "Scrivi il testo dell'avviso";
     }
-    if (inizio !== "" && fine !== "" && new Date(fine) <= new Date(inizio)) {
+    if (inizio !== "" && !annoValido(inizio)) {
+      problemi.inizio = ANNO_NON_VALIDO;
+    }
+    if (fine !== "" && !annoValido(fine)) {
+      problemi.fine = ANNO_NON_VALIDO;
+    } else if (inizio !== "" && fine !== "" && !problemi.inizio && new Date(fine) <= new Date(inizio)) {
       problemi.fine = "La fine deve essere dopo l'inizio";
     }
     setErroriAvviso(problemi);
@@ -167,6 +173,10 @@ function AvvisiPanel({ onForbidden }) {
       return;
     }
     setErroreMessaggio(null);
+    if (fineManutenzione !== "" && !annoValido(fineManutenzione)) {
+      setErroreManutenzione(ANNO_NON_VALIDO);
+      return;
+    }
     const result = await esegui(
       () => adminService.setMaintenance({ active: true, message: messaggio.trim(), endsAt: dataISO(fineManutenzione) }),
       setErroreManutenzione,
@@ -223,10 +233,24 @@ function AvvisiPanel({ onForbidden }) {
           ))}
         </fieldset>
 
-        <Input label="Inizio (facoltativo)" type="datetime-local" value={inizio} onChange={(e) => setInizio(e.target.value)} disabled={sending} />
+        <Input
+          label="Inizio (facoltativo)"
+          type="datetime-local"
+          min={DATAORA_MIN}
+          max={DATAORA_MAX}
+          value={inizio}
+          onChange={(e) => {
+            setInizio(e.target.value);
+            setErroriAvviso((c) => ({ ...c, inizio: undefined }));
+          }}
+          error={erroriAvviso.inizio}
+          disabled={sending}
+        />
         <Input
           label="Fine (facoltativa)"
           type="datetime-local"
+          min={DATAORA_MIN}
+          max={DATAORA_MAX}
           value={fine}
           onChange={(e) => {
             setFine(e.target.value);
@@ -269,7 +293,7 @@ function AvvisiPanel({ onForbidden }) {
               error={erroreMessaggio ?? undefined}
               disabled={sending}
             />
-            <Input label="Fine prevista (facoltativa)" type="datetime-local" value={fineManutenzione} onChange={(e) => setFineManutenzione(e.target.value)} disabled={sending} />
+            <Input label="Fine prevista (facoltativa)" type="datetime-local" min={DATAORA_MIN} max={DATAORA_MAX} value={fineManutenzione} onChange={(e) => setFineManutenzione(e.target.value)} disabled={sending} />
             <Button type="submit" disabled={sending}>Accendi la manutenzione</Button>
           </>
         )}
