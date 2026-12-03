@@ -322,7 +322,7 @@ describe('the events of the draws by turns', () => {
 });
 
 describe('the events of the notices', () => {
-  const announcement = { version: 2, message: 'Alle 22 manutenzione', severity: 'importante', startsAt: null, endsAt: null };
+  const announcement = { id: 2, message: 'Alle 22 manutenzione', severity: 'importante', startsAt: null, endsAt: null };
 
   beforeEach(() => {
     statusService.getStatus.mockResolvedValue({ announcement: null, maintenance: null });

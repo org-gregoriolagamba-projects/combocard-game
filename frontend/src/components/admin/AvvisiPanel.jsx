@@ -196,7 +196,7 @@ function AvvisiPanel({ onForbidden }) {
         <h2 id="avviso-titolo" className="titolo text-xl text-testo">Avviso a tutti i giocatori</h2>
         <p className="text-sm text-testo-2 [overflow-wrap:anywhere]">
           {announcement.inCorso
-            ? `Avviso attivo (versione ${announcement.version}): «${announcement.message}»`
+            ? `Avviso attivo: «${announcement.message}»`
             : "Nessun avviso attivo"}
         </p>
         <p className="text-sm text-testo-2">

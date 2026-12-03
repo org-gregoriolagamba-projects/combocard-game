@@ -4,7 +4,7 @@ import '@testing-library/jest-dom';
 import { AvvisoBanner } from '../../components/notices';
 import { renderWithProviders } from '../test-utils';
 
-const announcement = (extra = {}) => ({ version: 3, message: 'Alle 22 manutenzione', severity: 'info', startsAt: null, endsAt: null, ...extra });
+const announcement = (extra = {}) => ({ id: 3, message: 'Alle 22 manutenzione', severity: 'info', startsAt: null, endsAt: null, ...extra });
 const maintenance = { active: true, message: 'Torno alle 22', endsAt: null };
 
 // The game the player is in is in the game slice (joining and creating put it there)
@@ -46,7 +46,7 @@ describe('AvvisoBanner: the announcement', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  test('"Chiudi" hides it and remembers the version', () => {
+  test('"Chiudi" hides it and remembers the id of the announcement', () => {
     renderWithProviders(<AvvisoBanner />, { preloadedState: state({ notices: { announcement: announcement() } }) });
 
     fireEvent.click(screen.getByRole('button', { name: /chiudi/i }));
@@ -55,7 +55,7 @@ describe('AvvisoBanner: the announcement', () => {
     expect(window.localStorage.getItem('combocard.avviso-chiuso')).toBe('3');
   });
 
-  test('an announcement of a version already closed does not show again', () => {
+  test('an announcement already closed does not show again', () => {
     window.localStorage.setItem('combocard.avviso-chiuso', '3');
 
     renderWithProviders(<AvvisoBanner />, { preloadedState: state({ notices: { announcement: announcement() } }) });
@@ -63,10 +63,10 @@ describe('AvvisoBanner: the announcement', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
-  test('a new version comes back after one was closed', () => {
+  test('a new announcement (a higher id) comes back after one was closed', () => {
     window.localStorage.setItem('combocard.avviso-chiuso', '3');
 
-    renderWithProviders(<AvvisoBanner />, { preloadedState: state({ notices: { announcement: announcement({ version: 4, message: 'Nuovo' }) } }) });
+    renderWithProviders(<AvvisoBanner />, { preloadedState: state({ notices: { announcement: announcement({ id: 4, message: 'Nuovo' }) } }) });
 
     expect(screen.getByRole('status')).toHaveTextContent('Nuovo');
   });

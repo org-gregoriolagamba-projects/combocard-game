@@ -1069,64 +1069,143 @@ describeWithDb('PostgreSQL store', () => {
 
   describe('notices', () => {
     const actor = { type: 'player', id: 'p9' };
-    const announcementRow = async () => (await pool.query('SELECT * FROM announcement WHERE id = 1')).rows[0];
+    const announcements = async () => (await pool.query('SELECT * FROM announcement ORDER BY id')).rows;
 
-    test('the migration creates the two tables with their single row, off', async () => {
-      expect(await announcementRow()).toMatchObject({ id: 1, version: 0, active: false, message: '', severity: 'info' });
+    test('the migration creates the tables empty: no announcement, the maintenance off', async () => {
+      expect(await announcements()).toEqual([]);
       const { rows } = await pool.query('SELECT * FROM maintenance WHERE id = 1');
       expect(rows[0]).toMatchObject({ id: 1, active: false, message: '' });
+      await expect(store.getAnnouncement()).resolves.toMatchObject({ id: null, active: false, message: '' });
     });
 
-    test('a second row is refused', async () => {
+    test('the maintenance is still a single row, and a second one is refused', async () => {
       // 23514 = check_violation
-      await expect(pool.query('INSERT INTO announcement (id) VALUES (2)')).rejects.toMatchObject({ code: '23514' });
       await expect(pool.query('INSERT INTO maintenance (id) VALUES (2)')).rejects.toMatchObject({ code: '23514' });
     });
 
-    test('an end that is not after the start is refused by the table', async () => {
+    test('there can be many announcements, but only one active at a time (the table refuses a second active one)', async () => {
+      await pool.query("INSERT INTO announcement (message, active) VALUES ('vecchio', false), ('altro vecchio', false), ('attuale', true)");
+
+      // 23505 = unique_violation
+      await expect(pool.query("INSERT INTO announcement (message, active) VALUES ('secondo attivo', true)")).rejects.toMatchObject({ code: '23505' });
+      expect((await announcements()).filter((r) => r.active)).toHaveLength(1);
+    });
+
+    test('an announcement with no message is refused, and an end that is not after the start is refused by the table', async () => {
+      await expect(pool.query("INSERT INTO announcement (message, active) VALUES ('', false)")).rejects.toMatchObject({ code: '23514' });
       await expect(
-        pool.query("UPDATE announcement SET starts_at = '2026-12-01T12:00:00Z', ends_at = '2026-12-01T12:00:00Z' WHERE id = 1"),
+        pool.query("INSERT INTO announcement (message, starts_at, ends_at) VALUES ('x', '2026-12-01T12:00:00Z', '2026-12-01T12:00:00Z')"),
       ).rejects.toMatchObject({ code: '23514' });
     });
 
-    test('publishing raises the version and writes the audit row with it', async () => {
+    test('publishing adds a row, active, and writes the audit row with its id', async () => {
       const result = await store.publishAnnouncement(
         { message: 'Alle 22 manutenzione', severity: 'importante', startsAt: null, endsAt: '2026-12-01T22:00:00.000Z' },
         { actor },
       );
 
-      expect(result).toMatchObject({ version: 1, active: true, severity: 'importante', endsAt: '2026-12-01T22:00:00.000Z', updatedBy: 'p9' });
+      expect(result).toMatchObject({ active: true, severity: 'importante', endsAt: '2026-12-01T22:00:00.000Z', createdBy: 'p9', updatedBy: 'p9' });
+      expect(Number.isInteger(result.id)).toBe(true);
+      expect(result).not.toHaveProperty('version');
+      expect(await announcements()).toHaveLength(1);
       const [event] = await store.listAuditEvents();
       expect(event).toMatchObject({ action: 'announcement_published', actorId: 'p9', targetId: null });
-      expect(event.details).toMatchObject({ version: 1, message: 'Alle 22 manutenzione', severity: 'importante' });
+      expect(event.details).toMatchObject({ id: result.id, message: 'Alle 22 manutenzione', severity: 'importante' });
+    });
+
+    test('a second publication keeps the first one in the history, no longer active', async () => {
+      const first = await store.publishAnnouncement({ message: 'a', severity: 'info' }, { actor });
+      const second = await store.publishAnnouncement({ message: 'b', severity: 'importante' }, { actor });
+
+      expect(second.id).toBeGreaterThan(first.id);
+      await expect(store.getAnnouncement()).resolves.toMatchObject({ id: second.id, message: 'b', active: true });
+      const history = await store.listAnnouncements();
+      expect(history.map((n) => [n.id, n.message, n.active])).toEqual([[second.id, 'b', true], [first.id, 'a', false]]);
     });
 
     test('with an actor that is not valid nothing changes', async () => {
       await expect(store.publishAnnouncement({ message: 'x', severity: 'info' }, { actor: { type: 'player' } })).rejects.toThrow(TypeError);
 
-      expect(await announcementRow()).toMatchObject({ version: 0, active: false });
+      expect(await announcements()).toEqual([]);
       expect(await store.listAuditEvents()).toEqual([]);
     });
 
-    test('withdrawing keeps the version, and again writes nothing', async () => {
-      await store.publishAnnouncement({ message: 'a', severity: 'info' }, { actor });
+    test('withdrawing deactivates it and keeps it in the history, and again writes nothing', async () => {
+      const published = await store.publishAnnouncement({ message: 'a', severity: 'info' }, { actor });
 
-      await store.withdrawAnnouncement({ actor });
+      const withdrawn = await store.withdrawAnnouncement({ actor });
       await store.withdrawAnnouncement({ actor });
 
-      expect(await announcementRow()).toMatchObject({ version: 1, active: false });
+      expect(withdrawn).toMatchObject({ id: null, active: false });
+      expect((await announcements()).map((r) => [r.id, r.active])).toEqual([[published.id, false]]);
       const withdrawals = (await store.listAuditEvents()).filter((e) => e.action === 'announcement_withdrawn');
       expect(withdrawals).toHaveLength(1);
+      expect(withdrawals[0].details).toEqual({ id: published.id });
     });
 
-    test('two publications at the same time get the versions 1 and 2', async () => {
+    test('two publications at the same time both succeed: two rows, the second one active, never two active', async () => {
       const results = await Promise.all([
         store.publishAnnouncement({ message: 'a', severity: 'info' }, { actor }),
         store.publishAnnouncement({ message: 'b', severity: 'info' }, { actor }),
       ]);
 
-      expect(results.map((r) => r.version).sort()).toEqual([1, 2]);
-      expect((await announcementRow()).version).toBe(2);
+      expect(new Set(results.map((r) => r.id)).size).toBe(2);
+      const rows = await announcements();
+      expect(rows).toHaveLength(2);
+      expect(rows.filter((r) => r.active)).toHaveLength(1);
+    });
+
+    describe('the migration of the old single row (016)', () => {
+      const withOldRow = async (setup) => {
+        const upTo015 = await mkdtemp(path.join(os.tmpdir(), 'migrations-'));
+        try {
+          const migrations = path.join(backendDir, 'db/migrations');
+          for (const file of (await readdir(migrations)).filter((f) => f < '016')) {
+            await copyFile(path.join(migrations, file), path.join(upTo015, file));
+          }
+          await pool.query(
+            'DROP TABLE IF EXISTS email_codes, announcement, maintenance, game_settings, audit_log, refresh_tokens, user_accounts, credit_transactions, games, players, schema_migrations CASCADE',
+          );
+          await runMigrations(pool, upTo015);
+          await pool.query(setup);
+          await expect(runMigrations(pool)).resolves.toEqual(expect.arrayContaining(['016_announcements_history.sql']));
+        } finally {
+          await rm(upTo015, { recursive: true, force: true });
+        }
+      };
+
+      test('an announcement that was published stays, with the number of its version as its id, and the next one goes on from there', async () => {
+        await withOldRow(
+          `UPDATE announcement SET version = 4, active = true, message = 'Alle 22 manutenzione', severity = 'importante',
+                  updated_at = '2026-11-20T10:30:00Z', updated_by = 'p9' WHERE id = 1`,
+        );
+
+        const rows = await announcements();
+        expect(rows).toHaveLength(1);
+        expect(rows[0]).toMatchObject({ id: 4, active: true, message: 'Alle 22 manutenzione', severity: 'importante', created_by: 'p9' });
+        expect(rows[0].created_at.toISOString()).toBe('2026-11-20T10:30:00.000Z');
+        expect(rows[0]).not.toHaveProperty('version');
+        await expect(store.getAnnouncement()).resolves.toMatchObject({ id: 4, message: 'Alle 22 manutenzione' });
+
+        const next = await store.publishAnnouncement({ message: 'Nuovo', severity: 'info' }, { actor });
+        expect(next.id).toBe(5);
+      });
+
+      test('an announcement that was withdrawn stays in the history, not active', async () => {
+        await withOldRow("UPDATE announcement SET version = 2, active = false, message = 'Ritirato', updated_by = 'p9' WHERE id = 1");
+
+        const rows = await announcements();
+        expect(rows.map((r) => [r.id, r.message, r.active])).toEqual([[2, 'Ritirato', false]]);
+        await expect(store.getAnnouncement()).resolves.toMatchObject({ id: null, active: false });
+      });
+
+      test('with no announcement ever published there is no row, and the first one is the number 1', async () => {
+        await withOldRow('SELECT 1');
+
+        expect(await announcements()).toEqual([]);
+        const first = await store.publishAnnouncement({ message: 'Primo', severity: 'info' }, { actor });
+        expect(first.id).toBe(1);
+      });
     });
 
     test('maintenance: on, the same again (nothing written), off', async () => {
