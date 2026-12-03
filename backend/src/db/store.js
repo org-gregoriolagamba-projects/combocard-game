@@ -175,6 +175,10 @@ function assertVerificationPurpose(purpose) {
   }
 }
 
+// The players of a saved game that count for the statistics and the history: who is in it and who left it while it
+// was in progress (`usciti`). To use inside a query on `games g`.
+const IN_THE_RECORD = "(COALESCE(g.state->'players', '[]'::jsonb) || COALESCE(g.state->'usciti', '[]'::jsonb))";
+
 /**
  * Replace the name of a player wherever a game state names them: an object with the id of the player
  * and a name (the players of the game, the winners of a collection). The id stays.
@@ -1141,7 +1145,11 @@ export function createPostgresStore(pool, { retryDelayMs = DEFAULT_RETRY_DELAY_M
         await client.query("DELETE FROM refresh_tokens WHERE player_id = $1", [playerId]);
         await client.query("DELETE FROM email_codes WHERE player_id = $1", [playerId]);
 
-        const { rows: games } = await client.query("SELECT id, state FROM games WHERE state->'players' @> $1::jsonb", [inPlayers]);
+        // The games where the player is, or left while they were in progress (usciti)
+        const { rows: games } = await client.query(
+          "SELECT id, state FROM games WHERE state->'players' @> $1::jsonb OR state->'usciti' @> $1::jsonb",
+          [inPlayers],
+        );
         for (const { id, state } of games) {
           await client.query("UPDATE games SET state = $2 WHERE id = $1", [id, JSON.stringify(anonymizePlayerIn(state, playerId))]);
         }
@@ -1649,7 +1657,10 @@ export function createPostgresStore(pool, { retryDelayMs = DEFAULT_RETRY_DELAY_M
       const [{ rows }, { rows: count }] = await Promise.all([
         pool.query(
           `SELECT t.id, t.type AS tipo, t.amount AS importo, t.balance_after AS "saldoDopo", t.created_at AS data,
-                  t.game_id AS "gameId", g.state->'players'->0->>'name' AS creatore
+                  t.game_id AS "gameId",
+                  COALESCE(
+                    (SELECT p->>'name' FROM jsonb_array_elements(${IN_THE_RECORD}) p WHERE p->>'id' = g.state->>'createdBy' LIMIT 1),
+                    g.state->'players'->0->>'name') AS creatore
            FROM credit_transactions t LEFT JOIN games g ON g.id = t.game_id
            WHERE ${where}
            ORDER BY t.created_at DESC, t.id DESC LIMIT $5 OFFSET $6`,
@@ -1695,9 +1706,9 @@ export function createPostgresStore(pool, { retryDelayMs = DEFAULT_RETRY_DELAY_M
           [playerId],
         ),
         pool.query(
-          `SELECT c.valore AS tipo, count(*) AS n
+          `SELECT c.valore AS tipo, count(DISTINCT g.id) AS n
            FROM games g
-           CROSS JOIN LATERAL jsonb_array_elements(g.state->'players') p
+           CROSS JOIN LATERAL jsonb_array_elements(${IN_THE_RECORD}) p
            CROSS JOIN LATERAL jsonb_array_elements_text(COALESCE(p->'collezioni', '[]'::jsonb)) AS c(valore)
            WHERE p->>'id' = $1 AND g.id IN (${giocate})
            GROUP BY c.valore`,
@@ -1705,8 +1716,8 @@ export function createPostgresStore(pool, { retryDelayMs = DEFAULT_RETRY_DELAY_M
         ),
       ]);
       const conCollezione = await pool.query(
-        `SELECT count(*) AS n, count(*) FILTER (WHERE p->'collezioni' ? 'combocard_reale') AS vinte
-         FROM games g CROSS JOIN LATERAL jsonb_array_elements(g.state->'players') p
+        `SELECT count(DISTINCT g.id) AS n, count(DISTINCT g.id) FILTER (WHERE p->'collezioni' ? 'combocard_reale') AS vinte
+         FROM games g CROSS JOIN LATERAL jsonb_array_elements(${IN_THE_RECORD}) p
          WHERE p->>'id' = $1 AND g.id IN (${giocate}) AND jsonb_array_length(COALESCE(p->'collezioni', '[]'::jsonb)) > 0`,
         [playerId],
       );

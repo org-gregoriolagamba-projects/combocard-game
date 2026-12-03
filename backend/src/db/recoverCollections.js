@@ -44,14 +44,16 @@ export function rebuildGame(state, participants, names = {}) {
   const completed = [];
   const unknown = [];
 
-  // Who is still in the game keeps everything; only the collections that are missing are added
-  for (const player of next.players) {
+  // Who is still in the game, and who left it while it was in progress (`usciti`, kept since the games record their
+  // leavers), keeps everything; only the collections that are missing are added
+  for (const player of [...next.players, ...(next.usciti ?? [])]) {
     const missing = (won[player.id] ?? []).filter((tipo) => !(player.collezioni ?? []).includes(tipo));
     if (missing.length > 0) {
       player.collezioni = [...(player.collezioni ?? []), ...missing];
       completed.push({ id: player.id, collezioni: missing });
     }
   }
+  const recorded = (id) => next.players.some((p) => p.id === id) || (next.usciti ?? []).some((p) => p.id === id);
 
   // Who left is put back with what is known: the id, the name and the collections
   const known = new Map(participants.map((p) => [p.id, p.name]));
@@ -61,12 +63,12 @@ export function rebuildGame(state, participants, names = {}) {
     }
   }
   for (const id of Object.keys(won)) {
-    if (!known.has(id) && !next.players.some((p) => p.id === id)) {
+    if (!known.has(id) && !recorded(id)) {
       unknown.push(id);
     }
   }
   for (const [id, name] of known) {
-    if (next.players.some((p) => p.id === id)) {
+    if (recorded(id)) {
       continue;
     }
     const player = { id, name, collezioni: won[id] ?? [], ricostruito: true };

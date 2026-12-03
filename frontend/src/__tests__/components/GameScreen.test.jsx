@@ -291,6 +291,26 @@ describe('GameScreen', () => {
       expect(screen.getByRole('dialog')).not.toHaveTextContent('Siete rimasti in due');
     });
 
+    test('says that the collections already obtained stay in the statistics, only if there are some', () => {
+      const una = stateFor('carlo');
+      una.game.currentPlayer = { ...una.game.currentPlayer, collezioni: ['tris'] };
+      const { unmount } = renderWithProviders(<GameScreen />, { preloadedState: una });
+      leave();
+      expect(screen.getByRole('dialog')).toHaveTextContent('La collezione che hai già ottenuto resta nelle tue statistiche.');
+      unmount();
+
+      const due = stateFor('carlo');
+      due.game.currentPlayer = { ...due.game.currentPlayer, collezioni: ['tris', 'scopa'] };
+      const second = renderWithProviders(<GameScreen />, { preloadedState: due });
+      leave();
+      expect(screen.getByRole('dialog')).toHaveTextContent('Le 2 collezioni che hai già ottenuto restano nelle tue statistiche.');
+      second.unmount();
+
+      renderWithProviders(<GameScreen />, { preloadedState: stateFor('carlo') });
+      leave();
+      expect(screen.getByRole('dialog')).not.toHaveTextContent('nelle tue statistiche');
+    });
+
     test('says what stays: the balance of the player is kept', () => {
       const state = stateFor('carlo');
       state.game.currentPlayer = { ...state.game.currentPlayer, gettoni: 30 };
