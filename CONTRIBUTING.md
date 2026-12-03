@@ -111,6 +111,15 @@ Ogni PR deve:
  - naming coerente
  - nessun file non necessario (log, build, ecc.)
 
+### Verifica prima di pubblicare
+Prima di ogni `git push` e di ogni PR si esegue `bash .claude/skills/verifica-prima-della-pr/scripts/verifica.sh`: sullo stato
+che si pubblica controlla lint, documenti, test del backend **con i test PostgreSQL attivi** (su un PostgreSQL di prova
+locale, nessun test saltato), test del frontend, e2e su chromium con PostgreSQL e la **copertura al 100% delle righe e dei
+rami modificati**. In CI il passo `Run backend tests` / `Run frontend tests` applica anche le soglie di copertura globali
+(`jest.config.js`, `vite.config.mjs`): la copertura non può scendere sotto i valori attuali. Per chi lavora con Claude Code,
+un hook (`.claude/hooks/verifica-prima-della-push.sh`) blocca push e PR senza il timbro della verifica. La skill spiega
+il procedimento e cosa fare quando qualcosa fallisce.
+
 ### Documentazione
 Se una modifica impatta:
 - setup/avvio/test (documentazione tecnica)
