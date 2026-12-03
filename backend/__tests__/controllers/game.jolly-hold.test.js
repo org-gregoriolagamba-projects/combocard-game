@@ -346,13 +346,32 @@ describe('jolly hold: no draws while a player chooses the jolly card', () => {
       expect(eventsNamed('jollyAnnullato')).toHaveLength(1);
     });
 
-    test('leaving the game does not end the choice of somebody else', async () => {
+    test('leaving the game does not end the choice of somebody else (with a third player the game goes on)', async () => {
+      // With only two players the game would end when one leaves: a third one keeps it going
+      const dario = registerPlayer(gameState, 'Dario');
+      acceptRules(gameState, dario.id);
+      takeCredits(gameState, dario.id, 500);
+      const { gameId } = await call(createGame, anna.id, { body: { requiredCredits: 100, maxPlayers: 5 } });
+      for (const p of [anna, carlo, dario]) await call(joinGame, p.id, { params: { gameId } });
+      await call(startGame, anna.id, { params: { gameId } });
+      const game = gameState.games[gameId];
+      await call(startJollyChoice, carlo.id, { params: { gameId }, body: { tipo: 'tris' } });
+
+      await call(leaveGame, anna.id, { params: { gameId } });
+
+      expect(game.status).toBe('playing');
+      expect(game.jollyInCorso).toMatchObject({ playerId: carlo.id });
+    });
+
+    test('when the other player leaves and the game ends, the choice ends with it', async () => {
       const { gameId, game } = await startedGame();
       await call(startJollyChoice, carlo.id, { params: { gameId }, body: { tipo: 'tris' } });
 
       await call(leaveGame, anna.id, { params: { gameId } });
 
-      expect(game.jollyInCorso).toMatchObject({ playerId: carlo.id });
+      expect(game.status).toBe('finished');
+      expect(game.jollyInCorso ?? null).toBeNull();
+      expect(eventsNamed('jollyAnnullato')).toHaveLength(1);
     });
   });
 

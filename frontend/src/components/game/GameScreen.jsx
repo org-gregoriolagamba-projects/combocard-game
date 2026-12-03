@@ -327,6 +327,9 @@ function GameScreen() {
       : `I tuoi ${saldo} crediti restano tuoi: vengono salvati.`
     : "Non ti restano crediti da salvare.";
 
+  // With two players left, the one who leaves ends the game: the other takes the prizes nobody has won
+  const inDue = (game?.players?.length ?? 0) === 2;
+
   const handleTornaAllaHall = () => {
     if (game && game.status === "playing") {
       setConfermaUscita(true);
@@ -532,6 +535,11 @@ function GameScreen() {
           La partita è ancora in corso. Se esci ora {persi} e non potrai rientrare.
         </p>
         <p className="mt-2 text-testo-2">{restano}</p>
+        {inDue && (
+          <p className="mt-2 text-testo">
+            Siete rimasti in due: se esci, la partita finisce e l&apos;altro giocatore ottiene tutti i premi non ancora assegnati.
+          </p>
+        )}
         <div className="mt-4 flex flex-col gap-2 sm:flex-row-reverse">
           <Button variant="danger" onClick={esciDallaPartita} className="flex-1">
             Esci dalla partita
