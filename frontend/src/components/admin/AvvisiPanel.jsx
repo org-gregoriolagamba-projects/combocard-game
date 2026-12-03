@@ -2,7 +2,9 @@
  * AvvisiPanel Component
  *
  * The announcement for all the players and the maintenance mode. The announcement is text only (never HTML),
- * one at a time: publishing a new one replaces the previous one; it can have a start and an end. The maintenance
+ * one at a time; it can have a start and an end. The form follows the state of the announcement: while there is one
+ * (in progress, or scheduled) the form shows it and is locked (Pubblica off, Ritira on); with none, withdrawn or
+ * expired, the form is empty and free (Pubblica on, Ritira off). The maintenance
  * stops what is new (registration, new games) and lets the games in progress finish; the time of its end is only
  * an information for the players. The server decides what is allowed.
  */
@@ -13,7 +15,7 @@ import { useDispatch } from "react-redux";
 import { Button, Input } from "../common";
 import { adminService } from "../../services";
 import { useRilettura } from "../../hooks/useRilettura";
-import { annoValido, ANNO_NON_VALIDO, DATAORA_MIN, DATAORA_MAX } from "../../utils/dataCampo";
+import { annoValido, isoALocale, ANNO_NON_VALIDO, DATAORA_MIN, DATAORA_MAX } from "../../utils/dataCampo";
 import { addToast } from "../../store/slices/uiSlice";
 
 const MESSAGE_MAX = 280;
@@ -107,6 +109,14 @@ function AvvisiPanel({ onForbidden }) {
   }
 
   const { announcement, maintenance } = notices;
+  // An announcement in progress or scheduled is shown in the form, which cannot be changed: it is withdrawn, or it expires
+  const bloccato = announcement.stato === "in_corso" || announcement.stato === "programmato";
+  const mostrato = {
+    testo: bloccato ? announcement.message : testo,
+    gravita: bloccato ? announcement.severity : gravita,
+    inizio: bloccato ? isoALocale(announcement.startsAt) : inizio,
+    fine: bloccato ? isoALocale(announcement.endsAt) : fine,
+  };
 
   // Runs a change on the server once at a time; the answer of the server is the new state
   const esegui = async (azione, onError, messaggioOk) => {
@@ -136,6 +146,9 @@ function AvvisiPanel({ onForbidden }) {
 
   const pubblica = async (event) => {
     event?.preventDefault();
+    if (bloccato) {
+      return;
+    }
     const problemi = {};
     if (testo.trim() === "") {
       problemi.testo = "Scrivi il testo dell'avviso";
@@ -195,9 +208,10 @@ function AvvisiPanel({ onForbidden }) {
       <form noValidate onSubmit={pubblica} className="space-y-4" aria-labelledby="avviso-titolo">
         <h2 id="avviso-titolo" className="titolo text-xl text-testo">Avviso a tutti i giocatori</h2>
         <p className="text-sm text-testo-2 [overflow-wrap:anywhere]">
-          {announcement.inCorso
-            ? `Avviso attivo: «${announcement.message}»`
-            : "Nessun avviso attivo"}
+          {announcement.stato === "in_corso" && `Avviso attivo: «${announcement.message}»`}
+          {announcement.stato === "programmato" &&
+            `Avviso programmato dal ${new Date(announcement.startsAt).toLocaleString("it-IT", { dateStyle: "medium", timeStyle: "short" })}: «${announcement.message}»`}
+          {!bloccato && "Nessun avviso attivo"}
         </p>
         <p className="text-sm text-testo-2">
           Un solo avviso alla volta: pubblicarne uno sostituisce il precedente. È solo testo. Chi lo chiude non lo
@@ -210,8 +224,10 @@ function AvvisiPanel({ onForbidden }) {
             id="avviso-testo"
             rows={3}
             maxLength={MESSAGE_MAX}
-            value={testo}
+            value={mostrato.testo}
+            readOnly={bloccato}
             onChange={(e) => {
+              if (bloccato) return;
               setTesto(e.target.value);
               setErroriAvviso((c) => ({ ...c, testo: undefined }));
             }}
@@ -219,7 +235,7 @@ function AvvisiPanel({ onForbidden }) {
             className={campo}
             disabled={sending}
           />
-          <p className="mt-1 text-right text-xs text-testo-2" aria-live="polite">{`${testo.length}/${MESSAGE_MAX}`}</p>
+          <p className="mt-1 text-right text-xs text-testo-2" aria-live="polite">{`${mostrato.testo.length}/${MESSAGE_MAX}`}</p>
           {erroriAvviso.testo && <p role="alert" className="mt-1 text-sm font-bold text-coppe">{erroriAvviso.testo}</p>}
         </div>
 
@@ -227,7 +243,7 @@ function AvvisiPanel({ onForbidden }) {
           <legend className="mb-1 text-sm font-bold text-testo">Gravità</legend>
           {[["info", "Informativo"], ["importante", "Importante"]].map(([valore, etichetta]) => (
             <label key={valore} className="flex min-h-[44px] items-center gap-3 text-testo">
-              <input type="radio" name="gravita" value={valore} checked={gravita === valore} onChange={() => setGravita(valore)} className="h-5 w-5" />
+              <input type="radio" name="gravita" value={valore} checked={mostrato.gravita === valore} onChange={() => setGravita(valore)} disabled={bloccato} className="h-5 w-5" />
               {etichetta}
             </label>
           ))}
@@ -238,32 +254,32 @@ function AvvisiPanel({ onForbidden }) {
           type="datetime-local"
           min={DATAORA_MIN}
           max={DATAORA_MAX}
-          value={inizio}
+          value={mostrato.inizio}
           onChange={(e) => {
             setInizio(e.target.value);
             setErroriAvviso((c) => ({ ...c, inizio: undefined }));
           }}
           error={erroriAvviso.inizio}
-          disabled={sending}
+          disabled={sending || bloccato}
         />
         <Input
           label="Fine (facoltativa)"
           type="datetime-local"
           min={DATAORA_MIN}
           max={DATAORA_MAX}
-          value={fine}
+          value={mostrato.fine}
           onChange={(e) => {
             setFine(e.target.value);
             setErroriAvviso((c) => ({ ...c, fine: undefined }));
           }}
           error={erroriAvviso.fine}
-          disabled={sending}
+          disabled={sending || bloccato}
         />
 
         {erroreAvviso && <p role="alert" className="text-sm font-bold text-coppe [overflow-wrap:anywhere]">{erroreAvviso}</p>}
         <div className="flex flex-wrap gap-3">
-          <Button type="submit" disabled={sending}>Pubblica</Button>
-          <Button type="button" variant="secondary" disabled={sending || !announcement.inCorso} onClick={ritira}>Ritira</Button>
+          <Button type="submit" disabled={sending || bloccato}>Pubblica</Button>
+          <Button type="button" variant="secondary" disabled={sending || !bloccato} onClick={ritira}>Ritira</Button>
         </div>
       </form>
 
