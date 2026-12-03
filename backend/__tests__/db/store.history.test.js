@@ -232,6 +232,8 @@ describeWithDb('history and statistics, from the database', () => {
       });
 
       test('the movements say "Partita di <creatore>" with the creator, even if the creator has left', async () => {
+        // Both paid the fee of the game: both need the credits
+        await store.recordCreditsTaken('p1', 1000);
         await store.recordCreditsTaken('p2', 1000);
         await leaverGame('g1');
 
