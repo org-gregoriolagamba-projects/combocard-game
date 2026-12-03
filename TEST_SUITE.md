@@ -2,15 +2,17 @@
 
 Tre livelli di test: unitari e di integrazione del backend, test dei componenti del frontend, test end-to-end con Playwright.
 
-I numeri sotto sono quelli dell'ultima verifica (versione 3.4.0) e cambiano a ogni attività: per quelli aggiornati esegui i comandi, oppure guarda l'ultima esecuzione della CI.
+I numeri sotto sono quelli dell'ultima verifica (versione 3.4.1) e cambiano a ogni attività: per quelli aggiornati esegui i comandi, oppure guarda l'ultima esecuzione della CI.
 
-| Livello | Strumento | Test (3.4.0) | Comando |
+| Livello | Strumento | Test (3.4.1) | Comando |
 |---------|-----------|--------------|---------|
 | Backend | Jest | 1280 (con il database) | `npm run test:backend` |
-| Frontend | Vitest + Testing Library | 1296 | `npm run test:frontend` |
-| End-to-end | Playwright | 291 per progetto | `npm run test:e2e` |
+| Frontend | Vitest + Testing Library | 1307 | `npm run test:frontend` |
+| End-to-end | Playwright | 292 per progetto | `npm run test:e2e` |
 
 Senza `TEST_DATABASE_URL` i test del backend che hanno bisogno di PostgreSQL vengono saltati, quindi il totale è più basso.
+
+Gli script della CI hanno un test a parte, eseguito dal job Lint: `bash .github/scripts/install-playwright.test.sh` (usa comandi finti: non installa niente). Prova, tra l'altro, il caso di un `apt-get` rimasto vivo dopo un tentativo scaduto, che teneva il lock di dpkg e faceva fallire i tentativi successivi.
 
 Gli e2e di `tests/ui/pwa.spec.js` (app installabile, service worker, cache) girano solo sul **build di produzione** servito da un server, come in CI (`npm --prefix frontend run build`, poi `serve -s frontend/build -l 3000 -c ../../e2e/serve.json`): sul server di sviluppo di Vite, che non ha il service worker, si saltano da soli. Gli altri e2e bloccano il service worker (`serviceWorkers: 'block'` in `e2e/playwright.config.js`).
 

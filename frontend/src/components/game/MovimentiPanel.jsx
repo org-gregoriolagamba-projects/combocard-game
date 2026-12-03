@@ -10,6 +10,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Button } from "../common";
 import { meService } from "../../services";
 import Pager from "../admin/Pager";
+import { annoValido, DATA_MIN, DATA_MAX } from "../../utils/dataCampo";
 
 const PAGE_SIZE = 20;
 
@@ -36,8 +37,12 @@ const fineGiorno = (data) => new Date(`${data}T23:59:59.999`).toISOString();
 function MovimentiPanel() {
   const [page, setPage] = useState(1);
   const [type, setType] = useState("");
+  // The dates of the filter, as they count (empty or with a complete year) and as they are written in the fields: a
+  // desktop browser gives a value at every digit of the year, and only the complete ones are asked to the server
   const [dal, setDal] = useState("");
   const [al, setAl] = useState("");
+  const [dalTesto, setDalTesto] = useState("");
+  const [alTesto, setAlTesto] = useState("");
   const campoDal = useRef(null);
   const [reloads, setReloads] = useState(0);
   // The last page that arrived (it stays on screen while the next one loads), and how the
@@ -45,11 +50,17 @@ function MovimentiPanel() {
   const [data, setData] = useState(null);
   const [outcome, setOutcome] = useState(null);
 
+  // An end date before the start is said on screen and is not sent: the server would refuse it
+  const periodoInvertito = Boolean(dal && al && al < dal);
+
   const key = `${page}|${type}|${dal}|${al}|${reloads}`;
-  const loading = outcome?.key !== key;
+  const loading = !periodoInvertito && outcome?.key !== key;
   const error = loading ? null : outcome.error;
 
   useEffect(() => {
+    if (periodoInvertito) {
+      return undefined;
+    }
     // An answer that arrives after a newer request was made is not shown
     let current = true;
     meService
@@ -74,7 +85,7 @@ function MovimentiPanel() {
     return () => {
       current = false;
     };
-  }, [key, page, type, dal, al]);
+  }, [key, page, type, dal, al, periodoInvertito]);
 
   // A new filter starts from the first page
   const filtra = (imposta) => (event) => {
@@ -82,10 +93,23 @@ function MovimentiPanel() {
     setPage(1);
   };
 
+  // A date typed or picked: the field shows what is written; the filter takes it when it is empty (no date) or its
+  // year is complete, and keeps the last one while the year is still being typed
+  const cambiaData = (imposta, impostaTesto) => (event) => {
+    const { value } = event.target;
+    impostaTesto(value);
+    if (value === "" || annoValido(value)) {
+      imposta(value);
+      setPage(1);
+    }
+  };
+
   // Both dates back to empty: the native clear button of a date field is missing or hidden on some phones
   const azzeraDate = () => {
     setDal("");
     setAl("");
+    setDalTesto("");
+    setAlTesto("");
     setPage(1);
     campoDal.current?.focus();
   };
@@ -125,13 +149,33 @@ function MovimentiPanel() {
         </label>
         <label className="block text-sm font-bold text-testo-2">
           Dal
-          <input ref={campoDal} type="date" className={`${CAMPO} mt-1`} value={dal} max={al || undefined} onChange={filtra(setDal)} />
+          <input
+            ref={campoDal}
+            type="date"
+            className={`${CAMPO} mt-1`}
+            value={dalTesto}
+            min={DATA_MIN}
+            max={al || DATA_MAX}
+            onChange={cambiaData(setDal, setDalTesto)}
+          />
         </label>
         <label className="block text-sm font-bold text-testo-2">
           Al
-          <input type="date" className={`${CAMPO} mt-1`} value={al} min={dal || undefined} onChange={filtra(setAl)} />
+          <input
+            type="date"
+            className={`${CAMPO} mt-1`}
+            value={alTesto}
+            min={dal || DATA_MIN}
+            max={DATA_MAX}
+            onChange={cambiaData(setAl, setAlTesto)}
+          />
         </label>
-        {(dal || al) && (
+        {periodoInvertito && (
+          <p role="alert" className="text-sm font-bold text-coppe sm:col-span-3">
+            La data «Al» è prima della data «Dal»: correggi una delle due.
+          </p>
+        )}
+        {(dalTesto || alTesto) && (
           <div className="sm:col-span-3">
             <Button type="button" variant="outline" onClick={azzeraDate} className="min-h-[44px]">
               Azzera le date

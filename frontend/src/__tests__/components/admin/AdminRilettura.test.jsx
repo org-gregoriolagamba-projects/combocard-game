@@ -23,6 +23,17 @@ const passa = async (ms) => {
     vi.advanceTimersByTime(ms);
   });
 };
+// The timer of the re-reading is armed by an effect that runs after the first list is on screen, and the first test of
+// the file starts cold: a single advance of the clock can come before the timer exists. So the clock goes on, ten
+// seconds at a time, until the service has really been asked again (at most five times).
+const passaFinche = async (mock) => {
+  const prima = mock.mock.calls.length;
+  for (let i = 0; i < 5 && mock.mock.calls.length === prima; i += 1) {
+    await passa(10_000);
+  }
+};
+// What is waited for after a re-reading can take longer than the second of the default
+const ATTESA = { timeout: 5000 };
 const visibilita = (stato) => {
   Object.defineProperty(document, 'visibilityState', { value: stato, configurable: true });
   act(() => {
@@ -50,9 +61,9 @@ describe('AdminScreen: the data follows what changes, without a reload', () => {
       expect(within(lista).getAllByRole('listitem')[0]).toHaveTextContent('100 crediti');
 
       adminService.listUsers.mockResolvedValue(pageOf([{ ...anna, credits: 250 }, carlo]));
-      await passa(10_000);
+      await passaFinche(adminService.listUsers);
 
-      expect(await screen.findByText(/250 crediti/)).toBeInTheDocument();
+      expect(await screen.findByText(/250 crediti/, {}, ATTESA)).toBeInTheDocument();
       expect(within(screen.getByRole('list', { name: 'Utenti' })).getAllByRole('listitem')[0]).not.toHaveTextContent('100 crediti');
     });
 
@@ -62,9 +73,9 @@ describe('AdminScreen: the data follows what changes, without a reload', () => {
       await screen.findByRole('list', { name: 'Utenti' });
 
       adminService.listUsers.mockResolvedValue(pageOf([{ ...anna, username: 'Anna Maria' }]));
-      await passa(10_000);
+      await passaFinche(adminService.listUsers);
 
-      expect(await screen.findByText('Anna Maria')).toBeInTheDocument();
+      expect(await screen.findByText('Anna Maria', {}, ATTESA)).toBeInTheDocument();
     });
 
     test('it reads again with the same search and the same page', async () => {
@@ -76,7 +87,7 @@ describe('AdminScreen: the data follows what changes, without a reload', () => {
       await screen.findByRole('list', { name: 'Utenti' });
       adminService.listUsers.mockClear();
 
-      await passa(10_000);
+      await passaFinche(adminService.listUsers);
 
       expect(adminService.listUsers).toHaveBeenCalledWith(expect.objectContaining({ q: 'ann', page: 1 }));
     });
@@ -87,7 +98,7 @@ describe('AdminScreen: the data follows what changes, without a reload', () => {
       await screen.findByRole('list', { name: 'Utenti' });
 
       adminService.listUsers.mockRejectedValue(new Error('Impossibile contattare il server'));
-      await passa(10_000);
+      await passaFinche(adminService.listUsers);
 
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       expect(screen.getByRole('list', { name: 'Utenti' })).toBeInTheDocument();
@@ -116,9 +127,9 @@ describe('AdminScreen: the data follows what changes, without a reload', () => {
 
       // The window has ended: the stored flag is still on (it does not follow the clock), the players see nothing
       adminService.getNotices.mockResolvedValue({ ...ACTIVE, announcement: { ...ACTIVE.announcement, inCorso: false } });
-      await passa(10_000);
+      await passaFinche(adminService.getNotices);
 
-      expect(await screen.findByText('Nessun avviso attivo')).toBeInTheDocument();
+      expect(await screen.findByText('Nessun avviso attivo', {}, ATTESA)).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Ritira' })).toBeDisabled();
     });
 
@@ -129,8 +140,8 @@ describe('AdminScreen: the data follows what changes, without a reload', () => {
       const testo = await screen.findByLabelText("Testo dell'avviso");
       fireEvent.change(testo, { target: { value: 'Una bozza non ancora pubblicata' } });
 
-      await passa(10_000);
-      await screen.findByText('Nessun avviso attivo');
+      await passaFinche(adminService.getNotices);
+      await screen.findByText('Nessun avviso attivo', {}, ATTESA);
 
       expect(screen.getByLabelText("Testo dell'avviso")).toHaveValue('Una bozza non ancora pubblicata');
     });
