@@ -62,7 +62,14 @@ describe('drawing by turns', () => {
     const { gameId } = await call(createGame, players[0].id, { body: { requiredCredits: 100, maxPlayers: 10, ...body } });
     for (const p of players) await call(joinGame, p.id, { params: { gameId } });
     await call(startGame, players[0].id, { params: { gameId } });
-    return { gameId, game: gameState.games[gameId] };
+    const game = gameState.games[gameId];
+    // The sheets are dealt at random: with a few draws a sheet can complete the Combocard Reale and the game ends by
+    // chance (about 2 games in 100 at ten draws), and the next draw answers 400. These tests are about the turns, so the
+    // sheets hold cards that are not in the deck: nothing is ever covered and the game never ends.
+    for (const p of game.players) {
+      p.cartella = p.cartella.map((row) => row.map(() => ({ valore: 'Nessuno', seme: 'Nessuno', emoji: '', valoreNum: 0 })));
+    }
+    return { gameId, game };
   };
 
   const byId = (id) => players.find((p) => p.id === id);
