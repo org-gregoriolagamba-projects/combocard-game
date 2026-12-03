@@ -5,7 +5,7 @@ import { createTestStore } from '../test-utils';
 vi.mock('../../services/statusService');
 
 const initial = { announcement: null, maintenance: null, status: 'idle', seq: 0 };
-const announcement = { version: 2, message: 'Ciao', severity: 'info', startsAt: null, endsAt: null };
+const announcement = { id: 2, message: 'Ciao', severity: 'info', startsAt: null, endsAt: null };
 const maintenance = { active: true, message: 'Torno alle 22', endsAt: null };
 
 describe('noticeSlice', () => {

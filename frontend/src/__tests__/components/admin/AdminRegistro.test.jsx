@@ -141,8 +141,8 @@ describe('AdminScreen: the audit log', () => {
 
     test('the publication and the withdrawal of an announcement, the maintenance on and off', async () => {
       adminService.listAudit.mockResolvedValue(pageOf([
-        notice(31, 'announcement_published', { version: 2, message: 'Alle 22 manutenzione', severity: 'importante' }),
-        notice(32, 'announcement_withdrawn', { version: 2 }),
+        notice(31, 'announcement_published', { id: 2, message: 'Alle 22 manutenzione', severity: 'importante' }),
+        notice(32, 'announcement_withdrawn', { id: 2 }),
         notice(33, 'maintenance_enabled', { message: 'Torno alle 22', endsAt: null }),
         notice(34, 'maintenance_disabled', {}),
       ]));

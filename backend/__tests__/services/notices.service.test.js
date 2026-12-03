@@ -50,10 +50,11 @@ describe('notices service', () => {
   });
 
   describe('what is visible', () => {
-    const state = (extra) => ({ announcement: { version: 3, active: true, message: 'm', severity: 'info', startsAt: null, endsAt: null, ...extra } });
+    const state = (extra) => ({ announcement: { id: 3, active: true, message: 'm', severity: 'info', startsAt: null, endsAt: null, ...extra } });
 
     test('an announcement without a window is visible; the view has the fields the players need', () => {
-      expect(visibleAnnouncement(state())).toEqual({ version: 3, message: 'm', severity: 'info', startsAt: null, endsAt: null });
+      expect(visibleAnnouncement(state())).toEqual({ id: 3, message: 'm', severity: 'info', startsAt: null, endsAt: null });
+      expect(visibleAnnouncement(state())).not.toHaveProperty('version');
     });
 
     test('not before its start, not from its end, not when it is not active', () => {
@@ -81,10 +82,10 @@ describe('notices service', () => {
     test('publishing updates the state, tells everybody with the visible announcement and leaves the audit', async () => {
       const published = await publishAnnouncement(store, gameState, io, { message: 'Alle 22 manutenzione', severity: 'importante' }, admin);
 
-      expect(published).toMatchObject({ version: 1, active: true });
-      expect(gameState.announcement.version).toBe(1);
+      expect(published).toMatchObject({ id: expect.any(Number), active: true });
+      expect(gameState.announcement.id).toBe(published.id);
       expect(events('avviso')).toEqual([
-        { announcement: { version: 1, message: 'Alle 22 manutenzione', severity: 'importante', startsAt: null, endsAt: null } },
+        { announcement: { id: published.id, message: 'Alle 22 manutenzione', severity: 'importante', startsAt: null, endsAt: null } },
       ]);
       expect((await store.listAuditEvents()).map((e) => e.action)).toEqual(['announcement_published']);
     });
@@ -111,7 +112,7 @@ describe('notices service', () => {
       await expect(publishAnnouncement(store, gameState, io, { message: 'a', severity: 'info' }, admin))
         .rejects.toMatchObject({ statusCode: 503 });
 
-      expect(gameState.announcement.version).toBe(0);
+      expect(gameState.announcement.id).toBeNull();
       expect(emitted).toEqual([]);
     });
 
@@ -194,12 +195,12 @@ describe('notices service', () => {
 
       jest.advanceTimersByTime(HOUR);
 
-      expect(events('avviso').at(-1)).toMatchObject({ announcement: { version: 1, message: 'a' } });
+      expect(events('avviso').at(-1)).toMatchObject({ announcement: { id: expect.any(Number), message: 'a' } });
     });
 
     test('an announcement that ends in an hour is told when it ends: there is none any more', async () => {
       await publishAnnouncement(store, gameState, io, { message: 'a', severity: 'info', endsAt: '2026-12-01T11:00:00.000Z' }, admin);
-      expect(events('avviso').at(-1)).toMatchObject({ announcement: { version: 1 } });
+      expect(events('avviso').at(-1)).toMatchObject({ announcement: { id: expect.any(Number) } });
 
       jest.advanceTimersByTime(HOUR);
 
@@ -216,7 +217,7 @@ describe('notices service', () => {
       expect(jest.getTimerCount()).toBe(1);
 
       jest.advanceTimersByTime(40 * 24 * HOUR);
-      expect(events('avviso').at(-1)).toMatchObject({ announcement: { version: 1 } });
+      expect(events('avviso').at(-1)).toMatchObject({ announcement: { id: expect.any(Number) } });
     });
 
     test('nothing is armed without a future edge, and a new call replaces the old timer', async () => {

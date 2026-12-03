@@ -58,15 +58,18 @@ test.describe('Notices @notices', () => {
     expect((await status(request)).maintenance).toBeNull();
   });
 
-  test('the admin publishes an announcement and everybody reads it, without a session; a new one raises the version; withdrawn, it is gone', async ({ request }) => {
+  test('the admin publishes an announcement and everybody reads it, without a session; a new one has a higher id; withdrawn, it is gone', async ({ request }) => {
     const first = await publish(request, admin, { message: 'Alle 22 manutenzione', severity: 'importante' });
     expect(first.status()).toBe(200);
-    const version = (await first.json()).data.announcement.version;
+    const id = (await first.json()).data.announcement.id;
+    expect(Number.isInteger(id)).toBe(true);
 
-    expect((await status(request)).announcement).toMatchObject({ version, message: 'Alle 22 manutenzione', severity: 'importante' });
+    expect((await status(request)).announcement).toMatchObject({ id, message: 'Alle 22 manutenzione', severity: 'importante' });
 
     await publish(request, admin, { message: 'Un altro', severity: 'info' });
-    expect((await status(request)).announcement).toMatchObject({ version: version + 1, message: 'Un altro' });
+    expect((await status(request)).announcement).toMatchObject({ message: 'Un altro' });
+    expect((await status(request)).announcement.id).toBeGreaterThan(id);
+    expect((await status(request)).announcement).not.toHaveProperty('version');
 
     const withdrawn = await request.delete(`${API_URL}/api/admin/announcement`, { headers: admin.headers });
     expect(withdrawn.status()).toBe(200);
