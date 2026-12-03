@@ -42,6 +42,14 @@ describe('RegoleGioco', () => {
     expect(fine).toHaveTextContent('perdi i crediti d');
   });
 
+  test('says that the game also ends when the others have left, and who takes the prizes nobody won', () => {
+    render(<RegoleGioco />);
+
+    const fine = screen.getByText(/La partita finisce quando qualcuno completa la Combocard Reale/);
+    expect(fine).toHaveTextContent('Finisce anche se tutti gli altri giocatori escono');
+    expect(fine).toHaveTextContent('chi resta ottiene i premi non ancora assegnati');
+  });
+
   test('explains the turns, the time limit and the cards of discipline', () => {
     render(<RegoleGioco />);
 

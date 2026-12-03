@@ -222,7 +222,7 @@ export function gameViewFor(game, playerId) {
   // The round of the turns and the timers stay on the server: the view tells who is on turn and the times left
   const { mazzo, jollyInCorso, turno } = game;
   const visible = { ...game };
-  for (const campo of ["mazzo", "jollyInCorso", "codaEstrattori", "ultimoEstrattore", "turno"]) {
+  for (const campo of ["mazzo", "jollyInCorso", "codaEstrattori", "ultimoEstrattore", "turno", "usciti"]) {
     delete visible[campo];
   }
   const riferimento = turno?.sospesoDa ?? Date.now();
@@ -337,8 +337,10 @@ export function settleGamePlayer(gamePlayer, player) {
  * @param {string} gameId - Game ID
  * @param {Object} io - Socket.IO instance
  * @param {Object} gameState - Global game state
+ * @param {Object} [options] - { motivo }: why the game ends when it is not the Combocard Reale ("abbandono": the
+ *   other players left and one is left), told to the clients in the event
  */
-export function finishGame(game, gameId, io, gameState) {
+export function finishGame(game, gameId, io, gameState, { motivo } = {}) {
   game.status = "finished";
 
   // Calculate remaining undistributed prizes
@@ -385,5 +387,6 @@ export function finishGame(game, gameId, io, gameState) {
   io.to(gameId).emit("gameFinished", {
     vincitore: vincitori.length === 1 ? vincitori[0] : null,
     vincitori: vincitori,
+    ...(motivo ? { motivo } : {}),
   });
 }

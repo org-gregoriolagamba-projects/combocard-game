@@ -99,6 +99,42 @@ describe('rebuildGame', () => {
     expect(rebuildGame(stato({ players: [{ id: 'anna', name: 'Anna', collezioni: [] }] }), [ANNA])).toBeNull();
   });
 
+  test('who left a game in progress is already in the record (usciti): not put back among the players, and not counted twice', () => {
+    const bruno = { id: 'bruno', name: 'Bruno', collezioni: ['tris'], uscitoIl: '2026-12-01T10:00:00.000Z' };
+    const state = stato({ usciti: [bruno], collezioni: { ...stato().collezioni, tris: vinta('bruno') } });
+
+    const result = rebuildGame(state, [ANNA, BRUNO]);
+
+    expect(result.state.players.map((p) => p.id)).toEqual(['anna']);
+    expect(result.state.usciti).toEqual([bruno]);
+    expect(result.added.map((p) => p.id)).toEqual(['anna']);
+  });
+
+  test('a leaver in the record that misses a collection gets it, in the record', () => {
+    const bruno = { id: 'bruno', name: 'Bruno', collezioni: [], uscitoIl: '2026-12-01T10:00:00.000Z' };
+    const state = stato({
+      players: [{ id: 'anna', name: 'Anna', collezioni: [] }],
+      usciti: [bruno],
+      collezioni: { ...stato().collezioni, scopa: vinta('bruno') },
+    });
+
+    const result = rebuildGame(state, [ANNA, BRUNO]);
+
+    expect(result.state.usciti[0].collezioni).toEqual(['scopa']);
+    expect(result.completed).toEqual([{ id: 'bruno', collezioni: ['scopa'] }]);
+    expect(result.state.players.map((p) => p.id)).toEqual(['anna']);
+  });
+
+  test('a game whose leavers are all in the record, with their collections, has nothing to do', () => {
+    const state = stato({
+      players: [{ id: 'anna', name: 'Anna', collezioni: [] }],
+      usciti: [{ id: 'bruno', name: 'Bruno', collezioni: ['tris'] }],
+      collezioni: { ...stato().collezioni, tris: vinta('bruno') },
+    });
+
+    expect(rebuildGame(state, [ANNA, BRUNO])).toBeNull();
+  });
+
   test('does not change the state it is given', () => {
     const state = stato({ collezioni: { ...stato().collezioni, tris: vinta('anna') } });
     const prima = JSON.stringify(state);

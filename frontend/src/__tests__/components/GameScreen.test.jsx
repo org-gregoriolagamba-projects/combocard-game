@@ -271,6 +271,46 @@ describe('GameScreen', () => {
       );
     });
 
+    test('with two players left it says that leaving ends the game and gives the other the prizes nobody won', () => {
+      renderWithProviders(<GameScreen />, { preloadedState: stateFor('carlo') });
+
+      leave();
+
+      expect(screen.getByRole('dialog')).toHaveTextContent(
+        'Siete rimasti in due: se esci, la partita finisce e l\'altro giocatore ottiene tutti i premi non ancora assegnati.',
+      );
+    });
+
+    test('with more players left it does not say so: the game goes on without the one who leaves', () => {
+      const state = stateFor('carlo');
+      state.game.game.players = [...state.game.game.players, { ...state.game.game.players[0], id: 'dario', name: 'Dario' }];
+      renderWithProviders(<GameScreen />, { preloadedState: state });
+
+      leave();
+
+      expect(screen.getByRole('dialog')).not.toHaveTextContent('Siete rimasti in due');
+    });
+
+    test('says that the collections already obtained stay in the statistics, only if there are some', () => {
+      const una = stateFor('carlo');
+      una.game.currentPlayer = { ...una.game.currentPlayer, collezioni: ['tris'] };
+      const { unmount } = renderWithProviders(<GameScreen />, { preloadedState: una });
+      leave();
+      expect(screen.getByRole('dialog')).toHaveTextContent('La collezione che hai già ottenuto resta nelle tue statistiche.');
+      unmount();
+
+      const due = stateFor('carlo');
+      due.game.currentPlayer = { ...due.game.currentPlayer, collezioni: ['tris', 'scopa'] };
+      const second = renderWithProviders(<GameScreen />, { preloadedState: due });
+      leave();
+      expect(screen.getByRole('dialog')).toHaveTextContent('Le 2 collezioni che hai già ottenuto restano nelle tue statistiche.');
+      second.unmount();
+
+      renderWithProviders(<GameScreen />, { preloadedState: stateFor('carlo') });
+      leave();
+      expect(screen.getByRole('dialog')).not.toHaveTextContent('nelle tue statistiche');
+    });
+
     test('says what stays: the balance of the player is kept', () => {
       const state = stateFor('carlo');
       state.game.currentPlayer = { ...state.game.currentPlayer, gettoni: 30 };

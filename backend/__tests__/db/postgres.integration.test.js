@@ -1264,6 +1264,19 @@ describeWithDb('PostgreSQL store', () => {
       expect((await store.findGame('g8')).players[0].name).toBe('Carlo');
     });
 
+    test('who left a game in progress is in the record of the finished game (usciti): the name is anonymized there too', async () => {
+      await store.saveGame(finished({
+        players: [{ id: 'p2', name: 'Carlo', gettoni: 0 }],
+        usciti: [{ id: 'p1', name: 'Anna', collezioni: ['tris'], uscitoIl: '2026-12-01T10:00:00.000Z' }],
+      }));
+
+      await store.deleteAccount('p1', { actor: admin, reason: 'x' });
+
+      const state = await store.findGame('g9');
+      expect(state.usciti).toEqual([{ id: 'p1', name: 'Utente eliminato', collezioni: ['tris'], uscitoIl: '2026-12-01T10:00:00.000Z' }]);
+      expect(JSON.stringify(state)).not.toContain('Anna');
+    });
+
     test('the audit log: the names of that user are rewritten, user_deleted has no username', async () => {
       await store.setAccountUsername('p1', { username: 'Anna Rossi', usernameKey: 'anna rossi' }, { actor: admin });
 
