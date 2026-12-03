@@ -195,6 +195,52 @@ describeWithDb('history and statistics, from the database', () => {
       });
     });
 
+    describe('who left a game in progress (usciti)', () => {
+      // Anna won a tris and a scopa and left; Bruno stayed. Both paid the fee.
+      const leaverGame = async (id, { usciti, players } = {}) => {
+        const g = game(id, 'Anna', [{ id: 'p2', name: 'Bruno' }], {
+          createdBy: 'p1',
+          usciti: usciti ?? [{ id: 'p1', name: 'Anna', collezioni: ['tris', 'scopa'], uscitoIl: '2026-01-01T10:00:00.000Z' }],
+          ...(players ? { players } : {}),
+        });
+        await store.saveGame({ ...g, status: 'playing' }, [
+          { playerId: 'p1', gameId: id, type: 'game_entry', amount: -100 },
+          { playerId: 'p2', gameId: id, type: 'game_entry', amount: -100 },
+        ]);
+        await store.saveGame(g, [{ playerId: 'p1', gameId: id, type: 'game_payout', amount: 30 }]);
+      };
+
+      test('their collections count in the statistics, as games with a collection and as collections', async () => {
+        await store.recordCreditsTaken('p1', 1000);
+        await leaverGame('g1');
+
+        const stats = await store.playerStats('p1');
+
+        expect(stats).toMatchObject({ partiteGiocate: 1, partiteConCollezione: 1, partiteVinte: 0, creditiVinti: 30 });
+        expect(stats.collezioniVinte).toEqual({ tris: 1, sequenza: 0, scopa: 1, napola: 0, combocard_reale: 0 });
+        expect((await store.playerStats('p2')).partiteConCollezione).toBe(0);
+      });
+
+      test('a player who is in the record twice (players and usciti) is counted once', async () => {
+        await store.recordCreditsTaken('p1', 1000);
+        await leaverGame('g1', { players: [{ id: 'p1', name: 'Anna', collezioni: ['tris', 'scopa'] }, { id: 'p2', name: 'Bruno' }] });
+
+        const stats = await store.playerStats('p1');
+
+        expect(stats.partiteConCollezione).toBe(1);
+        expect(stats.collezioniVinte).toMatchObject({ tris: 1, scopa: 1 });
+      });
+
+      test('the movements say "Partita di <creatore>" with the creator, even if the creator has left', async () => {
+        await store.recordCreditsTaken('p2', 1000);
+        await leaverGame('g1');
+
+        const { items } = await store.listPlayerMovements('p2', { limit: 20, offset: 0 });
+
+        expect(items.find((m) => m.tipo === 'game_entry').partita).toMatchObject({ creatore: 'Anna' });
+      });
+    });
+
     test('a game cancelled by an admin and refunded is not a game played, and its fee is not spent', async () => {
       await store.recordCreditsTaken('p1', 500);
       await playGame('g1', { refund: true });

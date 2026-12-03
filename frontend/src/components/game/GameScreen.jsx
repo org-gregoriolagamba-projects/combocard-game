@@ -327,6 +327,13 @@ function GameScreen() {
       : `I tuoi ${saldo} crediti restano tuoi: vengono salvati.`
     : "Non ti restano crediti da salvare.";
 
+  // The collections already obtained stay in the statistics even if the player does not finish the game (the screens
+  // say "ottenuta", never words of winning: docs/CREDITI_DI_GIOCO.md)
+  const ottenute = currentPlayer?.collezioni?.length ?? 0;
+  const collezioniRestano = ottenute === 1
+    ? "La collezione che hai già ottenuto resta nelle tue statistiche."
+    : `Le ${ottenute} collezioni che hai già ottenuto restano nelle tue statistiche.`;
+
   // With two players left, the one who leaves ends the game: the other takes the prizes nobody has won
   const inDue = (game?.players?.length ?? 0) === 2;
 
@@ -535,6 +542,7 @@ function GameScreen() {
           La partita è ancora in corso. Se esci ora {persi} e non potrai rientrare.
         </p>
         <p className="mt-2 text-testo-2">{restano}</p>
+        {ottenute > 0 && <p className="mt-2 text-testo-2">{collezioniRestano}</p>}
         {inDue && (
           <p className="mt-2 text-testo">
             Siete rimasti in due: se esci, la partita finisce e l&apos;altro giocatore ottiene tutti i premi non ancora assegnati.

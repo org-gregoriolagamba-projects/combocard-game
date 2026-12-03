@@ -703,6 +703,13 @@ export const leaveGame = asyncHandler(async (req, res) => {
 
     if (gamePlayer && game.status === GAME_STATUS.PLAYING) {
       settleGamePlayer(gamePlayer, player);
+      // Out of the game, but not out of its record: who they were and the collections already won, for the statistics
+      (game.usciti ??= []).push({
+        id: gamePlayer.id,
+        name: gamePlayer.name,
+        collezioni: [...(gamePlayer.collezioni ?? [])],
+        uscitoIl: new Date().toISOString(),
+      });
     }
 
     if (game.jollyInCorso?.playerId === playerId) {
