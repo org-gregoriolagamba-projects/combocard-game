@@ -304,9 +304,12 @@ export function useSocket() {
     };
 
     // Game finished
-    const handleGameFinished = ({ _vincitore, vincitori }) => {
+    const handleGameFinished = ({ _vincitore, vincitori, motivo }) => {
       let message;
-      if (vincitori && vincitori.length > 0) {
+      if (motivo === "abbandono") {
+        // The others left: there is nobody to name, the prizes nobody had won went to the player who stayed
+        message = "Partita terminata: gli altri giocatori sono usciti";
+      } else if (vincitori && vincitori.length > 0) {
         const names = vincitori.map((v) => v.name).join(", ");
         message = `Partita terminata. Vincitore/i: ${names}`;
       } else {

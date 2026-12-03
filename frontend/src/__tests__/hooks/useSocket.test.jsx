@@ -231,6 +231,24 @@ describe('the sounds of the events', () => {
     expect(suona).toHaveBeenCalledWith('fine');
   });
 
+  test('a game that ends because the others left says so, and the prizes the player takes are told apart', () => {
+    const { store, emit } = arrangeWithSheet(true);
+
+    emit('gameFinished', { vincitore: null, vincitori: [], motivo: 'abbandono' });
+
+    const messaggi = store.getState().ui.toasts.map((t) => t.message);
+    expect(messaggi).toContain('Partita terminata: gli altri giocatori sono usciti');
+    expect(messaggi).not.toContain('Partita terminata');
+  });
+
+  test('a game that ends with no winner and no reason keeps the old message', () => {
+    const { store, emit } = arrangeWithSheet(true);
+
+    emit('gameFinished', { vincitore: null, vincitori: [] });
+
+    expect(store.getState().ui.toasts.map((t) => t.message)).toContain('Partita terminata');
+  });
+
   test('the jolly declared and used have their sounds', () => {
     const { emit } = arrangeWithSheet(true);
 

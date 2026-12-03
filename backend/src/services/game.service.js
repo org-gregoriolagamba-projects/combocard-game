@@ -337,8 +337,10 @@ export function settleGamePlayer(gamePlayer, player) {
  * @param {string} gameId - Game ID
  * @param {Object} io - Socket.IO instance
  * @param {Object} gameState - Global game state
+ * @param {Object} [options] - { motivo }: why the game ends when it is not the Combocard Reale ("abbandono": the
+ *   other players left and one is left), told to the clients in the event
  */
-export function finishGame(game, gameId, io, gameState) {
+export function finishGame(game, gameId, io, gameState, { motivo } = {}) {
   game.status = "finished";
 
   // Calculate remaining undistributed prizes
@@ -385,5 +387,6 @@ export function finishGame(game, gameId, io, gameState) {
   io.to(gameId).emit("gameFinished", {
     vincitore: vincitori.length === 1 ? vincitori[0] : null,
     vincitori: vincitori,
+    ...(motivo ? { motivo } : {}),
   });
 }

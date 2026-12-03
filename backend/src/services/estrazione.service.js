@@ -121,6 +121,14 @@ function emettiTurno(game, gameId, ctx) {
   });
 }
 
+/**
+ * Stop the turns of a game that is over (the timer of the player on turn)
+ * @param {string} gameId - Game ID
+ */
+export function fermaTurni(gameId) {
+  fermaTimer(gameId);
+}
+
 function fermaTimer(gameId) {
   clearTimeout(timers.get(gameId));
   timers.delete(gameId);

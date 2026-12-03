@@ -35,6 +35,7 @@ import { currentSettings, settingsOfGame } from "../services/settings.service.js
 import {
   cambiaEstrattore,
   eseguiEstrazione,
+  fermaTurni,
   iniziaTurni,
   riprendiTurno,
   sospendiTurno,
@@ -722,6 +723,16 @@ export const leaveGame = asyncHandler(async (req, res) => {
 
     req.io.to(gameId).emit("playerLeft", { playerId, playerName: player.name });
     req.io.in(playerRoom(playerId)).socketsLeave(gameId);
+
+    // One player left in a game in progress: the others have gone, so the game ends and the one who stays wins all the
+    // prizes that nobody had won (finishGame shares them among the players of the game, and there is one)
+    if (game.status === GAME_STATUS.PLAYING && game.players.length === 1) {
+      if (game.jollyInCorso) {
+        endJollyHold(game, gameId, req.io);
+      }
+      fermaTurni(gameId);
+      finishGame(game, gameId, req.io, req.gameState, { motivo: "abbandono" });
+    }
 
     // Delete game if waiting and no players left
     if (game.status === GAME_STATUS.WAITING && game.players.length === 0) {

@@ -108,7 +108,7 @@ function RegoleGioco() {
 
       <Sezione titolo="Come finisce">
         <p>
-          La partita finisce quando qualcuno completa la Combocard Reale. I premi delle collezioni che nessuno ha
+          La partita finisce quando qualcuno completa la Combocard Reale. Finisce anche se tutti gli altri giocatori escono: chi resta ottiene i premi non ancora assegnati. I premi delle collezioni che nessuno ha
           ottenuto si dividono in parti uguali tra tutti i giocatori. I crediti ottenuti restano tuoi. Se esci prima della
           fine, perdi i crediti d&apos;ingresso.
         </p>
