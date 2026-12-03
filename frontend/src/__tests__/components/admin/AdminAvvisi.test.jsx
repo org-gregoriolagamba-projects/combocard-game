@@ -9,11 +9,11 @@ import { adminState, anna, failure, pageOf } from './fixtures';
 vi.mock('../../../services/adminService');
 
 const OFF = {
-  announcement: { version: 0, active: false, inCorso: false, message: '', severity: 'info', startsAt: null, endsAt: null, updatedAt: null, updatedBy: null },
+  announcement: { id: null, active: false, inCorso: false, message: '', severity: 'info', startsAt: null, endsAt: null, updatedAt: null, updatedBy: null },
   maintenance: { active: false, message: '', endsAt: null, updatedAt: null, updatedBy: null },
 };
 const ACTIVE = {
-  announcement: { version: 2, active: true, inCorso: true, message: 'Alle 22 manutenzione', severity: 'importante', startsAt: null, endsAt: null, updatedAt: '2026-11-20T10:30:00.000Z', updatedBy: 'p3' },
+  announcement: { id: 2, active: true, inCorso: true, message: 'Alle 22 manutenzione', severity: 'importante', startsAt: null, endsAt: null, updatedAt: '2026-11-20T10:30:00.000Z', updatedBy: 'p3' },
   maintenance: { active: true, message: 'Torno alle 22', endsAt: null, updatedAt: '2026-11-20T10:30:00.000Z', updatedBy: 'p3' },
 };
 
@@ -51,7 +51,7 @@ describe('AdminScreen: the Avvisi tab', () => {
     view.unmount();
 
     await open(ACTIVE);
-    expect(screen.getByText(/Avviso attivo \(versione 2\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Avviso attivo: «Alle 22 manutenzione»/)).toBeInTheDocument();
     expect(screen.getByText(/Alle 22 manutenzione/)).toBeInTheDocument();
     expect(screen.getByText(/Manutenzione accesa/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ritira' })).toBeEnabled();
@@ -113,7 +113,7 @@ describe('AdminScreen: the Avvisi tab', () => {
 
     await waitFor(() => expect(adminService.publishAnnouncement).toHaveBeenCalledTimes(1));
     expect(adminService.publishAnnouncement).toHaveBeenCalledWith({ message: 'Alle 22 manutenzione', severity: 'importante', startsAt: undefined, endsAt: undefined });
-    expect(await screen.findByText(/Avviso attivo \(versione 2\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/Avviso attivo: «Alle 22 manutenzione»/)).toBeInTheDocument();
   });
 
   test('the start and the end are sent as dates', async () => {

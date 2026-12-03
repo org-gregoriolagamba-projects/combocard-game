@@ -3,12 +3,12 @@
  *
  * At the top of every screen: the announcement of the admin (text only, never HTML) and, for an admin or
  * for a player who is in a game, the notice that the maintenance is on. The player can close the
- * announcement: it does not come back until the admin publishes another one (a higher version).
+ * announcement: it does not come back until the admin publishes another one (a higher id).
  */
 
 import React, { useState } from "react";
 import { useSelector } from "react-redux";
-import { chiudiAvviso, versioneChiusa } from "../../utils/avvisoChiuso";
+import { chiudiAvviso, idChiuso } from "../../utils/avvisoChiuso";
 
 const BASE = "flex items-start gap-3 border-b-2 px-4 py-2 text-sm";
 const STILI = {
@@ -24,9 +24,9 @@ function AvvisoBanner() {
   // Where the player is playing: joining and creating a game put it in the game slice (the player slice
   // only has what the server said at the login, which nothing updates)
   const currentGameId = useSelector((state) => state.game.currentGameId);
-  const [chiusa, setChiusa] = useState(versioneChiusa);
+  const [chiusa, setChiusa] = useState(idChiuso);
 
-  const showAnnouncement = announcement && announcement.version > chiusa;
+  const showAnnouncement = announcement && announcement.id > chiusa;
   // Who is not in a game sees the maintenance screen instead; somebody without an account sees it too
   const showMaintenance = maintenance?.active && playerId && (role === "admin" || currentGameId);
 
@@ -35,8 +35,8 @@ function AvvisoBanner() {
   }
 
   const chiudi = () => {
-    chiudiAvviso(announcement.version);
-    setChiusa(announcement.version);
+    chiudiAvviso(announcement.id);
+    setChiusa(announcement.id);
   };
 
   return (

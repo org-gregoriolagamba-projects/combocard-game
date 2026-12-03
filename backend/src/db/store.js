@@ -237,20 +237,26 @@ export function decideRotation(record, graceSeconds, now = new Date()) {
 }
 
 // The announcement and the maintenance mode as they are before anybody writes them
+// (no announcement active: no id, not active)
 const EMPTY_ANNOUNCEMENT = {
-  version: 0, active: false, message: "", severity: "info", startsAt: null, endsAt: null, updatedAt: null, updatedBy: null,
+  id: null, active: false, message: "", severity: "info", startsAt: null, endsAt: null,
+  createdAt: null, createdBy: null, updatedAt: null, updatedBy: null,
 };
+// The lock that makes two publications (or a publication and a withdrawal) one after the other
+const ANNOUNCEMENT_LOCK_ID = 7203115;
 const EMPTY_MAINTENANCE = { active: false, message: "", endsAt: null, updatedAt: null, updatedBy: null };
 
 const isoOrNull = (value) => (value ? new Date(value).toISOString() : null);
 
 const announcementFromRow = (row) => ({
-  version: row.version,
+  id: row.id,
   active: row.active,
   message: row.message,
   severity: row.severity,
   startsAt: isoOrNull(row.starts_at),
   endsAt: isoOrNull(row.ends_at),
+  createdAt: isoOrNull(row.created_at),
+  createdBy: row.created_by,
   updatedAt: isoOrNull(row.updated_at),
   updatedBy: row.updated_by,
 });
@@ -278,7 +284,8 @@ export function createMemoryStore({ drawCooldownSeconds } = {}) {
   let settingsUpdatedAt = null;
   let settingsUpdatedBy = null;
   // One announcement at a time, and the maintenance mode: the same rows as the tables of the database
-  let announcement = { ...EMPTY_ANNOUNCEMENT };
+  const announcements = [];
+  let nextAnnouncementId = 1;
   let maintenance = { ...EMPTY_MAINTENANCE };
   const accounts = new Map();
   const refreshTokens = new Map();
@@ -611,33 +618,46 @@ export function createMemoryStore({ drawCooldownSeconds } = {}) {
       return { before, after: { ...after }, changed };
     },
     async getAnnouncement() {
-      return { ...announcement };
+      const active = announcements.find((n) => n.active);
+      return active ? { ...active } : { ...EMPTY_ANNOUNCEMENT };
+    },
+    async listAnnouncements({ limit = 50 } = {}) {
+      return announcements.map((n) => ({ ...n })).sort((a, b) => b.id - a.id).slice(0, limit);
     },
     async getMaintenance() {
       return { ...maintenance };
     },
     async publishAnnouncement({ message, severity, startsAt = null, endsAt = null }, { actor } = {}) {
       assertActor(actor);
-      announcement = {
-        version: announcement.version + 1,
+      const now = new Date().toISOString();
+      for (const previous of announcements.filter((n) => n.active)) {
+        Object.assign(previous, { active: false, updatedAt: now, updatedBy: actor.id ?? null });
+      }
+      const published = {
+        id: nextAnnouncementId,
         active: true,
         message,
         severity,
         startsAt,
         endsAt,
-        updatedAt: new Date().toISOString(),
+        createdAt: now,
+        createdBy: actor.id ?? null,
+        updatedAt: now,
         updatedBy: actor.id ?? null,
       };
-      pushAudit(actor, "announcement_published", null, { version: announcement.version, message, severity, startsAt, endsAt });
-      return { ...announcement };
+      nextAnnouncementId += 1;
+      announcements.push(published);
+      pushAudit(actor, "announcement_published", null, { id: published.id, message, severity, startsAt, endsAt });
+      return { ...published };
     },
     async withdrawAnnouncement({ actor } = {}) {
       assertActor(actor);
-      if (announcement.active) {
-        announcement = { ...announcement, active: false, updatedAt: new Date().toISOString(), updatedBy: actor.id ?? null };
-        pushAudit(actor, "announcement_withdrawn", null, { version: announcement.version });
+      const active = announcements.find((n) => n.active);
+      if (active) {
+        Object.assign(active, { active: false, updatedAt: new Date().toISOString(), updatedBy: actor.id ?? null });
+        pushAudit(actor, "announcement_withdrawn", null, { id: active.id });
       }
-      return { ...announcement };
+      return { ...EMPTY_ANNOUNCEMENT };
     },
     async setMaintenance({ active, message = "", endsAt = null }, { actor } = {}) {
       assertActor(actor);
@@ -1954,8 +1974,18 @@ export function createPostgresStore(pool, { retryDelayMs = DEFAULT_RETRY_DELAY_M
      * @returns {Promise<Object>} { version, active, message, severity, startsAt, endsAt, updatedAt, updatedBy }
      */
     async getAnnouncement() {
-      const { rows } = await pool.query("SELECT * FROM announcement WHERE id = 1");
-      return announcementFromRow(rows[0]);
+      const { rows } = await pool.query("SELECT * FROM announcement WHERE active ORDER BY id DESC LIMIT 1");
+      return rows.length > 0 ? announcementFromRow(rows[0]) : { ...EMPTY_ANNOUNCEMENT };
+    },
+
+    /**
+     * Every announcement ever published, the latest first (the active one, if any, is among them)
+     * @param {Object} [options] - { limit }
+     * @returns {Promise<Array>} The announcements
+     */
+    async listAnnouncements({ limit = 50 } = {}) {
+      const { rows } = await pool.query("SELECT * FROM announcement ORDER BY id DESC LIMIT $1", [limit]);
+      return rows.map(announcementFromRow);
     },
 
     /**
@@ -1968,8 +1998,9 @@ export function createPostgresStore(pool, { retryDelayMs = DEFAULT_RETRY_DELAY_M
     },
 
     /**
-     * Publish an announcement, with the audit row, in one transaction: it replaces the previous one and
-     * raises the version. The row is locked, so two publications at the same time get two versions.
+     * Publish an announcement, with the audit row, in one transaction: it is a new row, and the one that was
+     * active stops being it (it stays in the history). A lock puts two publications at the same time one after
+     * the other, so there is never more than one active.
      * @param {Object} notice - { message, severity, startsAt, endsAt }
      * @param {Object} options - { actor }
      * @returns {Promise<Object>} The announcement
@@ -1977,46 +2008,45 @@ export function createPostgresStore(pool, { retryDelayMs = DEFAULT_RETRY_DELAY_M
     async publishAnnouncement({ message, severity, startsAt = null, endsAt = null }, { actor } = {}) {
       assertActor(actor);
       return withTransaction(async (client) => {
+        await client.query("SELECT pg_advisory_xact_lock($1)", [ANNOUNCEMENT_LOCK_ID]);
+        await client.query("UPDATE announcement SET active = false, updated_at = now(), updated_by = $1 WHERE active", [actor.id ?? null]);
         const { rows } = await client.query(
-          `UPDATE announcement
-           SET version = version + 1, active = true, message = $1, severity = $2, starts_at = $3, ends_at = $4,
-               updated_at = now(), updated_by = $5
-           WHERE id = 1 RETURNING *`,
+          `INSERT INTO announcement (active, message, severity, starts_at, ends_at, created_by, updated_at, updated_by)
+           VALUES (true, $1, $2, $3, $4, $5, now(), $5) RETURNING *`,
           [message, severity, startsAt, endsAt, actor.id ?? null],
         );
         const published = announcementFromRow(rows[0]);
         await client.query(
           `INSERT INTO audit_log (actor_type, actor_id, action, target_id, details)
            VALUES ($1, $2, 'announcement_published', NULL, $3)`,
-          [actor.type, actor.id ?? null, JSON.stringify({ version: published.version, message, severity, startsAt, endsAt })],
+          [actor.type, actor.id ?? null, JSON.stringify({ id: published.id, message, severity, startsAt, endsAt })],
         );
         return published;
       });
     },
 
     /**
-     * Withdraw the announcement, with the audit row, in one transaction. The version stays. Nothing is
-     * written when there is no active announcement.
+     * Withdraw the announcement, with the audit row, in one transaction: it stops being active and stays in the
+     * history. Nothing is written when there is no active announcement. There is none after it.
      * @param {Object} options - { actor }
      * @returns {Promise<Object>} The announcement
      */
     async withdrawAnnouncement({ actor } = {}) {
       assertActor(actor);
       return withTransaction(async (client) => {
-        const { rows: [current] } = await client.query("SELECT * FROM announcement WHERE id = 1 FOR UPDATE");
-        if (!current.active) {
-          return announcementFromRow(current);
-        }
+        await client.query("SELECT pg_advisory_xact_lock($1)", [ANNOUNCEMENT_LOCK_ID]);
         const { rows } = await client.query(
-          "UPDATE announcement SET active = false, updated_at = now(), updated_by = $1 WHERE id = 1 RETURNING *",
+          "UPDATE announcement SET active = false, updated_at = now(), updated_by = $1 WHERE active RETURNING id",
           [actor.id ?? null],
         );
-        await client.query(
-          `INSERT INTO audit_log (actor_type, actor_id, action, target_id, details)
-           VALUES ($1, $2, 'announcement_withdrawn', NULL, $3)`,
-          [actor.type, actor.id ?? null, JSON.stringify({ version: current.version })],
-        );
-        return announcementFromRow(rows[0]);
+        if (rows.length > 0) {
+          await client.query(
+            `INSERT INTO audit_log (actor_type, actor_id, action, target_id, details)
+             VALUES ($1, $2, 'announcement_withdrawn', NULL, $3)`,
+            [actor.type, actor.id ?? null, JSON.stringify({ id: rows[0].id })],
+          );
+        }
+        return { ...EMPTY_ANNOUNCEMENT };
       });
     },
 

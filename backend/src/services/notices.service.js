@@ -57,14 +57,14 @@ export function announcementInCorso(a, now = new Date()) {
  * The announcement the players see now
  * @param {Object} gameState - Global game state
  * @param {Date} [now] - The moment to look at
- * @returns {Object|null} { version, message, severity, startsAt, endsAt }, or null when there is none
+ * @returns {Object|null} { id, message, severity, startsAt, endsAt }, or null when there is none
  */
 export function visibleAnnouncement(gameState, now = new Date()) {
   const a = gameState.announcement;
   if (!announcementInCorso(a, now)) {
     return null;
   }
-  return { version: a.version, message: a.message, severity: a.severity, startsAt: a.startsAt, endsAt: a.endsAt };
+  return { id: a.id, message: a.message, severity: a.severity, startsAt: a.startsAt, endsAt: a.endsAt };
 }
 
 /**

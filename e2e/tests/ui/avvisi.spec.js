@@ -145,7 +145,7 @@ test.describe('Notices on screen @notices', () => {
     await page.getByLabel("Testo dell'avviso").fill('Prova dalla scheda');
     await page.getByRole('button', { name: 'Pubblica' }).click();
 
-    await expect(page.getByText(/Avviso attivo \(versione \d+\)/)).toBeVisible();
+    await expect(page.getByText('Avviso attivo: «Prova dalla scheda»')).toBeVisible();
     await page.getByRole('button', { name: 'Ritira' }).click();
     await expect(page.getByText('Nessun avviso attivo')).toBeVisible();
   });

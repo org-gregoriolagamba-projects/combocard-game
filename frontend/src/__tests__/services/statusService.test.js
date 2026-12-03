@@ -5,7 +5,7 @@ vi.mock('../../services/api', () => ({ default: { get: vi.fn() } }));
 
 describe('statusService', () => {
   test('getStatus asks the public status and gives back what the server answers', async () => {
-    const answer = { maintenance: null, announcement: { version: 2, message: 'Ciao', severity: 'info' } };
+    const answer = { maintenance: null, announcement: { id: 2, message: 'Ciao', severity: 'info' } };
     api.get.mockResolvedValue({ data: answer });
 
     await expect(statusService.getStatus()).resolves.toEqual(answer);

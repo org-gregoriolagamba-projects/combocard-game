@@ -55,7 +55,8 @@ describe('notices controllers', () => {
 
     const res = await call(getNotices);
 
-    expect(res.data.announcement).toMatchObject({ version: 1, active: true, message: 'Ciao', updatedBy: 'p9' });
+    expect(res.data.announcement).toMatchObject({ id: expect.any(Number), active: true, message: 'Ciao', updatedBy: 'p9' });
+    expect(res.data.announcement).not.toHaveProperty('version');
     expect(res.data.maintenance).toMatchObject({ active: false, message: '' });
   });
 
@@ -90,7 +91,7 @@ describe('notices controllers', () => {
     });
 
     expect(res.data.announcement).toMatchObject({
-      version: 1, severity: 'importante', startsAt: '2026-12-01T10:00:00.000Z', endsAt: '2026-12-01T12:00:00.000Z',
+      id: expect.any(Number), severity: 'importante', startsAt: '2026-12-01T10:00:00.000Z', endsAt: '2026-12-01T12:00:00.000Z',
     });
     const [audit] = await store.listAuditEvents();
     expect(audit).toMatchObject({ action: 'announcement_published', actorId: 'p9' });
@@ -115,7 +116,7 @@ describe('notices controllers', () => {
 
     const res = await call(withdrawAnnouncement);
 
-    expect(res.data.announcement).toMatchObject({ version: 1, active: false });
+    expect(res.data.announcement).toMatchObject({ id: null, active: false, inCorso: false });
     expect(emitted.at(-1)).toEqual({ event: 'avviso', data: { announcement: null } });
   });
 

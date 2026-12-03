@@ -28,7 +28,7 @@ export const fetchStatus = createAsyncThunk(
 );
 
 const initialState = {
-  // { version, message, severity, startsAt, endsAt } or null
+  // { id, message, severity, startsAt, endsAt } or null
   announcement: null,
   // { active: true, message, endsAt } or null when the maintenance is off
   maintenance: null,

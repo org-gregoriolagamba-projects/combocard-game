@@ -9,12 +9,12 @@ import { adminState, anna, carlo, pageOf } from './fixtures';
 vi.mock('../../../services/adminService');
 
 const OFF = {
-  announcement: { version: 0, active: false, inCorso: false, message: '', severity: 'info', startsAt: null, endsAt: null, updatedAt: null, updatedBy: null },
+  announcement: { id: null, active: false, inCorso: false, message: '', severity: 'info', startsAt: null, endsAt: null, updatedAt: null, updatedBy: null },
   maintenance: { active: false, message: '', endsAt: null, updatedAt: null, updatedBy: null },
 };
 const ACTIVE = {
   ...OFF,
-  announcement: { version: 2, active: true, inCorso: true, message: 'Alle 22 manutenzione', severity: 'importante', startsAt: null, endsAt: '2026-11-20T10:30:00.000Z', updatedAt: '2026-11-20T10:30:00.000Z', updatedBy: 'p3' },
+  announcement: { id: 2, active: true, inCorso: true, message: 'Alle 22 manutenzione', severity: 'importante', startsAt: null, endsAt: '2026-11-20T10:30:00.000Z', updatedAt: '2026-11-20T10:30:00.000Z', updatedBy: 'p3' },
 };
 
 // Only the interval is faked: the promises of the mocked services run as usual
