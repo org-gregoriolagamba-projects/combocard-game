@@ -110,6 +110,14 @@ describe('AdminScreen: the Avvisi tab', () => {
       expect(screen.getByRole('button', { name: 'Ritira' })).toBeEnabled();
     });
 
+    test('a locked form does not publish even if it is sent (the Enter key, a script)', async () => {
+      await open(ACTIVE);
+
+      fireEvent.submit(screen.getByRole('button', { name: 'Pubblica' }).closest('form'));
+
+      expect(adminService.publishAnnouncement).not.toHaveBeenCalled();
+    });
+
     test('a locked field cannot be typed in', async () => {
       await open(ACTIVE);
 
