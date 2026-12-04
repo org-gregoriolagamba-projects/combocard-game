@@ -7,7 +7,7 @@
  * nobody to play with.
  */
 
-import React, { useRef, useState } from "react";
+import React, { useState } from "react";
 import PropTypes from "prop-types";
 import { useDispatch, useSelector } from "react-redux";
 import { gameService } from "../../services";
@@ -23,12 +23,12 @@ function RigiocaPulsante({ game }) {
   const crediti = useSelector((state) => state.player.credits) ?? 0;
   const inviti = useSelector((state) => state.rigioca.inviti);
   const entraInPartita = useEntraInPartita();
-  const inFlight = useRef(false);
+  // While a request is on its way every button is off: a double tap cannot ask twice
   const [occupato, setOccupato] = useState(false);
 
-  const players = game?.players ?? [];
+  const { players } = game;
   const ero = players.some((p) => p.id === playerId);
-  if (game?.status !== "finished" || !ero || players.length < 2) {
+  if (game.status !== "finished" || !ero || players.length < 2) {
     return null;
   }
 
@@ -41,15 +41,11 @@ function RigiocaPulsante({ game }) {
       : null;
   const pochiCrediti = crediti < game.requiredCredits;
 
-  // One request at a time: the ref answers at once, the state would not
   const esegui = async (azione) => {
-    if (inFlight.current) return;
-    inFlight.current = true;
     setOccupato(true);
     try {
       await azione();
     } finally {
-      inFlight.current = false;
       setOccupato(false);
     }
   };
@@ -61,7 +57,7 @@ function RigiocaPulsante({ game }) {
         dispatch(setGame(result.game));
         dispatch(setScreen("lobby"));
       } catch (errore) {
-        dispatch(addToast({ message: errore?.message ?? "Non sono riuscito a creare la nuova partita", type: "error" }));
+        dispatch(addToast({ message: errore.message, type: "error" }));
         // Somebody asked first: the game is read again and shows it
         if (errore?.status === 409) {
           try {
@@ -130,9 +126,9 @@ RigiocaPulsante.propTypes = {
     id: PropTypes.string,
     status: PropTypes.string,
     requiredCredits: PropTypes.number,
-    players: PropTypes.array,
+    players: PropTypes.array.isRequired,
     rigioca: PropTypes.object,
-  }),
+  }).isRequired,
 };
 
 export default RigiocaPulsante;

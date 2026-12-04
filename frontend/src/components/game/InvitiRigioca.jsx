@@ -6,7 +6,7 @@
  * says who proposed it, the fee, and the minutes left, and goes away by itself when it ends.
  */
 
-import React, { useRef, useState } from "react";
+import React, { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { joinGame } from "../../store/slices/gameSlice";
 import { removeInvito } from "../../store/slices/rigiocaSlice";
@@ -29,8 +29,7 @@ function InvitiRigioca() {
   const crediti = useSelector((state) => state.player.credits) ?? 0;
   const adesso = useAdesso();
   const entraInPartita = useEntraInPartita();
-  // A double tap must not join twice: the ref answers at once, the state would not
-  const inFlight = useRef(false);
+  // While one is joining, every button is off: a double tap cannot join twice
   const [entrando, setEntrando] = useState(false);
 
   const validi = inviti.filter((invito) => invito.scade > adesso);
@@ -39,8 +38,6 @@ function InvitiRigioca() {
   }
 
   const entra = async (invito) => {
-    if (inFlight.current) return;
-    inFlight.current = true;
     setEntrando(true);
     try {
       const errore = await entraInPartita(() => dispatch(joinGame({ gameId: invito.gameId })).unwrap().then(() => ({ gameId: invito.gameId })));
@@ -50,7 +47,6 @@ function InvitiRigioca() {
         dispatch(removeInvito(invito.gameId));
       }
     } finally {
-      inFlight.current = false;
       setEntrando(false);
     }
   };
@@ -72,7 +68,7 @@ function InvitiRigioca() {
                 <Button type="button" onClick={() => entra(invito)} disabled={pochiCrediti || entrando} className="min-h-[44px]">
                   Entra
                 </Button>
-                <Button type="button" variant="outline" onClick={() => dispatch(removeInvito(invito.gameId))} className="min-h-[44px]">
+                <Button type="button" variant="outline" onClick={() => dispatch(removeInvito(invito.gameId))} disabled={entrando} className="min-h-[44px]">
                   Ignora
                 </Button>
               </div>

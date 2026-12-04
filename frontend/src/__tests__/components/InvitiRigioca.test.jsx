@@ -37,6 +37,15 @@ describe('InvitiRigioca: the invitations to play again, in the hall', () => {
     expect(screen.getByRole('button', { name: 'Ignora' })).toBeEnabled();
   });
 
+  test('says "1 minuto" for exactly one minute, and a player with no credits field counts as having none', () => {
+    renderWithProviders(<InvitiRigioca />, {
+      preloadedState: { player: { id: 'bruno', name: 'Bruno' }, rigioca: { inviti: [invito({ scade: NOW + 60000 })] } },
+    });
+
+    expect(screen.getByRole('region')).toHaveTextContent('Restano 1 minuto.');
+    expect(screen.getByRole('button', { name: 'Entra' })).toBeDisabled();
+  });
+
   test('says "meno di un minuto" when less than a minute is left', () => {
     renderWithProviders(<InvitiRigioca />, { preloadedState: stato([invito({ scade: NOW + 20000 })]) });
 
@@ -100,15 +109,17 @@ describe('InvitiRigioca: the invitations to play again, in the hall', () => {
     expect(screen.getByRole('region')).toHaveTextContent('Carlo propone di rigiocare');
   });
 
-  test('a double tap on "Entra" joins once', async () => {
+  test('while one is joining the buttons are off, so a double tap joins once', async () => {
     gameService.joinGame.mockResolvedValue({ success: true });
     gameService.getGame.mockResolvedValue({ id: 'g2', status: 'waiting', players: [] });
     renderWithProviders(<InvitiRigioca />, { preloadedState: stato([invito()]) });
     const entra = screen.getByRole('button', { name: 'Entra' });
 
     fireEvent.click(entra);
-    fireEvent.click(entra);
 
+    expect(screen.getByRole('button', { name: 'Entra' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Ignora' })).toBeDisabled();
+    fireEvent.click(entra);
     await waitFor(() => expect(gameService.joinGame).toHaveBeenCalledTimes(1));
   });
 });

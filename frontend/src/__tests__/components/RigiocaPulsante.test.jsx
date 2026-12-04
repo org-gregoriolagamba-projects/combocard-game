@@ -54,14 +54,15 @@ describe('RigiocaPulsante: "Rigioca" at the end of a game', () => {
     expect(store.getState().game.game).toMatchObject({ id: 'g2' });
   });
 
-  test('a double tap asks once', async () => {
+  test('while the request is on its way the button is off, so a double tap asks once', async () => {
     gameService.rematchGame.mockResolvedValue({ gameId: 'g2', game: { id: 'g2', status: 'waiting', players: [] } });
     render(finita());
     const bottone = screen.getByRole('button', { name: 'Rigioca' });
 
     fireEvent.click(bottone);
-    fireEvent.click(bottone);
 
+    expect(screen.getByRole('button', { name: 'Rigioca' })).toBeDisabled();
+    fireEvent.click(bottone);
     await waitFor(() => expect(gameService.rematchGame).toHaveBeenCalledTimes(1));
   });
 
@@ -95,6 +96,28 @@ describe('RigiocaPulsante: "Rigioca" at the end of a game', () => {
 
     await waitFor(() => expect(store.getState().ui.currentScreen).toBe('lobby'));
     expect(gameService.joinGame).toHaveBeenCalledWith('g2');
+  });
+
+  test('if joining the proposal fails the reason is told and the proposal stays', async () => {
+    gameService.joinGame.mockRejectedValue(new Error('La partita non esiste'));
+    const game = finita({ rigioca: { gameId: 'g2', creatore: { id: 'anna', name: 'Anna' }, scadenza: Date.now() + 600000 } });
+    const { store } = render(game);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Entra nella nuova partita' }));
+
+    await waitFor(() => expect(store.getState().ui.toasts.map((t) => t.message)).toContain('La partita non esiste'));
+    expect(screen.getByRole('button', { name: 'Entra nella nuova partita' })).toBeEnabled();
+  });
+
+  test('if the way to the new lobby fails for who proposed it, the reason is told', async () => {
+    gameService.getGame.mockRejectedValue(new Error('Impossibile contattare il server'));
+    const game = finita({ rigioca: { gameId: 'g2', creatore: { id: 'bruno', name: 'Bruno' }, scadenza: Date.now() + 600000 } });
+    const { store } = render(game);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Vai alla nuova partita' }));
+
+    await waitFor(() => expect(store.getState().ui.toasts.map((t) => t.message)).toContain('Impossibile contattare il server'));
+    expect(store.getState().ui.currentScreen).not.toBe('lobby');
   });
 
   test('the invitation that arrived by event counts as well, even if the game does not know it yet', () => {

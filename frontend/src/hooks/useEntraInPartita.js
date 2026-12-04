@@ -27,7 +27,8 @@ export function useEntraInPartita() {
         dispatch(setScreen("lobby"));
         return null;
       } catch (error) {
-        return String(error?.message ?? error ?? "Errore nell'unirsi alla partita");
+        // A refusal of a thunk is the message itself, a failed call is an Error
+        return String(error?.message ?? error);
       }
     },
     [dispatch]
