@@ -13,7 +13,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { gameService } from "../../services";
 import { joinGame, setGame, startRematch } from "../../store/slices/gameSlice";
 import { removeInvito } from "../../store/slices/rigiocaSlice";
-import { addToast, setScreen } from "../../store/slices/uiSlice";
+import { addToast } from "../../store/slices/uiSlice";
 import { useEntraInPartita } from "../../hooks/useEntraInPartita";
 import { puoRigiocare } from "../../utils/finePartita.utils";
 import { Button } from "../common";
@@ -52,9 +52,8 @@ function RigiocaPulsante({ game }) {
   const rigioca = () =>
     esegui(async () => {
       try {
-        const result = await dispatch(startRematch({ gameId: game.id })).unwrap();
-        dispatch(setGame(result.game));
-        dispatch(setScreen("lobby"));
+        // The new game and the lobby are set together by the fulfilled action (see uiSlice)
+        await dispatch(startRematch({ gameId: game.id })).unwrap();
       } catch (errore) {
         dispatch(addToast({ message: errore.message, type: "error" }));
         // Somebody asked first: the game is read again and shows it
