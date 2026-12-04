@@ -2,7 +2,8 @@
  * InfoDialog
  *
  * "Info e contatti": the version and the date of the build, a few words about the game, the invitation to
- * install the app (where it can be installed) and where to find the author. It opens from the login screen and from
+ * install the app (where it can be installed), and the contacts in two groups: the author (the name goes to the
+ * personal blog, and LinkedIn) and the game (the repository on GitHub and the e-mail). It opens from the login screen and from
  * the hall.
  */
 
@@ -68,10 +69,16 @@ function InfoDialog({ onClose }) {
       </div>
 
       <div className="mt-4 border-t border-linea pt-4">
-        <h3 className="titolo text-lg text-testo">Contatti</h3>
-        <p className="mt-1 text-testo [overflow-wrap:anywhere]">{CONTATTI.autore}</p>
+        <h3 className="titolo text-lg text-testo">L&apos;autore</h3>
         <ul className="mt-1">
+          <li><ExternalLink href={CONTATTI.blog}>{CONTATTI.autore}</ExternalLink></li>
           <li><ExternalLink href={CONTATTI.linkedin}>LinkedIn</ExternalLink></li>
+        </ul>
+      </div>
+
+      <div className="mt-4 border-t border-linea pt-4">
+        <h3 className="titolo text-lg text-testo">Il gioco</h3>
+        <ul className="mt-1">
           <li><ExternalLink href={CONTATTI.repository}>Repository su GitHub</ExternalLink></li>
           {CONTATTI.email && (
             <li>

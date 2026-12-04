@@ -21,6 +21,7 @@ vi.mock('../../config/buildInfo', async (importOriginal) => ({
 const contatti = vi.hoisted(() => ({
   CONTATTI: {
     autore: 'Gregorio La Gamba',
+    blog: 'https://gregoriolagamba.github.io/',
     linkedin: 'https://www.linkedin.com/in/gregoriolagamba/',
     repository: 'https://github.com/org-gregoriolagamba-projects/combocard-game',
     email: null,
@@ -60,20 +61,38 @@ describe('the "Info e contatti" dialog', () => {
     expect(screen.getByRole('dialog')).toHaveTextContent(/senza valore reale/i);
   });
 
-  test('gives the author, LinkedIn and the repository, opened in a new tab', () => {
+  test('gives the author (the name goes to the blog), LinkedIn and the repository, opened in a new tab', () => {
     renderWithProviders(<InfoDialog onClose={() => {}} />);
 
-    expect(screen.getByRole('dialog')).toHaveTextContent('Gregorio La Gamba');
+    const nome = screen.getByRole('link', { name: /Gregorio La Gamba/ });
     const linkedin = screen.getByRole('link', { name: /LinkedIn/ });
     const repo = screen.getByRole('link', { name: /GitHub/ });
+    expect(nome).toHaveAttribute('href', 'https://gregoriolagamba.github.io/');
     expect(linkedin).toHaveAttribute('href', 'https://www.linkedin.com/in/gregoriolagamba/');
     expect(repo).toHaveAttribute('href', 'https://github.com/org-gregoriolagamba-projects/combocard-game');
-    [linkedin, repo].forEach((link) => {
+    [nome, linkedin, repo].forEach((link) => {
       expect(link).toHaveAttribute('target', '_blank');
       expect(link.getAttribute('rel')).toMatch(/noopener/);
       expect(link.getAttribute('rel')).toMatch(/noreferrer/);
       expect(link).toHaveTextContent('si apre in una nuova scheda');
     });
+  });
+
+  test('the contacts are split in two groups: the author (name and LinkedIn) and the game (repository and e-mail)', () => {
+    contatti.CONTATTI.email = 'info@combocard.it';
+    renderWithProviders(<InfoDialog onClose={() => {}} />);
+    const dialog = screen.getByRole('dialog');
+
+    const autore = within(within(dialog).getByRole('heading', { name: "L'autore" }).parentElement);
+    const gioco = within(within(dialog).getByRole('heading', { name: 'Il gioco' }).parentElement);
+
+    expect(autore.getByRole('link', { name: /Gregorio La Gamba/ })).toBeInTheDocument();
+    expect(autore.getByRole('link', { name: /LinkedIn/ })).toBeInTheDocument();
+    expect(autore.queryByRole('link', { name: /GitHub/ })).not.toBeInTheDocument();
+    expect(autore.queryByRole('link', { name: /info@combocard\.it/ })).not.toBeInTheDocument();
+    expect(gioco.getByRole('link', { name: /GitHub/ })).toBeInTheDocument();
+    expect(gioco.getByRole('link', { name: /info@combocard\.it/ })).toHaveAttribute('href', 'mailto:info@combocard.it');
+    expect(gioco.queryByRole('link', { name: /LinkedIn|Gregorio/ })).not.toBeInTheDocument();
   });
 
   test('credits the deck: the 1875 pack printed in Naples, with the source', () => {
