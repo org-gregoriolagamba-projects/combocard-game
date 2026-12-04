@@ -115,6 +115,7 @@ test.describe('Registration and login @critical', () => {
 test.describe('Protected routes @critical', () => {
   for (const [method, path] of [
     ['get', '/api/games/lobby'],
+    ['get', '/api/games/rematch-invites'],
     ['post', '/api/games'],
     ['get', '/api/games/any'],
     ['post', '/api/games/any/join'],
@@ -123,6 +124,7 @@ test.describe('Protected routes @critical', () => {
     ['post', '/api/games/any/claim'],
     ['post', '/api/games/any/jolly'],
     ['post', '/api/games/any/leave'],
+    ['post', '/api/games/any/rematch'],
     ['get', '/api/players/any'],
     ['post', '/api/players/any/take-credits'],
     ['get', '/api/game/lobby'],

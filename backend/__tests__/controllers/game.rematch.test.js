@@ -1,0 +1,335 @@
+/**
+ * Rigioca: a new game with the same players and the same rules, from a game that is finished
+ *
+ * The one who presses it first creates the new game (private, by invitation only) and the others who stayed until the
+ * end are invited: they confirm by joining it, and the entry fee is charged at the start as always. The invitation lasts ten
+ * minutes. One rematch for each finished game.
+ */
+
+import { jest } from '@jest/globals';
+import {
+  createGame,
+  joinGame,
+  joinGameByCode,
+  startGame,
+  leaveGame,
+  getGame,
+  rematchGame,
+  getRematchInvites,
+} from '../../src/controllers/game.controller.js';
+import { finishGame } from '../../src/services/game.service.js';
+import { riarmaInviti, fermaInviti, INVITO_MS } from '../../src/services/rigioca.service.js';
+import { playerRoom } from '../../src/sockets/index.js';
+import { registerPlayer, takeCredits, acceptRules } from '../../src/services/player.service.js';
+import { createMemoryStore } from '../../src/db/store.js';
+
+const MINUTE = 60 * 1000;
+
+describe('Rigioca', () => {
+  let gameState;
+  let store;
+  let emitted;
+  let io;
+  let players;
+
+  const call = (handler, playerId, { params = {}, body = {}, role = 'player' } = {}) =>
+    new Promise((resolve, reject) => {
+      const res = { status: () => res, json: (payload) => { resolve(payload.data); return res; } };
+      handler({ params, body, gameState, io, store, auth: { playerId, role } }, res, reject);
+    });
+  const events = (name) => emitted.filter((e) => e.event === name);
+  const [anna, bruno, carlo, dario] = [0, 1, 2, 3].map((i) => ({ get id() { return players[i].id; } }));
+
+  // A game of Anna, Bruno and Carlo that is over, with rules that are not the defaults
+  const finishedGame = async (who = [anna, bruno, carlo]) => {
+    const { gameId } = await call(createGame, who[0].id, {
+      body: { requiredCredits: 150, maxPlayers: 4, estrazione: 'tutti', soundsEnabled: false, isPrivate: false },
+    });
+    for (const p of who) await call(joinGame, p.id, { params: { gameId } });
+    await call(startGame, who[0].id, { params: { gameId } });
+    const game = gameState.games[gameId];
+    finishGame(game, gameId, io, gameState);
+    return game;
+  };
+
+  beforeEach(() => {
+    jest.useFakeTimers({ now: new Date('2026-12-04T10:00:00Z'), doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    gameState = { games: {}, players: {} };
+    store = createMemoryStore();
+    emitted = [];
+    const room = (name) => ({
+      emit: (event, data) => emitted.push({ room: name, event, data: JSON.parse(JSON.stringify(data)) }),
+      socketsJoin: () => {},
+      socketsLeave: () => {},
+    });
+    io = { to: room, in: room, emit: (event, data) => emitted.push({ room: null, event, data }) };
+    players = ['Anna', 'Bruno', 'Carlo', 'Dario'].map((name) => {
+      const p = registerPlayer(gameState, name);
+      acceptRules(gameState, p.id);
+      takeCredits(gameState, p.id, 1000);
+      return p;
+    });
+  });
+
+  afterEach(() => {
+    fermaInviti();
+    jest.clearAllTimers();
+    jest.useRealTimers();
+  });
+
+  describe('starting it', () => {
+    test('creates a new game that is private, by invitation, with the rules of the finished one, and the player in it as the creator', async () => {
+      const old = await finishedGame();
+
+      const result = await call(rematchGame, bruno.id, { params: { gameId: old.id } });
+
+      const nuova = gameState.games[result.gameId];
+      expect(nuova).toMatchObject({
+        status: 'waiting',
+        isPrivate: true,
+        requiredCredits: 150,
+        maxPlayers: 4,
+        estrazione: 'tutti',
+        soundsEnabled: false,
+        createdBy: bruno.id,
+        rigiocaDa: old.id,
+      });
+      expect(nuova.settings).toEqual(old.settings);
+      expect(nuova.players.map((p) => p.id)).toEqual([bruno.id]);
+      expect(nuova.invitati.sort()).toEqual([anna.id, carlo.id].sort());
+      expect(nuova.scadenzaInvito).toBe(Date.now() + INVITO_MS);
+      expect(INVITO_MS).toBe(10 * MINUTE);
+      expect(nuova.code).toEqual(expect.any(String));
+      // The rules are the ones the game was created with, not what the admin may have changed since
+      expect(result.game.id).toBe(nuova.id);
+    });
+
+    test('the finished game remembers its rematch: who made it and until when', async () => {
+      const old = await finishedGame();
+
+      const result = await call(rematchGame, anna.id, { params: { gameId: old.id } });
+
+      expect(old.rigioca).toEqual({ gameId: result.gameId, creatore: { id: anna.id, name: 'Anna' }, scadenza: Date.now() + INVITO_MS });
+    });
+
+    test('the others are told in their own room, the creator is not', async () => {
+      const old = await finishedGame();
+
+      const result = await call(rematchGame, anna.id, { params: { gameId: old.id } });
+
+      const proposte = events('rigiocaProposta');
+      expect(proposte.map((e) => e.room).sort()).toEqual([playerRoom(bruno.id), playerRoom(carlo.id)].sort());
+      expect(proposte[0].data).toMatchObject({ gameId: result.gameId, daGameId: old.id, creatore: 'Anna', requiredCredits: 150, scadenzaIn: INVITO_MS });
+    });
+
+    test('the new game and the finished one are saved', async () => {
+      const old = await finishedGame();
+      const save = jest.spyOn(store, 'saveGame');
+
+      const result = await call(rematchGame, anna.id, { params: { gameId: old.id } });
+
+      const saved = save.mock.calls.map(([g]) => g.id);
+      expect(saved).toEqual(expect.arrayContaining([result.gameId, old.id]));
+    });
+
+    test('there is one rematch for each game: a second request is refused, and says which one exists', async () => {
+      const old = await finishedGame();
+      const first = await call(rematchGame, anna.id, { params: { gameId: old.id } });
+
+      await expect(call(rematchGame, bruno.id, { params: { gameId: old.id } })).rejects.toMatchObject({
+        statusCode: 409,
+        gameId: first.gameId,
+      });
+      expect(Object.values(gameState.games).filter((g) => g.rigiocaDa === old.id)).toHaveLength(1);
+    });
+
+    test('a game that is not finished, or a player who was not in it, is refused', async () => {
+      const { gameId } = await call(createGame, anna.id, { body: {} });
+      await call(joinGame, anna.id, { params: { gameId } });
+      await expect(call(rematchGame, anna.id, { params: { gameId } })).rejects.toMatchObject({ statusCode: 400 });
+
+      const old = await finishedGame([bruno, carlo]);
+      await expect(call(rematchGame, dario.id, { params: { gameId: old.id } })).rejects.toMatchObject({ statusCode: 403 });
+      await expect(call(rematchGame, anna.id, { params: { gameId: 'inesistente' } })).rejects.toMatchObject({ statusCode: 404 });
+    });
+
+    test('who left while the game was in progress is not invited, and cannot ask for it', async () => {
+      const { gameId } = await call(createGame, anna.id, { body: {} });
+      for (const p of [anna, bruno, carlo, dario]) await call(joinGame, p.id, { params: { gameId } });
+      await call(startGame, anna.id, { params: { gameId } });
+      await call(leaveGame, dario.id, { params: { gameId } });
+      const game = gameState.games[gameId];
+      finishGame(game, gameId, io, gameState);
+
+      await expect(call(rematchGame, dario.id, { params: { gameId } })).rejects.toMatchObject({ statusCode: 403 });
+      const result = await call(rematchGame, anna.id, { params: { gameId } });
+      expect(gameState.games[result.gameId].invitati.sort()).toEqual([bruno.id, carlo.id].sort());
+    });
+
+    test('a game that ended because the others left has nobody to invite: no rematch', async () => {
+      const { gameId } = await call(createGame, anna.id, { body: {} });
+      for (const p of [anna, bruno]) await call(joinGame, p.id, { params: { gameId } });
+      await call(startGame, anna.id, { params: { gameId } });
+      await call(leaveGame, bruno.id, { params: { gameId } });
+
+      await expect(call(rematchGame, anna.id, { params: { gameId } })).rejects.toMatchObject({ statusCode: 409 });
+    });
+
+    test('the usual rules to start a game apply: maintenance, another game, credits', async () => {
+      const old = await finishedGame();
+
+      gameState.maintenance = { active: true, message: 'Torno alle 22', endsAt: null };
+      await expect(call(rematchGame, anna.id, { params: { gameId: old.id } })).rejects.toMatchObject({ statusCode: 503 });
+      gameState.maintenance = { active: false, message: '', endsAt: null };
+
+      const altra = await call(createGame, carlo.id, { body: {} });
+      await call(joinGame, carlo.id, { params: { gameId: altra.gameId } });
+      await expect(call(rematchGame, carlo.id, { params: { gameId: old.id } })).rejects.toMatchObject({ statusCode: 400 });
+
+      gameState.players[bruno.id].credits = 10;
+      await expect(call(rematchGame, bruno.id, { params: { gameId: old.id } })).rejects.toMatchObject({ statusCode: 400 });
+      expect(old.rigioca).toBeUndefined();
+    });
+  });
+
+  describe('joining it', () => {
+    const proposta = async () => {
+      const old = await finishedGame();
+      const result = await call(rematchGame, anna.id, { params: { gameId: old.id } });
+      return { old, gameId: result.gameId, nuova: gameState.games[result.gameId] };
+    };
+
+    test('an invited player joins by the id of the game, and the fee is not charged yet', async () => {
+      const { gameId, nuova } = await proposta();
+      const prima = gameState.players[bruno.id].credits;
+
+      await call(joinGame, bruno.id, { params: { gameId } });
+
+      expect(nuova.players.map((p) => p.id)).toEqual([anna.id, bruno.id]);
+      expect(gameState.players[bruno.id].credits).toBe(prima);
+    });
+
+    test('an invited player joins by the code too', async () => {
+      const { nuova } = await proposta();
+
+      await call(joinGameByCode, carlo.id, { body: { code: nuova.code } });
+
+      expect(nuova.players.map((p) => p.id)).toContain(carlo.id);
+    });
+
+    test('somebody who was not invited does not get in, by id or by code, and is told the game does not exist', async () => {
+      const { gameId, nuova } = await proposta();
+
+      await expect(call(joinGame, dario.id, { params: { gameId } })).rejects.toMatchObject({ statusCode: 404 });
+      await expect(call(joinGameByCode, dario.id, { body: { code: nuova.code } })).rejects.toMatchObject({ statusCode: 404 });
+      expect(nuova.players).toHaveLength(1);
+    });
+
+    test('after ten minutes the invitation is over: nobody else gets in', async () => {
+      const { gameId } = await proposta();
+
+      jest.advanceTimersByTime(INVITO_MS + 1);
+
+      await expect(call(joinGame, bruno.id, { params: { gameId } })).rejects.toMatchObject({ statusCode: 404 });
+    });
+
+    test('the new game is not in the public list of the hall', async () => {
+      const { gameId } = await proposta();
+
+      const lobby = Object.values(gameState.games).filter((g) => g.status === 'waiting' && !g.isPrivate);
+
+      expect(lobby.map((g) => g.id)).not.toContain(gameId);
+    });
+  });
+
+  describe('the invitations of a player', () => {
+    test('are the games that invite them: the creator, how many are in, the fee and the time left', async () => {
+      const old = await finishedGame();
+      const { gameId } = await call(rematchGame, anna.id, { params: { gameId: old.id } });
+      jest.advanceTimersByTime(3 * MINUTE);
+
+      const inviti = await call(getRematchInvites, bruno.id);
+
+      expect(inviti).toEqual([
+        { gameId, daGameId: old.id, creatore: 'Anna', giocatori: 1, maxPlayers: 4, requiredCredits: 150, scadenzaIn: 7 * MINUTE },
+      ]);
+    });
+
+    test('nobody else sees them, and the creator does not get their own', async () => {
+      const old = await finishedGame();
+      await call(rematchGame, anna.id, { params: { gameId: old.id } });
+
+      expect(await call(getRematchInvites, dario.id)).toEqual([]);
+      expect(await call(getRematchInvites, anna.id)).toEqual([]);
+    });
+
+    test('are gone once the player joined, and once the time is over', async () => {
+      const old = await finishedGame();
+      const { gameId } = await call(rematchGame, anna.id, { params: { gameId: old.id } });
+      await call(joinGame, bruno.id, { params: { gameId } });
+      expect(await call(getRematchInvites, bruno.id)).toEqual([]);
+
+      jest.advanceTimersByTime(INVITO_MS + 1);
+      expect(await call(getRematchInvites, carlo.id)).toEqual([]);
+    });
+  });
+
+  describe('the finished game shows its rematch to its players', () => {
+    test('the view carries who proposed it and where it is; a stranger still cannot read the game', async () => {
+      const old = await finishedGame();
+      const { gameId } = await call(rematchGame, anna.id, { params: { gameId: old.id } });
+
+      const view = await call(getGame, bruno.id, { params: { gameId: old.id } });
+
+      expect(view.rigioca).toMatchObject({ gameId, creatore: { name: 'Anna' } });
+      await expect(call(getGame, dario.id, { params: { gameId: old.id } })).rejects.toMatchObject({ statusCode: 403 });
+    });
+  });
+
+  describe('when the invitation ends', () => {
+    test('with only the creator in the new game, it is deleted and the invited are told', async () => {
+      const old = await finishedGame();
+      const { gameId } = await call(rematchGame, anna.id, { params: { gameId: old.id } });
+
+      jest.advanceTimersByTime(INVITO_MS + 1);
+      await Promise.resolve();
+
+      expect(gameState.games[gameId]).toBeUndefined();
+      expect(events('rigiocaScaduta').map((e) => e.room).sort()).toEqual([playerRoom(anna.id), playerRoom(bruno.id), playerRoom(carlo.id)].sort());
+      expect(events('rigiocaScaduta')[0].data).toMatchObject({ gameId });
+    });
+
+    test('with other players in, the game stays: those who are in can start it', async () => {
+      const old = await finishedGame();
+      const { gameId } = await call(rematchGame, anna.id, { params: { gameId: old.id } });
+      await call(joinGame, bruno.id, { params: { gameId } });
+
+      jest.advanceTimersByTime(INVITO_MS + 1);
+      await Promise.resolve();
+
+      expect(gameState.games[gameId]).toBeDefined();
+      expect(gameState.games[gameId].players.map((p) => p.id)).toEqual([anna.id, bruno.id]);
+      await expect(call(joinGame, carlo.id, { params: { gameId } })).rejects.toMatchObject({ statusCode: 404 });
+    });
+
+    test('after a restart the invitations that are still valid get their timer again, and the ones that ended are closed', async () => {
+      const old = await finishedGame();
+      const { gameId } = await call(rematchGame, anna.id, { params: { gameId: old.id } });
+      jest.clearAllTimers();
+
+      riarmaInviti(gameState, io, () => store);
+      jest.advanceTimersByTime(INVITO_MS + 1);
+      await Promise.resolve();
+      expect(gameState.games[gameId]).toBeUndefined();
+
+      // A game with an invitation that ended while the server was off is closed at once
+      const second = await finishedGame([bruno, carlo, dario]);
+      const again = await call(rematchGame, bruno.id, { params: { gameId: second.id } });
+      jest.clearAllTimers();
+      jest.setSystemTime(new Date('2026-12-04T12:00:00Z'));
+      riarmaInviti(gameState, io, () => store);
+      await Promise.resolve();
+      expect(gameState.games[again.gameId]).toBeUndefined();
+    });
+  });
+});

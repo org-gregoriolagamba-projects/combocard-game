@@ -169,6 +169,8 @@ All the routes below require `Authorization: Bearer <access token>`. The acting 
 | GET | `/api/games/:gameId` | Get a game you created or joined |
 | POST | `/api/games/:gameId/join` | Join a game |
 | POST | `/api/games/join-by-code` | Join a game with its short code (`AB-123-CD`) or with its id; the failed attempts are limited |
+| POST | `/api/games/:gameId/rematch` | Rigioca: from a finished game, a new game by invitation with the same players and rules (one who stayed until the end; one rematch for each game) |
+| GET | `/api/games/rematch-invites` | The invitations to a rematch that the player has now |
 | POST | `/api/games/:gameId/start` | Start the game (creator only) |
 | POST | `/api/games/:gameId/draw` | Draw a card (the creator, or the player on turn when the game is played by turns) |
 | POST | `/api/games/:gameId/claim` | Claim a collection |
@@ -223,6 +225,7 @@ Under `/api/admin`, for accounts with the admin role only: users (list, edit, ad
 - `jollyInCorso` / `jollyAnnullato` / `jollyUsato`: Jolly being chosen / given up / used
 - `regoleConfermate`: A player confirmed the rules
 - `gameFinished`: Game ended
+- `rigiocaProposta` / `rigiocaScaduta`: a rematch was proposed to the player (new game, creator, fee, time left) / its invitation ended
 - `gameCancelled`: Game cancelled by an admin
 - `sessionEnded`: The session of the player was closed
 - `avviso`: The announcement for all the players changed (the one visible now, or `null`)

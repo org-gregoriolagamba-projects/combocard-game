@@ -6,6 +6,68 @@
 
 import { GAME_DEFAULTS, GAME_STATUS } from "../config/constants.js";
 import { settingsOfGame } from "./settings.service.js";
+import { generaCartella } from "../utils/card.utils.js";
+
+/**
+ * A player as they are in a game that has not started: with a sheet of their own and nothing covered
+ * @param {Object} player - The player of the game state ({ name, regoleAccettateIl, … })
+ * @param {string} playerId - Player ID
+ * @returns {Object} The player of the game
+ */
+export function newGamePlayer(player, playerId) {
+  const coperte = Array(GAME_DEFAULTS.GRID_SIZE)
+    .fill(null)
+    .map(() => Array(GAME_DEFAULTS.GRID_SIZE).fill(false));
+  return {
+    id: playerId,
+    name: player.name,
+    cartella: generaCartella(),
+    coperte,
+    gettoni: 0,
+    gettoniSaldati: 0,
+    collezioni: [],
+    jollyUsato: false,
+    jollyPos: null,
+    jollyUsedFor: null,
+    regoleLette: Boolean(player.regoleAccettateIl),
+    ammonizioni: 0,
+    espulso: false,
+  };
+}
+
+/**
+ * A new game, waiting, with no player in it
+ * @param {Object} options - { id, code, createdBy, requiredCredits, isPrivate, soundsEnabled, estrazione, maxPlayers, settings }
+ * @returns {Object} The game
+ */
+export function buildNewGame({ id, code, createdBy, requiredCredits, isPrivate, soundsEnabled, estrazione, maxPlayers, settings }) {
+  return {
+    id,
+    code,
+    createdBy,
+    players: [],
+    requiredCredits,
+    isPrivate,
+    soundsEnabled,
+    // Who draws: the creator (classic) or every player in turn
+    estrazione,
+    maxPlayers,
+    // The settings the game is played by: a later change of the admin does not reach it
+    settings: { ...settings },
+    status: GAME_STATUS.WAITING,
+    mazzo: [],
+    carteEstratte: [],
+    montepremi: 0,
+    collezioni: {
+      tris: { vinto: false, vincitore: null },
+      sequenza: { vinto: false, vincitore: null },
+      scopa: { vinto: false, vincitore: null },
+      napola: { vinto: false, vincitore: null },
+      combocard_reale: { vinto: false, vincitore: null },
+    },
+    createdAt: new Date().toISOString(),
+  };
+}
 
 /**
  * The game, still waiting or in progress, that a player is in. A player is in one game at a time:

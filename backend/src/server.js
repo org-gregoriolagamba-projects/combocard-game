@@ -30,6 +30,7 @@ import { mountTestRoutes } from "./routes/test.routes.js";
 // Import socket handlers
 import { initializeSocketHandlers } from "./sockets/index.js";
 import { riarmaTurni } from "./services/estrazione.service.js";
+import { riarmaInviti } from "./services/rigioca.service.js";
 
 // Import persistence
 import { initializePersistence } from "./db/index.js";
@@ -182,6 +183,9 @@ const startServer = async () => {
 
   // The games drawn by turns that were in progress get their timers back
   riarmaTurni(gameState, io, () => store);
+
+  // The invitations to a rematch that are still valid get their timer back, the ones that ended are closed
+  riarmaInviti(gameState, io, () => store);
 
   // The announcement that was saved with a start or an end in the future gets its timer back
   armNoticeTimers(gameState, io);
