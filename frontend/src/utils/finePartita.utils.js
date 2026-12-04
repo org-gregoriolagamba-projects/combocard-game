@@ -18,13 +18,15 @@ export function puoRigiocare(game, playerId) {
 }
 
 /**
- * What the player got in this game
+ * What the player got in this game: the collections, the credits the player has now, who completed Combocard Reale.
+ * The `gettoni` of a player are the credits the player has in the game, the same number as "I tuoi crediti" in the game
+ * header: they start from the balance when the game starts (game.controller.js), so they are NOT the prizes obtained and
+ * the summary never calls them so. The client has no way to tell the gain: it would have to come from the server.
  * @param {Object} game - The finished game as the client sees it
  * @param {string} playerId
- * @param {number} [credits] - The credits the player has now
- * @returns {{ottenute: string[], crediti: number, ora: number, reale: ({io: boolean, nomi: string[]}|null)}}
+ * @returns {{ottenute: string[], ora: number, reale: ({io: boolean, nomi: string[]}|null)}}
  */
-export function riepilogoFine(game, playerId, credits) {
+export function riepilogoFine(game, playerId) {
   const me = game.players.find((p) => p.id === playerId);
   const mie = me.collezioni ?? [];
 
@@ -36,8 +38,7 @@ export function riepilogoFine(game, playerId, credits) {
 
   return {
     ottenute: COLLEZIONI.filter(([tipo]) => mie.includes(tipo)).map(([, nome]) => nome),
-    crediti: me.gettoni ?? 0,
-    ora: credits ?? 0,
+    ora: me.gettoni ?? 0,
     reale: nomi.length > 0 ? { io: reale.vincitore.includes(playerId), nomi } : null,
   };
 }
