@@ -143,6 +143,23 @@ describe('Rigioca', () => {
       expect(Object.values(gameState.games).filter((g) => g.rigiocaDa === old.id)).toHaveLength(1);
     });
 
+    test('the rules of an older game that has no sounds or way of drawing saved get the usual defaults', async () => {
+      const old = await finishedGame();
+      delete old.soundsEnabled;
+      delete old.estrazione;
+
+      const result = await call(rematchGame, anna.id, { params: { gameId: old.id } });
+
+      expect(gameState.games[result.gameId]).toMatchObject({ soundsEnabled: true, estrazione: 'creatore' });
+    });
+
+    test('a player that the server no longer knows is told so', async () => {
+      const old = await finishedGame();
+      delete gameState.players[anna.id];
+
+      await expect(call(rematchGame, anna.id, { params: { gameId: old.id } })).rejects.toMatchObject({ statusCode: 404 });
+    });
+
     test('a game that is not finished, or a player who was not in it, is refused', async () => {
       const { gameId } = await call(createGame, anna.id, { body: {} });
       await call(joinGame, anna.id, { params: { gameId } });
@@ -215,6 +232,12 @@ describe('Rigioca', () => {
       await call(joinGameByCode, carlo.id, { body: { code: nuova.code } });
 
       expect(nuova.players.map((p) => p.id)).toContain(carlo.id);
+    });
+
+    test('the creator who joins again gets the usual answer (already in), not "the game does not exist"', async () => {
+      const { gameId } = await proposta();
+
+      await expect(call(joinGame, anna.id, { params: { gameId } })).rejects.toMatchObject({ statusCode: 400 });
     });
 
     test('somebody who was not invited does not get in, by id or by code, and is told the game does not exist', async () => {
@@ -297,6 +320,58 @@ describe('Rigioca', () => {
       expect(gameState.games[gameId]).toBeUndefined();
       expect(events('rigiocaScaduta').map((e) => e.room).sort()).toEqual([playerRoom(anna.id), playerRoom(bruno.id), playerRoom(carlo.id)].sort());
       expect(events('rigiocaScaduta')[0].data).toMatchObject({ gameId });
+    });
+
+    test('a timer that fires when the game has already started, or is gone, does nothing', async () => {
+      const old = await finishedGame();
+      const first = await call(rematchGame, anna.id, { params: { gameId: old.id } });
+      await call(joinGame, bruno.id, { params: { gameId: first.gameId } });
+      await call(startGame, anna.id, { params: { gameId: first.gameId } });
+
+      jest.advanceTimersByTime(INVITO_MS + 1);
+      await Promise.resolve();
+
+      expect(gameState.games[first.gameId].status).toBe('playing');
+      expect(events('rigiocaScaduta')).toHaveLength(0);
+
+      // The same for a game that was deleted (the creator left it alone) before its timer
+      finishGame(gameState.games[first.gameId], first.gameId, io, gameState);
+      const second = await finishedGame([bruno, carlo, dario]);
+      const again = await call(rematchGame, carlo.id, { params: { gameId: second.id } });
+      await call(leaveGame, carlo.id, { params: { gameId: again.gameId } });
+      expect(gameState.games[again.gameId]).toBeUndefined();
+      jest.advanceTimersByTime(INVITO_MS + 1);
+      await Promise.resolve();
+      expect(events('rigiocaScaduta')).toHaveLength(0);
+    });
+
+    test('when the finished game is no longer in memory (after a restart) its rematch is freed in the store', async () => {
+      const old = await finishedGame();
+      await call(rematchGame, anna.id, { params: { gameId: old.id } });
+      // The memory store keeps no finished games: the store of the database answers with its copy
+      const copia = structuredClone(old);
+      delete gameState.games[old.id];
+      store.findGame = jest.fn().mockResolvedValue(copia);
+      const save = jest.spyOn(store, 'saveGame');
+
+      jest.advanceTimersByTime(INVITO_MS + 1);
+      await new Promise((resolve) => setImmediate(resolve));
+
+      expect(store.findGame).toHaveBeenCalledWith(old.id);
+      expect(copia.rigioca).toBeUndefined();
+      expect(save.mock.calls.map(([g]) => g)).toContain(copia);
+    });
+
+    test('when the finished game is gone altogether the invitation still ends', async () => {
+      const old = await finishedGame();
+      const { gameId } = await call(rematchGame, anna.id, { params: { gameId: old.id } });
+      delete gameState.games[old.id];
+      await store.deleteGame(old.id);
+
+      jest.advanceTimersByTime(INVITO_MS + 1);
+      await new Promise((resolve) => setImmediate(resolve));
+
+      expect(gameState.games[gameId]).toBeUndefined();
     });
 
     test('with other players in, the game stays: those who are in can start it', async () => {

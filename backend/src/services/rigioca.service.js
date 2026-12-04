@@ -57,7 +57,8 @@ export function invitiDi(gameState, playerId, now = Date.now()) {
     .map((g) => ({
       gameId: g.id,
       daGameId: g.rigiocaDa,
-      creatore: g.players.find((p) => p.id === g.createdBy)?.name ?? null,
+      // Who starts the game: the first player (the creator, or who has taken their place if they left)
+      creatore: g.players[0].name,
       giocatori: g.players.length,
       maxPlayers: g.maxPlayers,
       requiredCredits: g.requiredCredits,
@@ -85,19 +86,14 @@ async function chiudiInvito(gameState, gameId, io, getStore) {
   }
 
   // Nobody joined: the game goes, and the finished game can be played again
-  for (const p of game.players) {
-    if (gameState.players[p.id]?.currentGameId === gameId) {
-      gameState.players[p.id].currentGameId = null;
-    }
-  }
+  gameState.players[game.players[0].id].currentGameId = null;
   delete gameState.games[gameId];
-  const old = gameState.games[game.rigiocaDa];
-  if (old?.rigioca?.gameId === gameId) {
-    delete old.rigioca;
-  }
   const store = getStore();
   await deleteGameSafely(store, gameId);
-  if (old) {
+  // The finished game is in memory, or only in the store (after a restart), or it is gone
+  const old = gameState.games[game.rigiocaDa] ?? (await store.findGame(game.rigiocaDa));
+  if (old?.rigioca?.gameId === gameId) {
+    delete old.rigioca;
     await saveGameSafely(store, old);
   }
 }
