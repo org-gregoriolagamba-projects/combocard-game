@@ -24,12 +24,21 @@ ok()   { echo "✔ $1"; PASSI+=("$1"); }
 step() { echo ""; echo "▶ $1"; }
 
 port_pid() { lsof -ti "tcp:$1" -sTCP:LISTEN 2>/dev/null | head -1; }
-stop_port() {
-  # Si ferma per PID della porta in ascolto (mai `pkill -f`: il nome sarebbe anche nella riga di comando di questa shell)
-  local pid; pid="$(port_pid "$1")"
-  [ -n "$pid" ] && kill "$(ps -o pid= --sid "$(ps -o sid= -p "$pid" | tr -d ' ')" 2>/dev/null | tr '\n' ' ')" 2>/dev/null
-  return 0
+# Libera una porta: ferma chi ascolta (e i suoi figli) e aspetta che sia davvero libera. Mai `pkill -f nome`: il nome è anche
+# nella riga di comando di questa shell. Ritorna 1 se la porta resta occupata.
+libera_porta() {
+  local porta="$1" pid prova
+  for prova in 1 2 3 4 5 6; do
+    pid="$(lsof -ti "tcp:$porta" -sTCP:LISTEN 2>/dev/null | tr '\n' ' ')"
+    [ -z "${pid// /}" ] && return 0
+    # shellcheck disable=SC2086
+    [ "$prova" -ge 4 ] && kill -9 $pid 2>/dev/null || kill $pid 2>/dev/null
+    for p in $pid; do pkill -P "$p" 2>/dev/null; done
+    sleep 1
+  done
+  [ -z "$(lsof -ti "tcp:$porta" -sTCP:LISTEN 2>/dev/null)" ]
 }
+stop_port() { libera_porta "$1" >/dev/null 2>&1; return 0; }
 stop_servers() { stop_port 3000; stop_port 3001; stop_port "$PGLITE_PORT"; }
 trap stop_servers EXIT
 
@@ -132,11 +141,15 @@ if [ "$E2E" = 1 ]; then
   step "e2e su chromium, con PostgreSQL, sul build di produzione"
   start_db
   (cd frontend && VITE_API_URL=http://localhost:3001/api VITE_BACKEND_URL=http://localhost:3001 npm run build >/tmp/verifica-build.log 2>&1) || fail "il build del frontend fallisce"
-  stop_port 3000; stop_port 3001
+  libera_porta 3000 || fail "la porta 3000 è occupata da un altro processo e non si libera"
+  libera_porta 3001 || fail "la porta 3001 è occupata da un altro processo e non si libera"
   (NODE_ENV=production JWT_SECRET=e2e-only-secret-not-used-anywhere-else-0123456789 COOKIE_SECURE=false PORT=3001 CORS_ORIGIN=http://localhost:3000 \
     RATE_LIMIT_DISABLED=true MAIL_PROVIDER=memory MAIL_ALLOW_MEMORY=true DATABASE_URL="$DB_URL" setsid nohup npm --prefix backend start >/tmp/verifica-backend-e2e.log 2>&1 &)
   (setsid nohup npx --prefix e2e serve -s frontend/build -l 3000 -c ../../e2e/serve.json >/tmp/verifica-frontend-e2e.log 2>&1 &)
   for _ in $(seq 1 40); do curl -sf http://localhost:3001/api/health >/dev/null && curl -sf http://localhost:3000 >/dev/null && break; sleep 1; done
+  # Deve rispondere il backend appena avviato, non uno rimasto da una prova precedente (collegato a un altro database)
+  UP="$(curl -s http://localhost:3001/api/health | jq -r '.data.uptime // 9999' 2>/dev/null)"
+  awk -v u="$UP" 'BEGIN { exit !(u < 120) }' || fail "il backend sulla porta 3001 è attivo da ${UP}s: non è quello appena avviato"
   (cd e2e && E2E_DATABASE_URL="$DB_URL" CI=true npx playwright test --project=chromium --workers=1 --reporter=line >/tmp/verifica-e2e.log 2>&1) \
     || { grep -E "✘|failed|Error:" /tmp/verifica-e2e.log | head -20; fail "gli e2e falliscono (log: /tmp/verifica-e2e.log)"; }
   grep -qE "[0-9]+ skipped" /tmp/verifica-e2e.log && fail "ci sono e2e saltati: con PostgreSQL attivo non ne devono restare"
