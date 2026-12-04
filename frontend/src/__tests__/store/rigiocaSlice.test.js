@@ -1,6 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit';
 import rigiocaReducer, { addInvito, removeInvito, clearInviti, fetchInviti } from '../../store/slices/rigiocaSlice';
 import * as gameService from '../../services/gameService';
+import { logout } from '../../store/slices/playerSlice';
 
 vi.mock('../../services/gameService');
 
@@ -78,5 +79,17 @@ describe('rigiocaSlice: the invitations to a rematch', () => {
     await s.dispatch(fetchInviti());
 
     expect(s.getState().rigioca.inviti.map((i) => i.gameId)).toEqual(['g2']);
+  });
+
+  test('logout throws away the invitations: the next player in the same browser must not see them', () => {
+    const s = store();
+    s.dispatch(addInvito(invito()));
+
+    s.dispatch(logout.fulfilled());
+    expect(s.getState().rigioca.inviti).toEqual([]);
+
+    s.dispatch(addInvito(invito()));
+    s.dispatch(logout.rejected());
+    expect(s.getState().rigioca.inviti).toEqual([]);
   });
 });

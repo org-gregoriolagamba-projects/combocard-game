@@ -5,7 +5,9 @@ import { RegoleScreen } from '../../components/game';
 import { renderWithProviders, readySettings } from '../test-utils';
 import * as playerService from '../../services/playerService';
 import * as settingsService from '../../services/settingsService';
+import * as authService from '../../services/authService';
 
+vi.mock('../../services/authService');
 vi.mock('../../services/playerService');
 vi.mock('../../services/settingsService');
 
@@ -103,6 +105,18 @@ describe('RegoleScreen: the rules every new player must read', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Impossibile contattare il server');
     expect(screen.getByRole('button', { name: 'Confermo e continuo' })).toBeEnabled();
+  });
+
+  test('"Esci dall\'account" takes the app to the login, not to a Hall without a player (the loop of 401)', async () => {
+    authService.logout.mockResolvedValue();
+    const { store } = renderWithProviders(<RegoleScreen />, {
+      preloadedState: { ...state(), ui: { currentScreen: 'hall', toasts: [], modals: {} } },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Esci dall'account/ }));
+
+    await waitFor(() => expect(store.getState().player.id).toBeNull());
+    expect(store.getState().ui.currentScreen).toBe('home');
   });
 
   test('the rules carry no value that can change, so the screen does not read the settings of the server', () => {

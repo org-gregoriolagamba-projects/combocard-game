@@ -8,6 +8,7 @@ import gameReducer, {
   setTurno,
 } from '../../store/slices/gameSlice';
 import * as gameService from '../../services/gameService';
+import { logout } from '../../store/slices/playerSlice';
 import { createTestStore, mockGameState } from '../test-utils';
 
 vi.mock('../../services/gameService');
@@ -149,5 +150,15 @@ describe('the wait after a draw, from the settings of the game', () => {
     await store.dispatch(drawCard({ gameId: 'game-456' }));
 
     expect(store.getState().game.drawCooldown).toBe(2);
+  });
+
+  describe('logout', () => {
+    test('clears the game, so the next player in the same browser starts with none (fulfilled or rejected)', () => {
+      const dentro = gameReducer(undefined, setGame({ id: 'g1', status: 'playing', players: [] }));
+      const conId = { ...dentro, currentGameId: 'g1' };
+
+      expect(gameReducer(conId, logout.fulfilled())).toEqual(gameReducer(undefined, { type: 'x' }));
+      expect(gameReducer(conId, logout.rejected())).toEqual(gameReducer(undefined, { type: 'x' }));
+    });
   });
 });

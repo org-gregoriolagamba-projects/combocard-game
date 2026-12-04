@@ -8,7 +8,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { History, Plus, ShieldCheck } from "lucide-react";
 import { takeCredits, logout } from "../../store/slices/playerSlice";
-import { fetchLobby, createGame, joinGame, joinGameByCode, clearGame } from "../../store/slices/gameSlice";
+import { fetchLobby, createGame, joinGame, joinGameByCode } from "../../store/slices/gameSlice";
 import { fetchInviti } from "../../store/slices/rigiocaSlice";
 import { fetchSettings } from "../../store/slices/settingsSlice";
 import { setScreen, addToast } from "../../store/slices/uiSlice";
@@ -113,9 +113,8 @@ function HallScreen() {
   }, [dispatch]);
 
   const handleEsci = async () => {
+    // The game and the screen are cleared by the slices on logout (the same for every screen that has an exit)
     await dispatch(logout());
-    dispatch(clearGame());
-    dispatch(setScreen("home"));
   };
 
   const handleApriCassa = () => {

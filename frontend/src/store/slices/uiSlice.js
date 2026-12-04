@@ -6,6 +6,7 @@
 
 import { createSlice } from "@reduxjs/toolkit";
 import { startRematch } from "./gameSlice";
+import { logout } from "./playerSlice";
 
 const initialState = {
   // Toast notifications
@@ -103,6 +104,14 @@ const uiSlice = createSlice({
     // the black screen
     builder.addCase(startRematch.fulfilled, (state) => {
       state.currentScreen = "lobby";
+    });
+    // Whoever logs out, from whatever screen (the Hall, the rules, the terms, the change of password), goes to the login.
+    // Left on another screen, with no player, the Hall shows "Benvenuto, !" and asks the server for lobbies again and again (401)
+    builder.addCase(logout.fulfilled, (state) => {
+      state.currentScreen = "home";
+    });
+    builder.addCase(logout.rejected, (state) => {
+      state.currentScreen = "home";
     });
   },
 });

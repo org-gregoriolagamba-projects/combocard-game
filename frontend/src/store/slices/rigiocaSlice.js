@@ -9,6 +9,7 @@
 
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import * as gameService from "../../services/gameService";
+import { logout } from "./playerSlice";
 import { addToast } from "./uiSlice";
 
 // An invitation as the server says it ({ …, scadenzaIn }) becomes one with the moment it ends ({ …, scade })
@@ -43,6 +44,9 @@ const rigiocaSlice = createSlice({
     builder.addCase(fetchInviti.fulfilled, (state, action) => {
       state.inviti = action.payload.map(conScadenza);
     });
+    // The invitations are of the player who logged out: the next one in the same browser must not see them
+    builder.addCase(logout.fulfilled, () => ({ inviti: [] }));
+    builder.addCase(logout.rejected, () => ({ inviti: [] }));
   },
 });
 
