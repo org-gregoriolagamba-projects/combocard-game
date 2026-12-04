@@ -311,7 +311,7 @@ describe('AppContent: the maintenance', () => {
 
   test('an announcement shows over any screen', async () => {
     const state = withMaintenance({ id: null });
-    state.notices = { announcement: { version: 1, message: 'Benvenuti', severity: 'info', startsAt: null, endsAt: null }, maintenance: null, status: 'ready' };
+    state.notices = { announcement: { id: 1, message: 'Benvenuti', severity: 'info', startsAt: null, endsAt: null }, maintenance: null, status: 'ready' };
     state.ui.currentScreen = 'home';
     renderWithProviders(<AppContent />, { preloadedState: state });
 

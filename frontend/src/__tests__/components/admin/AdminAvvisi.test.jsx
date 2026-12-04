@@ -9,11 +9,11 @@ import { adminState, anna, failure, pageOf } from './fixtures';
 vi.mock('../../../services/adminService');
 
 const OFF = {
-  announcement: { version: 0, active: false, inCorso: false, message: '', severity: 'info', startsAt: null, endsAt: null, updatedAt: null, updatedBy: null },
+  announcement: { id: null, active: false, inCorso: false, stato: 'nessuno', message: '', severity: 'info', startsAt: null, endsAt: null, updatedAt: null, updatedBy: null },
   maintenance: { active: false, message: '', endsAt: null, updatedAt: null, updatedBy: null },
 };
 const ACTIVE = {
-  announcement: { version: 2, active: true, inCorso: true, message: 'Alle 22 manutenzione', severity: 'importante', startsAt: null, endsAt: null, updatedAt: '2026-11-20T10:30:00.000Z', updatedBy: 'p3' },
+  announcement: { id: 2, active: true, inCorso: true, stato: 'in_corso', message: 'Alle 22 manutenzione', severity: 'importante', startsAt: null, endsAt: null, updatedAt: '2026-11-20T10:30:00.000Z', updatedBy: 'p3' },
   maintenance: { active: true, message: 'Torno alle 22', endsAt: null, updatedAt: '2026-11-20T10:30:00.000Z', updatedBy: 'p3' },
 };
 
@@ -51,8 +51,7 @@ describe('AdminScreen: the Avvisi tab', () => {
     view.unmount();
 
     await open(ACTIVE);
-    expect(screen.getByText(/Avviso attivo \(versione 2\)/)).toBeInTheDocument();
-    expect(screen.getByText(/Alle 22 manutenzione/)).toBeInTheDocument();
+    expect(screen.getByText(/Avviso attivo: «Alle 22 manutenzione»/)).toBeInTheDocument();
     expect(screen.getByText(/Manutenzione accesa/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ritira' })).toBeEnabled();
   });
@@ -93,6 +92,103 @@ describe('AdminScreen: the Avvisi tab', () => {
     });
   });
 
+  describe('the form follows the state of the announcement: locked while there is one, free when there is none', () => {
+    const testo = () => screen.getByLabelText("Testo dell'avviso");
+    const con = (extra) => ({ ...ACTIVE, announcement: { ...ACTIVE.announcement, ...extra } });
+
+    test('with an announcement in progress its text is in the field, which is not editable; the buttons are Pubblica off and Ritira on', async () => {
+      await open(ACTIVE);
+
+      expect(testo()).toHaveValue('Alle 22 manutenzione');
+      expect(testo()).toHaveAttribute('readonly');
+      expect(screen.getByLabelText('Importante')).toBeChecked();
+      expect(screen.getByLabelText('Importante')).toBeDisabled();
+      expect(screen.getByLabelText('Informativo')).toBeDisabled();
+      expect(screen.getByLabelText('Inizio (facoltativo)')).toBeDisabled();
+      expect(screen.getByLabelText('Fine (facoltativa)')).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Pubblica' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Ritira' })).toBeEnabled();
+    });
+
+    test('a locked form does not publish even if it is sent (the Enter key, a script)', async () => {
+      await open(ACTIVE);
+
+      fireEvent.submit(screen.getByRole('button', { name: 'Pubblica' }).closest('form'));
+
+      expect(adminService.publishAnnouncement).not.toHaveBeenCalled();
+    });
+
+    test('a locked field cannot be typed in', async () => {
+      await open(ACTIVE);
+
+      write("Testo dell'avviso", 'cambiato');
+
+      expect(testo()).toHaveValue('Alle 22 manutenzione');
+    });
+
+    test('the window of the announcement is shown in the locked fields', async () => {
+      const inizio = new Date(2026, 11, 1, 10, 0).toISOString();
+      const fine = new Date(2026, 11, 1, 22, 30).toISOString();
+      await open(con({ stato: 'in_corso', startsAt: inizio, endsAt: fine }));
+
+      expect(screen.getByLabelText('Inizio (facoltativo)')).toHaveValue('2026-12-01T10:00');
+      expect(screen.getByLabelText('Fine (facoltativa)')).toHaveValue('2026-12-01T22:30');
+    });
+
+    test('an announcement that starts later is locked too, and the line says it is scheduled', async () => {
+      const inizio = new Date(2030, 0, 15, 9, 0).toISOString();
+      await open(con({ inCorso: false, stato: 'programmato', startsAt: inizio }));
+
+      expect(testo()).toHaveValue('Alle 22 manutenzione');
+      expect(testo()).toHaveAttribute('readonly');
+      expect(screen.getByText(/Avviso programmato/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Pubblica' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Ritira' })).toBeEnabled();
+    });
+
+    test('with none (or one that has expired) the field is empty and editable; Pubblica is on and Ritira is off', async () => {
+      for (const notices of [OFF, con({ inCorso: false, stato: 'scaduto', endsAt: '2026-11-20T10:30:00.000Z' })]) {
+        const view = await open(notices);
+
+        expect(testo()).toHaveValue('');
+        expect(testo()).not.toHaveAttribute('readonly');
+        expect(screen.getByLabelText('Informativo')).toBeEnabled();
+        expect(screen.getByLabelText('Inizio (facoltativo)')).toBeEnabled();
+        expect(screen.getByRole('button', { name: 'Pubblica' })).toBeEnabled();
+        expect(screen.getByRole('button', { name: 'Ritira' })).toBeDisabled();
+        view.unmount();
+      }
+    });
+
+    test('after publishing the form shows the announcement, locked', async () => {
+      await open();
+      adminService.publishAnnouncement.mockResolvedValue({ ...ACTIVE, maintenance: OFF.maintenance });
+      write("Testo dell'avviso", 'Alle 22 manutenzione');
+      fireEvent.click(screen.getByRole('button', { name: 'Pubblica' }));
+
+      await waitFor(() => expect(testo()).toHaveAttribute('readonly'));
+
+      expect(testo()).toHaveValue('Alle 22 manutenzione');
+      expect(screen.getByRole('button', { name: 'Pubblica' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Ritira' })).toBeEnabled();
+    });
+
+    test('after withdrawing the field is empty and editable again', async () => {
+      await open(ACTIVE);
+      adminService.withdrawAnnouncement.mockResolvedValue({
+        announcement: { ...ACTIVE.announcement, id: null, active: false, inCorso: false, stato: 'nessuno', message: '' },
+        maintenance: ACTIVE.maintenance,
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Ritira' }));
+
+      await waitFor(() => expect(testo()).not.toHaveAttribute('readonly'));
+      expect(testo()).toHaveValue('');
+      expect(screen.getByRole('button', { name: 'Pubblica' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Ritira' })).toBeDisabled();
+    });
+  });
+
   test('the counter follows what is written and the field stops at 280 characters', async () => {
     await open();
 
@@ -113,7 +209,7 @@ describe('AdminScreen: the Avvisi tab', () => {
 
     await waitFor(() => expect(adminService.publishAnnouncement).toHaveBeenCalledTimes(1));
     expect(adminService.publishAnnouncement).toHaveBeenCalledWith({ message: 'Alle 22 manutenzione', severity: 'importante', startsAt: undefined, endsAt: undefined });
-    expect(await screen.findByText(/Avviso attivo \(versione 2\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/Avviso attivo: «Alle 22 manutenzione»/)).toBeInTheDocument();
   });
 
   test('the start and the end are sent as dates', async () => {
@@ -157,7 +253,10 @@ describe('AdminScreen: the Avvisi tab', () => {
 
   test('withdrawing asks the server and shows that there is none', async () => {
     await open(ACTIVE);
-    adminService.withdrawAnnouncement.mockResolvedValue({ announcement: { ...ACTIVE.announcement, active: false, inCorso: false }, maintenance: ACTIVE.maintenance });
+    adminService.withdrawAnnouncement.mockResolvedValue({
+      announcement: { ...ACTIVE.announcement, id: null, active: false, inCorso: false, stato: 'nessuno', message: '' },
+      maintenance: ACTIVE.maintenance,
+    });
 
     fireEvent.click(screen.getByRole('button', { name: 'Ritira' }));
 

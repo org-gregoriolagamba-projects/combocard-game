@@ -1,4 +1,18 @@
-import { annoValido, DATA_MIN, DATA_MAX, DATAORA_MIN, DATAORA_MAX } from '../../utils/dataCampo';
+import { annoValido, isoALocale, DATA_MIN, DATA_MAX, DATAORA_MIN, DATAORA_MAX } from '../../utils/dataCampo';
+
+describe('isoALocale: the value that a date-time field shows, from a date of the server', () => {
+  test('is the local date and time, to the minute, as the field wants it', () => {
+    const date = new Date(2026, 11, 1, 10, 5, 30);
+
+    expect(isoALocale(date.toISOString())).toBe('2026-12-01T10:05');
+  });
+
+  test('no date gives an empty field', () => {
+    expect(isoALocale(null)).toBe('');
+    expect(isoALocale(undefined)).toBe('');
+    expect(isoALocale('')).toBe('');
+  });
+});
 
 describe('annoValido: a date written by keyboard counts only when the year is complete', () => {
   test('the values a date field gives while the year is being typed do not count', () => {

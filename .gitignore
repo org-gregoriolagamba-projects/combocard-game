@@ -148,3 +148,6 @@ vite.config.ts.timestamp-*
 
 # Preview of the e-mail of the service (npm run mail:preview)
 backend/mail-preview/
+
+# Timbro della verifica prima di push e PR (locale, per checkout)
+.claude/.verifica-ok

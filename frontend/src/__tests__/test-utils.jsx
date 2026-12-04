@@ -12,6 +12,7 @@ import gameReducer from '../store/slices/gameSlice';
 import uiReducer from '../store/slices/uiSlice';
 import settingsReducer from '../store/slices/settingsSlice';
 import noticeReducer from '../store/slices/noticeSlice';
+import rigiocaReducer from '../store/slices/rigiocaSlice';
 
 /**
  * Create a test store with optional preloaded state
@@ -24,6 +25,7 @@ export function createTestStore(preloadedState = {}) {
       ui: uiReducer,
       settings: settingsReducer,
       notices: noticeReducer,
+      rigioca: rigiocaReducer,
     },
     preloadedState,
   });

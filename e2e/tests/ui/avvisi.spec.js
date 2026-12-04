@@ -145,9 +145,21 @@ test.describe('Notices on screen @notices', () => {
     await page.getByLabel("Testo dell'avviso").fill('Prova dalla scheda');
     await page.getByRole('button', { name: 'Pubblica' }).click();
 
-    await expect(page.getByText(/Avviso attivo \(versione \d+\)/)).toBeVisible();
+    await expect(page.getByText('Avviso attivo: «Prova dalla scheda»')).toBeVisible();
+    // The announcement is in the field, which cannot be changed: Pubblica is off and Ritira is on
+    await expect(page.getByLabel("Testo dell'avviso")).toHaveValue('Prova dalla scheda');
+    await expect(page.getByLabel("Testo dell'avviso")).not.toBeEditable();
+    await expect(page.getByRole('button', { name: 'Pubblica' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Ritira' })).toBeEnabled();
+
     await page.getByRole('button', { name: 'Ritira' }).click();
+
     await expect(page.getByText('Nessun avviso attivo')).toBeVisible();
+    // With none the field is empty and free, Pubblica is on and Ritira is off
+    await expect(page.getByLabel("Testo dell'avviso")).toHaveValue('');
+    await expect(page.getByLabel("Testo dell'avviso")).toBeEditable();
+    await expect(page.getByRole('button', { name: 'Pubblica' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Ritira' })).toBeDisabled();
   });
 
   test.describe('dates written by keyboard on a desktop', () => {

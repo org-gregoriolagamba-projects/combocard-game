@@ -34,37 +34,51 @@ export async function loadNotices(store, gameState) {
 }
 
 /**
- * Whether an announcement is shown to the players at a moment: it is active (not withdrawn) and the moment is inside
- * its window. The stored `active` flag does not follow the clock, so a window that has ended still has it.
+ * Where an announcement is at a moment. The stored `active` flag does not follow the clock (a window that has ended
+ * still has it), so the state is worked out from the flag and the dates:
+ * - `nessuno`: there is none, or it was withdrawn
+ * - `programmato`: published, and its start is still to come
+ * - `in_corso`: the players see it now
+ * - `scaduto`: its end has passed
+ * @param {Object|null} a - The announcement as it is stored
+ * @param {Date} [now] - The moment to look at
+ * @returns {"nessuno"|"programmato"|"in_corso"|"scaduto"} The state
+ */
+export function announcementStato(a, now = new Date()) {
+  if (!a?.active) {
+    return "nessuno";
+  }
+  if (a.startsAt && now < new Date(a.startsAt)) {
+    return "programmato";
+  }
+  if (a.endsAt && now >= new Date(a.endsAt)) {
+    return "scaduto";
+  }
+  return "in_corso";
+}
+
+/**
+ * Whether an announcement is shown to the players at a moment
  * @param {Object|null} a - The announcement as it is stored
  * @param {Date} [now] - The moment to look at
  * @returns {boolean} True if the players see it
  */
 export function announcementInCorso(a, now = new Date()) {
-  if (!a?.active) {
-    return false;
-  }
-  if (a.startsAt && now < new Date(a.startsAt)) {
-    return false;
-  }
-  if (a.endsAt && now >= new Date(a.endsAt)) {
-    return false;
-  }
-  return true;
+  return announcementStato(a, now) === "in_corso";
 }
 
 /**
  * The announcement the players see now
  * @param {Object} gameState - Global game state
  * @param {Date} [now] - The moment to look at
- * @returns {Object|null} { version, message, severity, startsAt, endsAt }, or null when there is none
+ * @returns {Object|null} { id, message, severity, startsAt, endsAt }, or null when there is none
  */
 export function visibleAnnouncement(gameState, now = new Date()) {
   const a = gameState.announcement;
   if (!announcementInCorso(a, now)) {
     return null;
   }
-  return { version: a.version, message: a.message, severity: a.severity, startsAt: a.startsAt, endsAt: a.endsAt };
+  return { id: a.id, message: a.message, severity: a.severity, startsAt: a.startsAt, endsAt: a.endsAt };
 }
 
 /**

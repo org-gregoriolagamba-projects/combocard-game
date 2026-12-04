@@ -78,6 +78,13 @@ export default defineConfig({
     mockReset: true,
     css: false,
     include: ['src/**/*.{test,spec}.{js,jsx}'],
-    coverage: { provider: 'v8', include: ['src/**/*.{js,jsx}'], reporter: ['text', 'lcov'] },
+    // Il cricchetto: la copertura globale non può scendere sotto i valori misurati il 2026-12-03 (91,6% istruzioni,
+    // 88,8% rami, 90,1% funzioni, 91,6% righe). Il 100% si chiede su ciò che si modifica (.claude/skills/verifica-prima-della-pr).
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{js,jsx}'],
+      reporter: ['text', 'lcov'],
+      thresholds: { statements: 91, branches: 88, functions: 90, lines: 91 },
+    },
   },
 });

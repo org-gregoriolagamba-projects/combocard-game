@@ -10,6 +10,8 @@ import { createMemoryStore } from '../../src/db/store.js';
 import {
   loadNotices,
   visibleAnnouncement,
+  announcementStato,
+  announcementInCorso,
   visibleMaintenance,
   statusView,
   publishAnnouncement,
@@ -49,11 +51,44 @@ describe('notices service', () => {
     errorSpy.mockRestore();
   });
 
+  describe('the state of an announcement', () => {
+    const a = (extra) => ({ id: 1, active: true, startsAt: null, endsAt: null, ...extra });
+    const T = (iso) => new Date(iso);
+
+    test('nessuno: there is none, or it was withdrawn', () => {
+      expect(announcementStato(null)).toBe('nessuno');
+      expect(announcementStato(a({ active: false }))).toBe('nessuno');
+    });
+
+    test('programmato before the start, in_corso inside the window, scaduto from the end on (the end is the first moment it is over)', () => {
+      const w = a({ startsAt: '2026-12-01T10:00:00.000Z', endsAt: '2026-12-01T12:00:00.000Z' });
+
+      expect(announcementStato(w, T('2026-12-01T09:59:59Z'))).toBe('programmato');
+      expect(announcementStato(w, T('2026-12-01T10:00:00Z'))).toBe('in_corso');
+      expect(announcementStato(w, T('2026-12-01T11:59:59Z'))).toBe('in_corso');
+      expect(announcementStato(w, T('2026-12-01T12:00:00Z'))).toBe('scaduto');
+    });
+
+    test('without a window it is in_corso; with only a start or only an end the other side is open', () => {
+      expect(announcementStato(a())).toBe('in_corso');
+      expect(announcementStato(a({ startsAt: '2000-01-01T00:00:00.000Z' }))).toBe('in_corso');
+      expect(announcementStato(a({ endsAt: '2999-01-01T00:00:00.000Z' }))).toBe('in_corso');
+    });
+
+    test('announcementInCorso is true only for in_corso, and looks at the clock when no moment is given', () => {
+      expect(announcementInCorso(a())).toBe(true);
+      expect(announcementInCorso(a({ endsAt: '2000-01-01T00:00:00.000Z' }))).toBe(false);
+      expect(announcementInCorso(a({ startsAt: '2999-01-01T00:00:00.000Z' }))).toBe(false);
+      expect(announcementInCorso(null)).toBe(false);
+    });
+  });
+
   describe('what is visible', () => {
-    const state = (extra) => ({ announcement: { version: 3, active: true, message: 'm', severity: 'info', startsAt: null, endsAt: null, ...extra } });
+    const state = (extra) => ({ announcement: { id: 3, active: true, message: 'm', severity: 'info', startsAt: null, endsAt: null, ...extra } });
 
     test('an announcement without a window is visible; the view has the fields the players need', () => {
-      expect(visibleAnnouncement(state())).toEqual({ version: 3, message: 'm', severity: 'info', startsAt: null, endsAt: null });
+      expect(visibleAnnouncement(state())).toEqual({ id: 3, message: 'm', severity: 'info', startsAt: null, endsAt: null });
+      expect(visibleAnnouncement(state())).not.toHaveProperty('version');
     });
 
     test('not before its start, not from its end, not when it is not active', () => {
@@ -81,10 +116,10 @@ describe('notices service', () => {
     test('publishing updates the state, tells everybody with the visible announcement and leaves the audit', async () => {
       const published = await publishAnnouncement(store, gameState, io, { message: 'Alle 22 manutenzione', severity: 'importante' }, admin);
 
-      expect(published).toMatchObject({ version: 1, active: true });
-      expect(gameState.announcement.version).toBe(1);
+      expect(published).toMatchObject({ id: expect.any(Number), active: true });
+      expect(gameState.announcement.id).toBe(published.id);
       expect(events('avviso')).toEqual([
-        { announcement: { version: 1, message: 'Alle 22 manutenzione', severity: 'importante', startsAt: null, endsAt: null } },
+        { announcement: { id: published.id, message: 'Alle 22 manutenzione', severity: 'importante', startsAt: null, endsAt: null } },
       ]);
       expect((await store.listAuditEvents()).map((e) => e.action)).toEqual(['announcement_published']);
     });
@@ -111,7 +146,7 @@ describe('notices service', () => {
       await expect(publishAnnouncement(store, gameState, io, { message: 'a', severity: 'info' }, admin))
         .rejects.toMatchObject({ statusCode: 503 });
 
-      expect(gameState.announcement.version).toBe(0);
+      expect(gameState.announcement.id).toBeNull();
       expect(emitted).toEqual([]);
     });
 
@@ -194,12 +229,12 @@ describe('notices service', () => {
 
       jest.advanceTimersByTime(HOUR);
 
-      expect(events('avviso').at(-1)).toMatchObject({ announcement: { version: 1, message: 'a' } });
+      expect(events('avviso').at(-1)).toMatchObject({ announcement: { id: expect.any(Number), message: 'a' } });
     });
 
     test('an announcement that ends in an hour is told when it ends: there is none any more', async () => {
       await publishAnnouncement(store, gameState, io, { message: 'a', severity: 'info', endsAt: '2026-12-01T11:00:00.000Z' }, admin);
-      expect(events('avviso').at(-1)).toMatchObject({ announcement: { version: 1 } });
+      expect(events('avviso').at(-1)).toMatchObject({ announcement: { id: expect.any(Number) } });
 
       jest.advanceTimersByTime(HOUR);
 
@@ -216,7 +251,7 @@ describe('notices service', () => {
       expect(jest.getTimerCount()).toBe(1);
 
       jest.advanceTimersByTime(40 * 24 * HOUR);
-      expect(events('avviso').at(-1)).toMatchObject({ announcement: { version: 1 } });
+      expect(events('avviso').at(-1)).toMatchObject({ announcement: { id: expect.any(Number) } });
     });
 
     test('nothing is armed without a future edge, and a new call replaces the old timer', async () => {

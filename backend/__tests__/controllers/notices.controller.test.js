@@ -55,7 +55,8 @@ describe('notices controllers', () => {
 
     const res = await call(getNotices);
 
-    expect(res.data.announcement).toMatchObject({ version: 1, active: true, message: 'Ciao', updatedBy: 'p9' });
+    expect(res.data.announcement).toMatchObject({ id: expect.any(Number), active: true, message: 'Ciao', updatedBy: 'p9' });
+    expect(res.data.announcement).not.toHaveProperty('version');
     expect(res.data.maintenance).toMatchObject({ active: false, message: '' });
   });
 
@@ -75,6 +76,31 @@ describe('notices controllers', () => {
       expect((await call(getNotices)).data.announcement).toMatchObject({ active: true, inCorso: false });
     });
 
+    test('stato says where the announcement is: nessuno, programmato, in_corso or scaduto (what the admin screen locks or frees)', async () => {
+      jest.useFakeTimers({ now: new Date('2026-12-01T09:00:00Z'), doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+      expect((await call(getNotices)).data.announcement).toMatchObject({ stato: 'nessuno', inCorso: false });
+
+      await call(publishAnnouncement, {
+        body: { message: 'Alle 22 manutenzione', severity: 'info', startsAt: new Date('2026-12-01T10:00:00Z'), endsAt: new Date('2026-12-01T12:00:00Z') },
+      });
+      expect((await call(getNotices)).data.announcement).toMatchObject({ stato: 'programmato', inCorso: false, active: true });
+      jest.setSystemTime(new Date('2026-12-01T11:00:00Z'));
+      expect((await call(getNotices)).data.announcement).toMatchObject({ stato: 'in_corso', inCorso: true });
+      jest.setSystemTime(new Date('2026-12-01T12:00:01Z'));
+      expect((await call(getNotices)).data.announcement).toMatchObject({ stato: 'scaduto', inCorso: false, active: true });
+
+      await call(withdrawAnnouncement);
+      expect((await call(getNotices)).data.announcement).toMatchObject({ stato: 'nessuno', active: false });
+    });
+
+    test('an announcement with no window is in_corso at once, and the answers of publishing and withdrawing carry the stato', async () => {
+      const published = await call(publishAnnouncement, { body: { message: 'Ciao', severity: 'info' } });
+      expect(published.data.announcement.stato).toBe('in_corso');
+
+      const withdrawn = await call(withdrawAnnouncement);
+      expect(withdrawn.data.announcement.stato).toBe('nessuno');
+    });
+
     test('the answers of publishing and withdrawing carry it too', async () => {
       const published = await call(publishAnnouncement, { body: { message: 'Ciao', severity: 'info' } });
       expect(published.data.announcement.inCorso).toBe(true);
@@ -90,7 +116,7 @@ describe('notices controllers', () => {
     });
 
     expect(res.data.announcement).toMatchObject({
-      version: 1, severity: 'importante', startsAt: '2026-12-01T10:00:00.000Z', endsAt: '2026-12-01T12:00:00.000Z',
+      id: expect.any(Number), severity: 'importante', startsAt: '2026-12-01T10:00:00.000Z', endsAt: '2026-12-01T12:00:00.000Z',
     });
     const [audit] = await store.listAuditEvents();
     expect(audit).toMatchObject({ action: 'announcement_published', actorId: 'p9' });
@@ -115,7 +141,7 @@ describe('notices controllers', () => {
 
     const res = await call(withdrawAnnouncement);
 
-    expect(res.data.announcement).toMatchObject({ version: 1, active: false });
+    expect(res.data.announcement).toMatchObject({ id: null, active: false, inCorso: false });
     expect(emitted.at(-1)).toEqual({ event: 'avviso', data: { announcement: null } });
   });
 

@@ -30,6 +30,13 @@ router.use(requireAuth);
 router.get("/lobby", gameController.getLobby);
 
 /**
+ * @route   GET /api/games/rematch-invites
+ * @desc    The invitations to a rematch (Rigioca) that the player has now
+ * @access  Authenticated
+ */
+router.get("/rematch-invites", gameController.getRematchInvites);
+
+/**
  * @route   POST /api/games
  * @desc    Create a new game
  * @access  Authenticated
@@ -56,6 +63,13 @@ router.post("/join-by-code", ...joinCodeLimiters, validate(joinByCodeSchema), ga
  * @access  Authenticated
  */
 router.post("/:gameId/join", gameController.joinGame);
+
+/**
+ * @route   POST /api/games/:gameId/rematch
+ * @desc    Rigioca: a new game, by invitation, with the same players and rules, from a finished game
+ * @access  Authenticated, one who stayed until the end
+ */
+router.post("/:gameId/rematch", gameController.rematchGame);
 
 /**
  * @route   POST /api/games/:gameId/start

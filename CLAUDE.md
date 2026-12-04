@@ -34,6 +34,14 @@ Ogni route che riceve un corpo lo valida con uno schema di `backend/src/validati
 
 I crediti sono moneta di gioco senza valore reale: non si vendono, non si convertono in denaro o beni, non si rimborsano in denaro e nessun premio ha valore reale. Non aggiungere pagamenti, prelievi, premi reali né simboli o parole di denaro (€, euro). Un test (`backend/__tests__/rules/credits-rule.test.js`) lo controlla: se fallisce, leggi la pagina prima di cambiarlo. Dettagli in `docs/CREDITI_DI_GIOCO.md`.
 
+## Verifica prima di push e PR
+
+Prima di ogni `git push` e di ogni PR (anche per modifiche piccole, anche per la PR di release) esegui la skill
+`verifica-prima-della-pr`: `bash .claude/skills/verifica-prima-della-pr/scripts/verifica.sh`. Controlla, sullo stato che
+pubblichi, che lint, documenti, test del backend (**con i test PostgreSQL attivi**), frontend ed e2e passino e che le
+righe e i rami modificati siano coperti al 100%. Un hook blocca push e PR senza il timbro di quella verifica. Se un test
+non si può eseguire in locale, non pubblicare: dillo prima. Nella PR scrivi i numeri veri e ciò che non hai provato.
+
 ## Requisiti
 
 - Node.js 20.19 o superiore.

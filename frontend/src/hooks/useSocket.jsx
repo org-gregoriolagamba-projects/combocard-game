@@ -23,6 +23,7 @@ import { setScreen, addToast, setVittoriaRecente, setConnessione } from "../stor
 import { updateCredits, clearPlayer } from "../store/slices/playerSlice";
 import { setAccessToken } from "../services/api";
 import { fetchStatus, setAnnouncement, setMaintenance } from "../store/slices/noticeSlice";
+import { fetchInviti, invitoRicevuto, invitoScaduto } from "../store/slices/rigiocaSlice";
 import { suona, setPartitaConSuoni } from "../services/soundService";
 import { useRitornoInPrimoPiano } from "./useRitornoInPrimoPiano";
 
@@ -77,8 +78,9 @@ export function useSocket() {
       if (currentGameId) {
         socketService.joinGame(currentGameId);
       }
-      // What was published while the socket was down is read again
+      // What was published while the socket was down is read again, and the invitations to play again too
       dispatch(fetchStatus());
+      dispatch(fetchInviti());
     };
     socket.on("connect", handleConnect);
 
@@ -97,10 +99,18 @@ export function useSocket() {
     socket.on("avviso", handleAvviso);
     socket.on("manutenzione", handleManutenzione);
 
+    // Rigioca: somebody proposed to play again (told to each player who stayed until the end), or the invitation ended
+    const handleRigiocaProposta = (payload) => dispatch(invitoRicevuto(payload));
+    const handleRigiocaScaduta = (payload) => dispatch(invitoScaduto(payload));
+    socket.on("rigiocaProposta", handleRigiocaProposta);
+    socket.on("rigiocaScaduta", handleRigiocaScaduta);
+
     return () => {
       socket.off("connect", handleConnect);
       socket.off("avviso", handleAvviso);
       socket.off("manutenzione", handleManutenzione);
+      socket.off("rigiocaProposta", handleRigiocaProposta);
+      socket.off("rigiocaScaduta", handleRigiocaScaduta);
     };
   }, [playerId, mustChangePassword, currentGameId, dispatch]);
 

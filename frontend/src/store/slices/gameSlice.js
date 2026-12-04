@@ -32,6 +32,18 @@ export const createGame = createAsyncThunk(
   }
 );
 
+// Rigioca: a new game, by invitation, from a finished one. A refusal keeps the status, because a 409 (somebody asked before) is not an error to show alone
+export const startRematch = createAsyncThunk(
+  "game/rematch",
+  async ({ gameId }, { rejectWithValue }) => {
+    try {
+      return await gameService.rematchGame(gameId);
+    } catch (error) {
+      return rejectWithValue({ message: error.message, status: error.status });
+    }
+  }
+);
+
 export const joinGame = createAsyncThunk(
   "game/join",
   async ({ gameId }, { rejectWithValue }) => {
@@ -254,6 +266,11 @@ const gameSlice = createSlice({
       .addCase(createGame.rejected, (state, action) => {
         state.isLoading = false;
         state.error = action.payload;
+      })
+      // Rigioca: the player is in the new game, as after creating one
+      .addCase(startRematch.fulfilled, (state, action) => {
+        state.currentGameId = action.payload.gameId;
+        state.game = conRicevuto(action.payload.game);
       })
       // Join game
       .addCase(joinGame.pending, (state) => {

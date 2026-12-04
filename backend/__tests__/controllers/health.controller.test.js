@@ -88,7 +88,7 @@ describe('maintenance in the health check and the public status', () => {
   test('the public status is the one of the game state, and nothing about the players', () => {
     const state = {
       ...maintenanceOn,
-      announcement: { version: 2, active: true, message: 'Ciao', severity: 'info', startsAt: null, endsAt: null, updatedBy: 'p9' },
+      announcement: { id: 2, active: true, message: 'Ciao', severity: 'info', startsAt: null, endsAt: null, updatedBy: 'p9' },
       players: { p1: { name: 'Anna' } },
     };
 
@@ -96,7 +96,7 @@ describe('maintenance in the health check and the public status', () => {
 
     expect(status).toEqual({
       maintenance: { active: true, message: 'Torno alle 22', endsAt: null },
-      announcement: { version: 2, message: 'Ciao', severity: 'info', startsAt: null, endsAt: null },
+      announcement: { id: 2, message: 'Ciao', severity: 'info', startsAt: null, endsAt: null },
     });
     expect(JSON.stringify(status)).not.toMatch(/Anna|p9|updatedBy/);
   });

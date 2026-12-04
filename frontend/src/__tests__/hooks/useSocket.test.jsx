@@ -322,7 +322,7 @@ describe('the events of the draws by turns', () => {
 });
 
 describe('the events of the notices', () => {
-  const announcement = { version: 2, message: 'Alle 22 manutenzione', severity: 'importante', startsAt: null, endsAt: null };
+  const announcement = { id: 2, message: 'Alle 22 manutenzione', severity: 'importante', startsAt: null, endsAt: null };
 
   beforeEach(() => {
     statusService.getStatus.mockResolvedValue({ announcement: null, maintenance: null });
@@ -365,6 +365,60 @@ describe('the events of the notices', () => {
     emit('connect');
 
     expect(statusService.getStatus).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the events of Rigioca', () => {
+  beforeEach(() => {
+    statusService.getStatus.mockResolvedValue({ announcement: null, maintenance: null });
+    gameService.getRematchInvites.mockResolvedValue([]);
+  });
+
+  test('rigiocaProposta keeps the invitation and tells the player who proposed it', () => {
+    const { store, emit } = arrange();
+
+    emit('rigiocaProposta', { gameId: 'g2', daGameId: 'g1', creatore: 'Anna', requiredCredits: 150, maxPlayers: 4, scadenzaIn: 600000 });
+
+    expect(store.getState().rigioca.inviti).toMatchObject([{ gameId: 'g2', daGameId: 'g1', creatore: 'Anna', requiredCredits: 150 }]);
+    expect(store.getState().ui.toasts.map((t) => t.message)).toContain('Anna propone di rigiocare');
+  });
+
+  test('rigiocaScaduta takes the invitation away and says it ended, only if it was known', () => {
+    const { store, emit } = arrange();
+    emit('rigiocaProposta', { gameId: 'g2', daGameId: 'g1', creatore: 'Anna', requiredCredits: 150, maxPlayers: 4, scadenzaIn: 600000 });
+
+    emit('rigiocaScaduta', { gameId: 'g2' });
+
+    expect(store.getState().rigioca.inviti).toEqual([]);
+    expect(store.getState().ui.toasts.map((t) => t.message)).toContain("L'invito a rigiocare è scaduto");
+  });
+
+  test('rigiocaScaduta for an invitation that is not known says nothing', () => {
+    const { store, emit } = arrange();
+
+    emit('rigiocaScaduta', { gameId: 'sconosciuta' });
+
+    expect(store.getState().ui.toasts).toHaveLength(0);
+  });
+
+  test('a message without the data is ignored', () => {
+    const { store, emit } = arrange();
+
+    emit('rigiocaProposta', undefined);
+    emit('rigiocaProposta', {});
+    emit('rigiocaScaduta', undefined);
+
+    expect(store.getState().rigioca.inviti).toEqual([]);
+    expect(store.getState().ui.toasts).toHaveLength(0);
+  });
+
+  test('every time the socket connects the invitations are read again (those that arrived while it was down)', () => {
+    const { emit } = arrange();
+    gameService.getRematchInvites.mockClear();
+
+    emit('connect');
+
+    expect(gameService.getRematchInvites).toHaveBeenCalledTimes(1);
   });
 });
 
