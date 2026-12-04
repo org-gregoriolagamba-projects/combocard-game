@@ -293,6 +293,31 @@ describe('BarraAzione', () => {
       expect(bottoni.indexOf('Rigioca di prova')).toBeLessThan(bottoni.indexOf('Torna alla Hall'));
     });
 
+    test('with a way to play again the Hall is the quiet button; the gold one is the rematch', () => {
+      render(<BarraAzione {...base} status="finished" onLeave={() => {}} rigioca={<button type="button">Rigioca di prova</button>} />);
+
+      const hall = screen.getByRole('button', { name: 'Torna alla Hall' });
+      expect(hall.className).not.toMatch(/bg-oro/);
+      expect(hall.className).toMatch(/min-h-\[52px\]/);
+      expect(screen.queryByText(/per iniziare una nuova partita/)).not.toBeInTheDocument();
+    });
+
+    test('with nobody to play with the Hall is the gold button, and says why it is the way on', () => {
+      render(<BarraAzione {...base} status="finished" onLeave={() => {}} />);
+
+      expect(screen.getByRole('button', { name: 'Torna alla Hall' }).className).toMatch(/bg-oro/);
+      expect(screen.getByText(/per iniziare una nuova partita/)).toBeInTheDocument();
+    });
+
+    test('shows the summary above the buttons', () => {
+      render(
+        <BarraAzione {...base} status="finished" onLeave={() => {}} riepilogo={<p>Riepilogo di prova</p>} rigioca={<button type="button">Rigioca di prova</button>} />
+      );
+
+      const html = document.body.innerHTML;
+      expect(html.indexOf('Riepilogo di prova')).toBeLessThan(html.indexOf('Rigioca di prova'));
+    });
+
     test('offers the way back to the hall and nothing else', () => {
       const onLeave = vi.fn();
       render(<BarraAzione {...base} status="finished" jollyMode="tris" onLeave={onLeave} />);

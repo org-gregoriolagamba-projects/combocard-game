@@ -25,7 +25,21 @@ describe('RigiocaPulsante: "Rigioca" at the end of a game', () => {
   test('a player of a finished game sees "Rigioca"', () => {
     render(finita());
 
-    expect(screen.getByRole('button', { name: 'Rigioca' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Rigioca con gli stessi' })).toBeEnabled();
+  });
+
+  test('the three ways to go on are the gold button: the main action at the end of a game', () => {
+    const { unmount } = render(finita());
+    expect(screen.getByRole('button', { name: 'Rigioca con gli stessi' }).className).toMatch(/bg-oro/);
+    unmount();
+
+    const proposta = { rigioca: { gameId: 'g2', creatore: { id: 'anna', name: 'Anna' }, scadenza: Date.now() + 600000 } };
+    const altrui = render(finita(proposta));
+    expect(screen.getByRole('button', { name: 'Entra nella nuova partita' }).className).toMatch(/bg-oro/);
+    altrui.unmount();
+
+    render(finita({ rigioca: { gameId: 'g2', creatore: { id: 'bruno', name: 'Bruno' }, scadenza: Date.now() + 600000 } }));
+    expect(screen.getByRole('button', { name: 'Vai alla nuova partita' }).className).toMatch(/bg-oro/);
   });
 
   test('nothing while the game is in progress, for who was not in it, or with nobody to play with', () => {
@@ -46,7 +60,7 @@ describe('RigiocaPulsante: "Rigioca" at the end of a game', () => {
     gameService.rematchGame.mockResolvedValue({ gameId: 'g2', game: { id: 'g2', status: 'waiting', players: [{ id: 'bruno' }] } });
     const { store } = render(finita());
 
-    fireEvent.click(screen.getByRole('button', { name: 'Rigioca' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rigioca con gli stessi' }));
 
     await waitFor(() => expect(store.getState().ui.currentScreen).toBe('lobby'));
     expect(gameService.rematchGame).toHaveBeenCalledWith('g1');
@@ -57,11 +71,11 @@ describe('RigiocaPulsante: "Rigioca" at the end of a game', () => {
   test('while the request is on its way the button is off, so a double tap asks once', async () => {
     gameService.rematchGame.mockResolvedValue({ gameId: 'g2', game: { id: 'g2', status: 'waiting', players: [] } });
     render(finita());
-    const bottone = screen.getByRole('button', { name: 'Rigioca' });
+    const bottone = screen.getByRole('button', { name: 'Rigioca con gli stessi' });
 
     fireEvent.click(bottone);
 
-    expect(screen.getByRole('button', { name: 'Rigioca' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Rigioca con gli stessi' })).toBeDisabled();
     fireEvent.click(bottone);
     await waitFor(() => expect(gameService.rematchGame).toHaveBeenCalledTimes(1));
   });
@@ -69,7 +83,7 @@ describe('RigiocaPulsante: "Rigioca" at the end of a game', () => {
   test('without the credits for the fee it is off and says how many are needed', () => {
     render(finita(), { credits: 100 });
 
-    expect(screen.getByRole('button', { name: 'Rigioca' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Rigioca con gli stessi' })).toBeDisabled();
     expect(screen.getByText(/Servono 150 crediti per rigiocare/)).toBeInTheDocument();
   });
 
@@ -77,10 +91,10 @@ describe('RigiocaPulsante: "Rigioca" at the end of a game', () => {
     gameService.rematchGame.mockRejectedValue(new Error('Sei già in un\'altra partita: lasciala prima'));
     const { store } = render(finita());
 
-    fireEvent.click(screen.getByRole('button', { name: 'Rigioca' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rigioca con gli stessi' }));
 
     await waitFor(() => expect(store.getState().ui.toasts.map((t) => t.message)).toContain('Sei già in un\'altra partita: lasciala prima'));
-    expect(screen.getByRole('button', { name: 'Rigioca' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Rigioca con gli stessi' })).toBeEnabled();
     expect(store.getState().ui.currentScreen).not.toBe('lobby');
   });
 
@@ -90,7 +104,7 @@ describe('RigiocaPulsante: "Rigioca" at the end of a game', () => {
     const game = finita({ rigioca: { gameId: 'g2', creatore: { id: 'anna', name: 'Anna' }, scadenza: Date.now() + 600000 } });
     const { store } = render(game);
 
-    expect(screen.queryByRole('button', { name: 'Rigioca' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Rigioca con gli stessi' })).not.toBeInTheDocument();
     expect(screen.getByText(/Anna ha proposto di rigiocare/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Entra nella nuova partita' }));
 
@@ -124,7 +138,7 @@ describe('RigiocaPulsante: "Rigioca" at the end of a game', () => {
     const inviti = [{ gameId: 'g2', daGameId: 'g1', creatore: 'Carlo', requiredCredits: 150, scade: Date.now() + 600000 }];
     render(finita(), { inviti });
 
-    expect(screen.queryByRole('button', { name: 'Rigioca' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Rigioca con gli stessi' })).not.toBeInTheDocument();
     expect(screen.getByText(/Carlo ha proposto di rigiocare/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Entra nella nuova partita' })).toBeEnabled();
   });
@@ -133,7 +147,7 @@ describe('RigiocaPulsante: "Rigioca" at the end of a game', () => {
     const inviti = [{ gameId: 'g9', daGameId: 'altra', creatore: 'Dario', requiredCredits: 150, scade: Date.now() + 600000 }];
     render(finita(), { inviti });
 
-    expect(screen.getByRole('button', { name: 'Rigioca' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Rigioca con gli stessi' })).toBeInTheDocument();
   });
 
   test('without the credits the player cannot join the proposal either', () => {
@@ -163,7 +177,7 @@ describe('RigiocaPulsante: "Rigioca" at the end of a game', () => {
     gameService.getGame.mockResolvedValue(finita({ rigioca: { gameId: 'g2', creatore: { id: 'anna', name: 'Anna' }, scadenza: Date.now() + 600000 } }));
     const { store } = render(finita());
 
-    fireEvent.click(screen.getByRole('button', { name: 'Rigioca' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rigioca con gli stessi' }));
 
     await waitFor(() => expect(gameService.getGame).toHaveBeenCalledWith('g1'));
     await waitFor(() => expect(store.getState().game.game.rigioca).toMatchObject({ gameId: 'g2' }));
