@@ -38,6 +38,26 @@ describe('HallScreen', () => {
     serve();
   });
 
+  describe('the invitations to play again', () => {
+    const invito = { gameId: 'g2', daGameId: 'g1', creatore: 'Anna', maxPlayers: 4, requiredCredits: 100, scadenzaIn: 600000 };
+
+    test('the hall reads them when it opens and shows them', async () => {
+      gameService.getRematchInvites.mockResolvedValue([invito]);
+      renderWithProviders(<HallScreen />, { preloadedState: state() });
+
+      expect(await screen.findByRole('region', { name: 'Inviti a rigiocare' })).toHaveTextContent('Anna propone di rigiocare');
+      expect(gameService.getRematchInvites).toHaveBeenCalled();
+    });
+
+    test('with none the hall has no panel for them', async () => {
+      gameService.getRematchInvites.mockResolvedValue([]);
+      renderWithProviders(<HallScreen />, { preloadedState: state() });
+      await waitFor(() => expect(gameService.getRematchInvites).toHaveBeenCalled());
+
+      expect(screen.queryByRole('region', { name: 'Inviti a rigiocare' })).not.toBeInTheDocument();
+    });
+  });
+
   describe('the dialog to take credits', () => {
     const openCassa = () => fireEvent.click(screen.getByRole('button', { name: 'Prendi crediti' }));
 

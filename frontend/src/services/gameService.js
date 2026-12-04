@@ -52,6 +52,25 @@ export const joinGame = async (gameId) => {
 };
 
 /**
+ * Rigioca: a new game, by invitation, with the same players and rules, from a finished game
+ * @param {string} gameId - ID of the finished game
+ * @returns {Promise} { gameId, game } of the new game
+ */
+export const rematchGame = async (gameId) => {
+  const response = await api.post(`/games/${gameId}/rematch`);
+  return response.data;
+};
+
+/**
+ * The invitations to a rematch that the player has now
+ * @returns {Promise} [{ gameId, daGameId, creatore, giocatori, maxPlayers, requiredCredits, scadenzaIn }]
+ */
+export const getRematchInvites = async () => {
+  const response = await api.get("/games/rematch-invites");
+  return response.data;
+};
+
+/**
  * Join a game with its short code (AB-123-CD) or with its id
  * @param {string} code - The code
  * @returns {Promise} Join result, with the id of the game

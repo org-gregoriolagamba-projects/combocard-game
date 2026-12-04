@@ -8,14 +8,16 @@ import React, { useState, useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { History, Plus, ShieldCheck } from "lucide-react";
 import { takeCredits, logout } from "../../store/slices/playerSlice";
-import { fetchLobby, createGame, joinGame, joinGameByCode, setGame, clearGame } from "../../store/slices/gameSlice";
+import { fetchLobby, createGame, joinGame, joinGameByCode, clearGame } from "../../store/slices/gameSlice";
+import { fetchInviti } from "../../store/slices/rigiocaSlice";
 import { fetchSettings } from "../../store/slices/settingsSlice";
 import { setScreen, addToast } from "../../store/slices/uiSlice";
-import { gameService } from "../../services";
+import { useEntraInPartita } from "../../hooks/useEntraInPartita";
 import { Modal, Button, Input, Footer } from "../common";
 import Credito from "./Credito";
 import DeleteAccountDialog from "./DeleteAccountDialog";
 import EmailBanner from "./EmailBanner";
+import InvitiRigioca from "./InvitiRigioca";
 import VerificaEmailDialog from "./VerificaEmailDialog";
 import RegoleLink from "./RegoleLink";
 import CambiaEmailDialog from "./CambiaEmailDialog";
@@ -68,6 +70,14 @@ function HallScreen() {
   const [emailDialog, setEmailDialog] = useState(null);
   const hasEmail = useSelector((state) => Boolean(state.player.email));
   const inFlight = useRef(false);
+  // Joins a game and opens its lobby; resolves to an error message, or null when it worked (the hall, the invitations
+  // to play again and the end screen all enter a game this way)
+  const entraInPartita = useEntraInPartita();
+
+  // The invitations to play again that the player has (those that arrive later come by event)
+  useEffect(() => {
+    dispatch(fetchInviti());
+  }, [dispatch]);
 
   // The settings are read when the hall opens, and again when the form opens (an admin may have changed them)
   useEffect(() => {
@@ -186,19 +196,6 @@ function HallScreen() {
     }
   };
 
-  // Joins a game and opens its lobby; resolves to an error message, or null when it worked. `entra` is the join:
-  // by the id of a game of the list, or by the code that a friend gave (the answer names the game)
-  const entraInPartita = async (entra) => {
-    try {
-      const { gameId: targetGameId } = await entra();
-      const gameData = await gameService.getGame(targetGameId);
-      dispatch(setGame(gameData));
-      dispatch(setScreen("lobby"));
-      return null;
-    } catch (error) {
-      return String(error?.message ?? error ?? "Errore nell'unirsi alla partita");
-    }
-  };
 
   const handleUniscitiPartita = async (targetGameId) => {
     const lobby = lobbies.find((l) => l.id === targetGameId);
@@ -239,6 +236,7 @@ function HallScreen() {
     <div className="min-h-[100dvh] tavolo p-4">
       <div className="mx-auto max-w-3xl space-y-4">
         <EmailBanner onOpen={setEmailDialog} />
+        <InvitiRigioca />
         {/* Header and the two ways into a game */}
         <section className="superficie p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">

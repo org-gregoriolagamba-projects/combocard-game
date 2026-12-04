@@ -10,6 +10,7 @@ import gameReducer from "./slices/gameSlice";
 import uiReducer from "./slices/uiSlice";
 import settingsReducer from "./slices/settingsSlice";
 import noticeReducer from "./slices/noticeSlice";
+import rigiocaReducer from "./slices/rigiocaSlice";
 
 export const store = configureStore({
   reducer: {
@@ -18,6 +19,7 @@ export const store = configureStore({
     ui: uiReducer,
     settings: settingsReducer,
     notices: noticeReducer,
+    rigioca: rigiocaReducer,
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({

@@ -404,6 +404,22 @@ describe('GameScreen', () => {
     expect(screen.queryByRole('button', { name: /Estrai Carta/ })).not.toBeInTheDocument();
   });
 
+  test('a finished game offers "Rigioca" to who stayed until the end', () => {
+    const state = stateFor('anna');
+    state.game.game.status = 'finished';
+    state.game.game.requiredCredits = 100;
+    state.player.credits = 500;
+    renderWithProviders(<GameScreen />, { preloadedState: state });
+
+    expect(screen.getAllByRole('button', { name: 'Rigioca' }).length).toBeGreaterThan(0);
+  });
+
+  test('a game in progress does not offer it', () => {
+    renderWithProviders(<GameScreen />, { preloadedState: stateFor('anna') });
+
+    expect(screen.queryByRole('button', { name: 'Rigioca' })).not.toBeInTheDocument();
+  });
+
   describe('last drawn card', () => {
     test('is the real card of the deck, with its value and suit in words', () => {
       const state = stateFor('carlo', { ultimaCartaEstratta: { valore: 'Re', seme: 'Coppe', emoji: '🏆' } });
