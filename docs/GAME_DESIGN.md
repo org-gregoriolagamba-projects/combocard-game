@@ -188,6 +188,15 @@ The real-time connection never gives up by itself, and the player is told in whi
 - **The app comes back in front** (a phone that was locked, another app that was in front, the network that comes back, a page that comes back from the cache of the browser): a socket that is down **connects again at once**, without waiting for the next attempt of the wait; one that is up reads the game and the notices again, because events may have been missed while the phone slept. A lapse shorter than five seconds is not a return, and the signals of one return count once (`useRitornoInPrimoPiano`, `socketService.assicuraConnessione`).
 - **In a game while offline:** the countdown of the turn stops on its last value, dim, with "ultimo dato", and the beeps are silent; "Estrai Carta", the Jolly and its confirmation are off, with "Sei offline: aspetta di ricollegarti". No action is queued: when the connection is back the turn may have passed.
 
+### 4b. Rigioca (the rematch)
+From a game that is **finished**, a player who stayed until the end can press "Rigioca" (`POST /api/games/:gameId/rematch`): a **new game** is created with the same rules and conditions, with the same players invited.
+- **Who:** the first one who asks becomes the **creator** of the new game and is in it at once; the others who stayed until the end (the `players` of the finished game, even if they already went back to the hall) are **invited**. Who left while the game was in progress (`usciti`) is not invited. A game that ended because the others left has nobody to invite: no rematch. The usual rules apply to who asks: not in maintenance, terms accepted, not in another game, credits for the fee.
+- **What is copied:** the fee, the maximum of players, the way of drawing (creator or by turns), the sounds, and the **settings of the finished game** (not what an admin changed afterwards).
+- **By invitation only, always:** the new game is private and never in the public list of the hall; only the invited join it, by id or by code (`invitati`); everybody else is told that the game does not exist. Joining is the confirmation: the **entry fee is charged at the start**, as always, to who is in.
+- **Ten minutes:** the invitation ends after 10 minutes (`scadenzaInvito`): nobody else gets in; if the creator is alone the new game is deleted (and the finished one can have another rematch), otherwise it stays for who joined. The timer is armed again after a restart (`riarmaInviti`).
+- **One rematch for each game:** the finished game keeps `rigioca` (`{ gameId, creatore, scadenza }`, in its view for its players); who asks after gets a `409` with the id, and the screen offers to join it.
+- **The invitations of a player:** `GET /api/games/rematch-invites` (the hall); the events are `rigiocaProposta` (to the personal room of each invited) and `rigiocaScaduta`.
+
 ### 5. Winning and the end
 - Collections are won automatically, as soon as they are complete (see above)
 - The game ends when someone completes the **Combocard Reale**

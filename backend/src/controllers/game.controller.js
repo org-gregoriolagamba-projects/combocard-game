@@ -8,10 +8,13 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { sendSuccess, sendCreated } from "../utils/response.utils.js";
 import { AppError } from "../utils/AppError.js";
 import { findGameByCode, generateGameCode } from "../utils/gameCode.js";
-import { generateId, generaCartella, generaMazzo, shuffleArray } from "../utils/card.utils.js";
+import { generateId, generaMazzo, shuffleArray } from "../utils/card.utils.js";
+import { INVITO_MS, armaScadenzaInvito, invitiDi, puoEntrare } from "../services/rigioca.service.js";
 import {
   activeGameOf,
   autoClaimCollezioni,
+  buildNewGame,
+  newGamePlayer,
   gameViewFor,
   verificaCollezione,
   finishGame,
@@ -120,32 +123,17 @@ export const createGame = asyncHandler(async (req, res) => {
   // The code the players say to each other: different from the one of every game that exists
   const code = generateGameCode(new Set(Object.values(req.gameState.games).map((g) => g.code).filter(Boolean)));
 
-  req.gameState.games[gameId] = {
+  req.gameState.games[gameId] = buildNewGame({
     id: gameId,
     code,
     createdBy: playerId,
-    players: [],
     requiredCredits: credits,
     isPrivate: isPrivate || false,
     soundsEnabled: soundsEnabled ?? true,
-    // Who draws: the creator (classic) or every player in turn
     estrazione: estrazione ?? "creatore",
     maxPlayers: maxPlayers ?? settings.maxPlayers,
-    // The settings the game is played by: a later change of the admin does not reach it
-    settings: { ...settings },
-    status: GAME_STATUS.WAITING,
-    mazzo: [],
-    carteEstratte: [],
-    montepremi: 0,
-    collezioni: {
-      tris: { vinto: false, vincitore: null },
-      sequenza: { vinto: false, vincitore: null },
-      scopa: { vinto: false, vincitore: null },
-      napola: { vinto: false, vincitore: null },
-      combocard_reale: { vinto: false, vincitore: null },
-    },
-    createdAt: new Date().toISOString(),
-  };
+    settings,
+  });
 
   await saveGameSafely(req.store, req.gameState.games[gameId]);
 
@@ -153,6 +141,101 @@ export const createGame = asyncHandler(async (req, res) => {
     gameId,
     game: gameViewFor(req.gameState.games[gameId], playerId),
   }, "Game created successfully");
+});
+
+/**
+ * Rigioca: a new game with the same players and the same rules, from a game that is finished. The one who asks creates
+ * it (private, by invitation) and enters it; the others who stayed until the end are invited. One rematch for each game.
+ * POST /api/games/:gameId/rematch
+ */
+export const rematchGame = asyncHandler(async (req, res) => {
+  const { gameId } = req.params;
+  const { playerId } = req.auth;
+
+  // Finished games are not reloaded into memory after a restart
+  const old = (Object.hasOwn(req.gameState.games, gameId) ? req.gameState.games[gameId] : null)
+    ?? await req.store.findGame(gameId);
+  if (!old) {
+    throw new AppError("Game not found", 404);
+  }
+  if (old.status !== GAME_STATUS.FINISHED) {
+    throw new AppError("The game is not finished", 400);
+  }
+  // Who stayed until the end: who left while it was in progress is in `usciti`, not here
+  if (!old.players.some((p) => p.id === playerId)) {
+    throw new AppError("You were not in this game", 403);
+  }
+  if (old.rigioca) {
+    throw Object.assign(new AppError("A rematch of this game already exists", 409), { gameId: old.rigioca.gameId });
+  }
+
+  const player = req.gameState.players[playerId];
+  if (!player) {
+    throw new AppError("Player not found", 404);
+  }
+  const invitati = old.players.map((p) => p.id).filter((id) => id !== playerId && req.gameState.players[id]);
+  if (invitati.length === 0) {
+    throw new AppError("There is nobody to invite", 409);
+  }
+
+  assertNotInMaintenance(req.gameState, req.auth.role);
+  assertTermsAccepted(player);
+  if (activeGameOf(req.gameState, playerId)) {
+    throw new AppError("You are already in another game", 400);
+  }
+  if (player.credits < old.requiredCredits) {
+    throw new AppError("Insufficient credits", 400);
+  }
+
+  const newId = generateId();
+  const code = generateGameCode(new Set(Object.values(req.gameState.games).map((g) => g.code).filter(Boolean)));
+  const nuova = buildNewGame({
+    id: newId,
+    code,
+    createdBy: playerId,
+    requiredCredits: old.requiredCredits,
+    // Always by invitation: the rematch never shows in the public list of the hall
+    isPrivate: true,
+    soundsEnabled: old.soundsEnabled ?? true,
+    estrazione: old.estrazione ?? "creatore",
+    maxPlayers: old.maxPlayers,
+    // The rules of the finished game, not what the admin may have changed since
+    settings: settingsOfGame(old),
+  });
+  const scadenza = Date.now() + INVITO_MS;
+  Object.assign(nuova, { invitati, rigiocaDa: old.id, scadenzaInvito: scadenza });
+  const gamePlayer = newGamePlayer(player, playerId);
+  nuova.players.push(gamePlayer);
+  player.currentGameId = newId;
+  // Marked before any wait: a second request at the same time finds it and is refused
+  old.rigioca = { gameId: newId, creatore: { id: playerId, name: player.name }, scadenza };
+  req.gameState.games[newId] = nuova;
+
+  await saveGameSafely(req.store, nuova);
+  await saveGameSafely(req.store, old);
+
+  req.io.in(playerRoom(playerId)).socketsJoin(newId);
+  for (const id of invitati) {
+    req.io.to(playerRoom(id)).emit("rigiocaProposta", {
+      gameId: newId,
+      daGameId: old.id,
+      creatore: player.name,
+      requiredCredits: nuova.requiredCredits,
+      maxPlayers: nuova.maxPlayers,
+      scadenzaIn: INVITO_MS,
+    });
+  }
+  armaScadenzaInvito(nuova, { gameState: req.gameState, io: req.io, getStore: () => req.store });
+
+  sendCreated(res, { gameId: newId, game: gameViewFor(nuova, playerId) }, "Rematch created");
+});
+
+/**
+ * The invitations to a rematch that the player has now
+ * GET /api/games/rematch-invites
+ */
+export const getRematchInvites = asyncHandler(async (req, res) => {
+  sendSuccess(res, invitiDi(req.gameState, req.auth.playerId));
 });
 
 /**
@@ -185,7 +268,8 @@ export const joinGame = asyncHandler(async (req, res) => {
   const { playerId } = req.auth;
 
   const game = req.gameState.games[gameId];
-  if (!game) {
+  // A game of a rematch is only for who is invited: for the others it does not exist
+  if (!game || !puoEntrare(game, playerId)) {
     throw new AppError("Game not found", 404);
   }
 
@@ -224,26 +308,7 @@ export const joinGame = asyncHandler(async (req, res) => {
     throw new AppError("Insufficient credits", 400);
   }
 
-  const cartella = generaCartella();
-  const coperte = Array(GAME_DEFAULTS.GRID_SIZE)
-    .fill(null)
-    .map(() => Array(GAME_DEFAULTS.GRID_SIZE).fill(false));
-
-  const gamePlayer = {
-    id: playerId,
-    name: player.name,
-    cartella,
-    coperte,
-    gettoni: 0,
-    gettoniSaldati: 0,
-    collezioni: [],
-    jollyUsato: false,
-    jollyPos: null,
-    jollyUsedFor: null,
-    regoleLette: Boolean(player.regoleAccettateIl),
-    ammonizioni: 0,
-    espulso: false,
-  };
+  const gamePlayer = newGamePlayer(player, playerId);
 
   game.players.push(gamePlayer);
   player.currentGameId = gameId;

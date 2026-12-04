@@ -81,6 +81,9 @@ export function uncovered(lcov, changed) {
   return missing;
 }
 
+// File che i test non misurano per scelta (collectCoverageFrom di jest): l'avvio del server si prova con gli e2e
+const ESCLUSI = ["backend/src/server.js"];
+
 // I sorgenti che contano e il report lcov che li copre: [cartella, file lcov relativo al repository]
 const AREE = [
   ["backend/src/", "backend/coverage/lcov.info"],
@@ -102,7 +105,7 @@ function main() {
   const problems = [];
   let checked = 0;
   for (const [file, lines] of changed) {
-    if (!/\.(js|jsx)$/.test(file) || file.includes("/__tests__/")) continue;
+    if (!/\.(js|jsx)$/.test(file) || file.includes("/__tests__/") || ESCLUSI.includes(file)) continue;
     const area = AREE.find(([folder]) => file.startsWith(folder));
     if (!area) continue;
     const lcovFile = path.join(root, area[1]);

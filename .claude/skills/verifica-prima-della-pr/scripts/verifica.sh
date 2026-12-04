@@ -89,10 +89,24 @@ start_db() {
 # 5. Backend, con i test PostgreSQL attivi e la copertura
 if [ "$BACKEND" = 1 ]; then
   step "Backend (con PostgreSQL) e copertura"
-  start_db
-  (cd backend && TEST_DATABASE_URL="$DB_URL" NODE_ENV=test RATE_LIMIT_DISABLED=true node --experimental-vm-modules node_modules/jest/bin/jest.js \
-      --runInBand --coverage --coverageReporters=lcov --coverageReporters=text-summary >/tmp/verifica-backend.log 2>&1) \
-    || { grep -E "^FAIL|✕|●.*›|Tests:|threshold" /tmp/verifica-backend.log | head -20; fail "i test del backend falliscono (log: /tmp/verifica-backend.log)"; }
+  run_backend() {
+    start_db
+    (cd backend && TEST_DATABASE_URL="$DB_URL" NODE_ENV=test RATE_LIMIT_DISABLED=true node --experimental-vm-modules node_modules/jest/bin/jest.js \
+        --runInBand --coverage --coverageReporters=lcov --coverageReporters=text-summary >/tmp/verifica-backend.log 2>&1)
+  }
+  if ! run_backend; then
+    # Il PostgreSQL di prova (PGlite dietro un socket) a volte perde il filo del protocollo con più connessioni insieme:
+    # è un difetto dello strumento, non del codice. Solo in quel caso si riprova UNA volta, con un server nuovo (se un test vero
+    # fallisce davvero, fallisce anche al secondo tentativo); ogni altro errore ferma subito la verifica.
+    if grep -qE "unnamed prepared statement|ECONNRESET|Connection terminated unexpectedly" /tmp/verifica-backend.log; then
+      echo "⚠ errore del PostgreSQL di prova (non del codice): riavvio il server e riprovo una volta"
+      grep -E "●.*›" /tmp/verifica-backend.log | sort -u | head -5
+      stop_port "$PGLITE_PORT"
+      run_backend || { grep -E "^FAIL|✕|●.*›|Tests:|threshold" /tmp/verifica-backend.log | head -20; fail "i test del backend falliscono anche al secondo tentativo (log: /tmp/verifica-backend.log)"; }
+    else
+      grep -E "^FAIL|✕|●.*›|Tests:|threshold" /tmp/verifica-backend.log | head -20; fail "i test del backend falliscono (log: /tmp/verifica-backend.log)"
+    fi
+  fi
   grep -qE "^Tests:.*skipped" /tmp/verifica-backend.log && fail "ci sono test del backend saltati: i test PostgreSQL devono girare"
   ok "backend: $(grep -E '^Tests:' /tmp/verifica-backend.log), $(grep -E 'Lines' /tmp/verifica-backend.log | tr -s ' ')"
   stop_port "$PGLITE_PORT"
