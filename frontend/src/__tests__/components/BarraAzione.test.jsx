@@ -285,6 +285,14 @@ describe('BarraAzione', () => {
   });
 
   describe('finished game', () => {
+    test('shows what it is given for playing again, before the way back', () => {
+      render(<BarraAzione {...base} status="finished" onLeave={() => {}} rigioca={<button type="button">Rigioca di prova</button>} />);
+
+      const bottoni = screen.getAllByRole('button').map((b) => b.textContent);
+      expect(bottoni.indexOf('Rigioca di prova')).toBeGreaterThanOrEqual(0);
+      expect(bottoni.indexOf('Rigioca di prova')).toBeLessThan(bottoni.indexOf('Torna alla Hall'));
+    });
+
     test('offers the way back to the hall and nothing else', () => {
       const onLeave = vi.fn();
       render(<BarraAzione {...base} status="finished" jollyMode="tris" onLeave={onLeave} />);

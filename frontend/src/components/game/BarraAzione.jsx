@@ -47,6 +47,8 @@ function BarraAzione({
   onConfirmJolly,
   onChangeJollyCard,
   onLeave,
+  // What is offered for playing again, at the end of a game (the button of Rigioca)
+  rigioca = null,
 }) {
   if (status === "finished") {
     return (
@@ -55,6 +57,7 @@ function BarraAzione({
           <p className="titolo text-lg text-testo">Partita terminata</p>
           <p className="text-sm text-testo-2">Torna alla Hall per iniziare una nuova partita</p>
         </div>
+        {rigioca}
         <button
           type="button"
           onClick={onLeave}
