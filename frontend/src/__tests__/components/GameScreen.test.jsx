@@ -411,13 +411,34 @@ describe('GameScreen', () => {
     state.player.credits = 500;
     renderWithProviders(<GameScreen />, { preloadedState: state });
 
-    expect(screen.getAllByRole('button', { name: 'Rigioca' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: 'Rigioca con gli stessi' }).length).toBeGreaterThan(0);
+  });
+
+  test('a finished game shows the summary above the buttons, and the gold one is the rematch', () => {
+    const state = stateFor('anna');
+    state.game.game.status = 'finished';
+    state.game.game.requiredCredits = 100;
+    state.player.credits = 500;
+    renderWithProviders(<GameScreen />, { preloadedState: state });
+
+    expect(screen.getAllByRole('group', { name: 'Riepilogo della partita' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: 'Torna alla Hall' })[0].className).not.toMatch(/bg-oro/);
+  });
+
+  test('a finished game with nobody to play with has no rematch, and the Hall is the gold button', () => {
+    const state = stateFor('anna');
+    state.game.game.status = 'finished';
+    state.game.game.players = [state.game.game.players[0]];
+    renderWithProviders(<GameScreen />, { preloadedState: state });
+
+    expect(screen.queryByRole('button', { name: 'Rigioca con gli stessi' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Torna alla Hall' })[0].className).toMatch(/bg-oro/);
   });
 
   test('a game in progress does not offer it', () => {
     renderWithProviders(<GameScreen />, { preloadedState: stateFor('anna') });
 
-    expect(screen.queryByRole('button', { name: 'Rigioca' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Rigioca con gli stessi' })).not.toBeInTheDocument();
   });
 
   describe('last drawn card', () => {
