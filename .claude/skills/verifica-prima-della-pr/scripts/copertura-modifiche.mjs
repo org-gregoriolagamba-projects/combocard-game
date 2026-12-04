@@ -119,7 +119,7 @@ function main() {
       continue;
     }
     checked += 1;
-    for (const { line, kind } of uncovered(lcov, lines)) problems.push(`${file}:${line} ${kind} non coperta`);
+    for (const { line, kind } of uncovered(lcov, lines)) problems.push(`${file}:${line} ${kind === "riga" ? "riga non coperta" : "ramo non coperto"}`);
   }
 
   if (problems.length > 0) {

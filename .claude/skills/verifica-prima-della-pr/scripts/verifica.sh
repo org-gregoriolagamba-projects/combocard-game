@@ -81,7 +81,7 @@ start_db() {
       || fail "non riesco a installare il PostgreSQL di prova (@electric-sql/pglite): senza, i test PostgreSQL non si possono eseguire qui"
   }
   stop_port "$PGLITE_PORT"
-  (cd "$PGLITE_DIR" && setsid nohup ./node_modules/.bin/pglite-server --port="$PGLITE_PORT" --max-connections=10 >/tmp/verifica-pglite.log 2>&1 &)
+  (cd "$PGLITE_DIR" && setsid nohup ./node_modules/.bin/pglite-server --port="$PGLITE_PORT" --max-connections=50 >/tmp/verifica-pglite.log 2>&1 &)
   for _ in $(seq 1 30); do [ -n "$(port_pid "$PGLITE_PORT")" ] && return 0; sleep 1; done
   fail "il PostgreSQL di prova non parte (vedi /tmp/verifica-pglite.log)"
 }

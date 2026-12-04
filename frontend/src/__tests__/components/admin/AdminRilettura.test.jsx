@@ -9,12 +9,12 @@ import { adminState, anna, carlo, pageOf } from './fixtures';
 vi.mock('../../../services/adminService');
 
 const OFF = {
-  announcement: { id: null, active: false, inCorso: false, message: '', severity: 'info', startsAt: null, endsAt: null, updatedAt: null, updatedBy: null },
+  announcement: { id: null, active: false, inCorso: false, stato: 'nessuno', message: '', severity: 'info', startsAt: null, endsAt: null, updatedAt: null, updatedBy: null },
   maintenance: { active: false, message: '', endsAt: null, updatedAt: null, updatedBy: null },
 };
 const ACTIVE = {
   ...OFF,
-  announcement: { id: 2, active: true, inCorso: true, message: 'Alle 22 manutenzione', severity: 'importante', startsAt: null, endsAt: '2026-11-20T10:30:00.000Z', updatedAt: '2026-11-20T10:30:00.000Z', updatedBy: 'p3' },
+  announcement: { id: 2, active: true, inCorso: true, stato: 'in_corso', message: 'Alle 22 manutenzione', severity: 'importante', startsAt: null, endsAt: '2026-11-20T10:30:00.000Z', updatedAt: '2026-11-20T10:30:00.000Z', updatedBy: 'p3' },
 };
 
 // Only the interval is faked: the promises of the mocked services run as usual
@@ -126,11 +126,15 @@ describe('AdminScreen: the data follows what changes, without a reload', () => {
       expect(await screen.findByText(/Avviso attivo/)).toBeInTheDocument();
 
       // The window has ended: the stored flag is still on (it does not follow the clock), the players see nothing
-      adminService.getNotices.mockResolvedValue({ ...ACTIVE, announcement: { ...ACTIVE.announcement, inCorso: false } });
+      adminService.getNotices.mockResolvedValue({ ...ACTIVE, announcement: { ...ACTIVE.announcement, inCorso: false, stato: 'scaduto' } });
       await passaFinche(adminService.getNotices);
 
       expect(await screen.findByText('Nessun avviso attivo', {}, ATTESA)).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Ritira' })).toBeDisabled();
+      // The field is empty and free again, and Pubblica is on
+      expect(screen.getByLabelText("Testo dell'avviso")).toHaveValue('');
+      expect(screen.getByLabelText("Testo dell'avviso")).not.toHaveAttribute('readonly');
+      expect(screen.getByRole('button', { name: 'Pubblica' })).toBeEnabled();
     });
 
     test('what the admin is writing is not lost by the re-reading', async () => {
