@@ -38,9 +38,12 @@ test.describe('Info e contatti @mobile', () => {
     await expect(dialog.getByRole('link', { name: /British Museum/ })).toHaveAttribute('href', /britishmuseum\.org/);
     await expect(dialog.locator('time')).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}T/);
     await expect(dialog.locator('time')).not.toHaveText('non disponibile');
-    await expect(dialog).toContainText('Gregorio La Gamba');
+    await expect(dialog.getByRole('link', { name: /Gregorio La Gamba/ })).toHaveAttribute('href', 'https://gregoriolagamba.github.io/');
     await expect(dialog.getByRole('link', { name: /LinkedIn/ })).toHaveAttribute('href', 'https://www.linkedin.com/in/gregoriolagamba/');
     await expect(dialog.getByRole('link', { name: /GitHub/ })).toHaveAttribute('target', '_blank');
+    await expect(dialog.getByRole('link', { name: /info@combocard\.it/ })).toHaveAttribute('href', 'mailto:info@combocard.it');
+    await expect(dialog.getByRole('heading', { name: "L'autore" })).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: 'Il gioco' })).toBeVisible();
 
     await dialog.getByRole('button', { name: 'Chiudi' }).click();
     await expect(dialog).toBeHidden();

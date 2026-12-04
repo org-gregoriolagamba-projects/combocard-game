@@ -1,12 +1,14 @@
 /**
  * Contacts shown in the "Info e contatti" dialog
  *
- * The only place to change a name or a link. The email is the general contact of the app; with `null`
+ * The only place to change a name or a link. Two groups: the author (name with the link to the personal blog,
+ * LinkedIn) and the game (repository, email). The email is the general contact of the app; with `null`
  * the dialog does not show it. The contact for the privacy is `emailPrivacy` in legale.js.
  */
 
 export const CONTATTI = {
   autore: "Gregorio La Gamba",
+  blog: "https://gregoriolagamba.github.io/",
   linkedin: "https://www.linkedin.com/in/gregoriolagamba/",
   repository: "https://github.com/org-gregoriolagamba-projects/combocard-game",
   email: "info@combocard.it",
