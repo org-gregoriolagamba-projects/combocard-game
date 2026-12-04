@@ -5,6 +5,7 @@
  */
 
 import { createSlice } from "@reduxjs/toolkit";
+import { startRematch } from "./gameSlice";
 
 const initialState = {
   // Toast notifications
@@ -95,6 +96,14 @@ const uiSlice = createSlice({
     setLoading: (state, action) => {
       state.isLoading = action.payload;
     },
+  },
+  extraReducers: (builder) => {
+    // Rigioca: the new game and its lobby come in the same step. If the game were set first, the end screen (still on
+    // screen) would be drawn with a game that is only waiting (it has no collezioniDistribuzione yet) and would break:
+    // the black screen
+    builder.addCase(startRematch.fulfilled, (state) => {
+      state.currentScreen = "lobby";
+    });
   },
 });
 
