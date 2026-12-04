@@ -44,6 +44,8 @@ import PulsanteSuoni from "./PulsanteSuoni";
 import Coriandoli from "./Coriandoli";
 import BarraAzione from "./BarraAzione";
 import RigiocaPulsante from "./RigiocaPulsante";
+import RiepilogoFine from "./RiepilogoFine";
+import { puoRigiocare } from "../../utils/finePartita.utils";
 import { Modal, Button } from "../common";
 import { carteConJolly, celleVincenti } from "../../utils";
 import { useSegnaliTurno } from "../../hooks/useSegnaliTurno";
@@ -397,7 +399,8 @@ function GameScreen() {
       onConfirmJolly={handleConfermaJolly}
       onChangeJollyCard={() => setJollyCarta(null)}
       onLeave={handleTornaAllaHall}
-      rigioca={<RigiocaPulsante game={game} />}
+      riepilogo={game?.status === "finished" ? <RiepilogoFine game={game} /> : null}
+      rigioca={puoRigiocare(game, playerId) ? <RigiocaPulsante game={game} /> : null}
     />
   );
 

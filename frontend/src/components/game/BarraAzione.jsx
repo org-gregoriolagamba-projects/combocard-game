@@ -47,7 +47,9 @@ function BarraAzione({
   onConfirmJolly,
   onChangeJollyCard,
   onLeave,
-  // What is offered for playing again, at the end of a game (the button of Rigioca)
+  // At the end of a game: what the player got (above the buttons), and what is offered for playing again (the button of
+  // Rigioca, or nothing when there is nobody to play with)
+  riepilogo = null,
   rigioca = null,
 }) {
   if (status === "finished") {
@@ -55,13 +57,19 @@ function BarraAzione({
       <div className="flex flex-col gap-2">
         <div>
           <p className="titolo text-lg text-testo">Partita terminata</p>
-          <p className="text-sm text-testo-2">Torna alla Hall per iniziare una nuova partita</p>
+          {!rigioca && <p className="text-sm text-testo-2">Torna alla Hall per iniziare una nuova partita</p>}
         </div>
+        {riepilogo}
         {rigioca}
+        {/* The gold button is the main action: playing again when there is somebody to play with, else the way back */}
         <button
           type="button"
           onClick={onLeave}
-          className={`${PULSANTE} bg-oro text-inchiostro-900 shadow-md hover:bg-oro-dark`}
+          className={`${PULSANTE} ${
+            rigioca
+              ? "border-2 border-linea-forte bg-notte-700 text-testo hover:bg-notte-600"
+              : "bg-oro text-inchiostro-900 shadow-md hover:bg-oro-dark"
+          }`}
         >
           Torna alla Hall
         </button>
