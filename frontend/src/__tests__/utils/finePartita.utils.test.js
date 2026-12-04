@@ -26,38 +26,39 @@ describe('puoRigiocare', () => {
 });
 
 describe('riepilogoFine', () => {
-  test('names the collections the player obtained, in the order of the game, and the credits obtained', () => {
-    const game = finita({ players: [giocatore('anna'), giocatore('bruno', { gettoni: 150, collezioni: ['scopa', 'tris'] })] });
+  // In the game the `gettoni` of a player are the credits the player has in it: they start from the balance when the game
+  // starts, they are not only the prizes (game.controller.js: gamePlayer.gettoni = player.credits)
+  test('names the collections the player obtained, in the order of the game, and the credits the player has now', () => {
+    const game = finita({ players: [giocatore('anna'), giocatore('bruno', { gettoni: 450, collezioni: ['scopa', 'tris'] })] });
 
-    expect(riepilogoFine(game, 'bruno', 450)).toEqual({
+    expect(riepilogoFine(game, 'bruno')).toEqual({
       ottenute: ['Tris', 'Scopa'],
-      crediti: 150,
       ora: 450,
       reale: null,
     });
   });
 
-  test('a player with no collection has none listed, and the credits that came from the prizes nobody had obtained still count', () => {
-    const game = finita({ players: [giocatore('bruno', { gettoni: 40 }), giocatore('anna')] });
+  test('a player with no collection has none listed, and the credits now are the ones of the game, not a prize', () => {
+    const game = finita({ players: [giocatore('bruno', { gettoni: 470 }), giocatore('anna')] });
 
-    expect(riepilogoFine(game, 'bruno', 300)).toMatchObject({ ottenute: [], crediti: 40, ora: 300 });
+    expect(riepilogoFine(game, 'bruno')).toMatchObject({ ottenute: [], ora: 470 });
   });
 
   test('who completed Combocard Reale: the player, or the names of the others', () => {
     const game = finita({ collezioni: { combocard_reale: { vinto: true, vincitore: ['anna', 'carlo'] } } });
 
-    expect(riepilogoFine(game, 'bruno', 0).reale).toEqual({ io: false, nomi: ['ANNA', 'CARLO'] });
-    expect(riepilogoFine(game, 'anna', 0).reale).toEqual({ io: true, nomi: ['ANNA', 'CARLO'] });
+    expect(riepilogoFine(game, 'bruno').reale).toEqual({ io: false, nomi: ['ANNA', 'CARLO'] });
+    expect(riepilogoFine(game, 'anna').reale).toEqual({ io: true, nomi: ['ANNA', 'CARLO'] });
   });
 
   test('a game nobody closed (the others left) has no Combocard Reale, and a winner who is no longer in the list has no name', () => {
-    expect(riepilogoFine(finita({ collezioni: { combocard_reale: { vinto: false } } }), 'bruno', 0).reale).toBeNull();
-    expect(riepilogoFine(finita({ collezioni: { combocard_reale: { vinto: true, vincitore: ['uscito'] } } }), 'bruno', 0).reale).toBeNull();
+    expect(riepilogoFine(finita({ collezioni: { combocard_reale: { vinto: false } } }), 'bruno').reale).toBeNull();
+    expect(riepilogoFine(finita({ collezioni: { combocard_reale: { vinto: true, vincitore: ['uscito'] } } }), 'bruno').reale).toBeNull();
   });
 
   test('without credits or collections in the data everything counts as none', () => {
     const game = { status: 'finished', players: [{ id: 'bruno', name: 'Bruno' }] };
 
-    expect(riepilogoFine(game, 'bruno', undefined)).toEqual({ ottenute: [], crediti: 0, ora: 0, reale: null });
+    expect(riepilogoFine(game, 'bruno')).toEqual({ ottenute: [], ora: 0, reale: null });
   });
 });
