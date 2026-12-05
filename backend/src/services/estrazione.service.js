@@ -58,20 +58,44 @@ const puoEstrarre = (game, ctx, giocatore) =>
   !giocatore.espulso &&
   (collegato(ctx.io, giocatore.id) || !game.players.some((p) => collegato(ctx.io, p.id)));
 
-/** The next player of the round, or null when nobody can draw */
+/**
+ * The next player, or null when nobody can draw. The round is a shuffled queue of the players who are connected; whoever is away
+ * when their turn comes is skipped (the game does not wait) but is remembered in `saltatiEstrattori`: they are owed that turn, and
+ * the first draw after they are back is theirs (once, however many times they were skipped). So nobody who is in the game and
+ * comes back stays without a turn. A player who leaves or has a red card is not owed.
+ */
 function prossimoEstrattore(game, ctx) {
   let coda = game.codaEstrattori ?? [];
+  const giocatore = (id) => game.players.find((p) => p.id === id);
   const valido = (id) => {
-    const giocatore = game.players.find((p) => p.id === id);
-    return Boolean(giocatore) && puoEstrarre(game, ctx, giocatore);
+    const g = giocatore(id);
+    return Boolean(g) && puoEstrarre(game, ctx, g);
   };
+  const inDebito = (id) => {
+    const g = giocatore(id);
+    return Boolean(g) && !g.espulso;
+  };
+  const saltati = (game.saltatiEstrattori ?? []).filter(inDebito);
+
+  // Who was away at their turn and is back has it now
+  const tornato = saltati.find(valido);
+  if (tornato) {
+    game.saltatiEstrattori = saltati.filter((id) => id !== tornato);
+    game.codaEstrattori = coda.filter((id) => id !== tornato);
+    return tornato;
+  }
 
   for (let giro = 0; giro < 2; giro++) {
     while (coda.length > 0) {
       const id = coda.shift();
       if (valido(id)) {
         game.codaEstrattori = coda;
+        game.saltatiEstrattori = saltati;
         return id;
+      }
+      // Away: skipped, and owed the turn
+      if (inDebito(id) && !saltati.includes(id)) {
+        saltati.push(id);
       }
     }
 
@@ -87,6 +111,7 @@ function prossimoEstrattore(game, ctx) {
   }
 
   game.codaEstrattori = [];
+  game.saltatiEstrattori = saltati;
   return null;
 }
 

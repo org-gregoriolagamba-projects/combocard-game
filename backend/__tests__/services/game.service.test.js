@@ -233,6 +233,7 @@ describe('gameViewFor: the settings of the game', () => {
     expect(view).not.toHaveProperty('mazzo');
     expect(view).not.toHaveProperty('codaEstrattori');
     expect(view).not.toHaveProperty('ultimoEstrattore');
+    expect(gameViewFor(stored({ settings: SETTINGS, saltatiEstrattori: ['p2'] }), 'p1')).not.toHaveProperty('saltatiEstrattori');
     expect(view.players.find((p) => p.id === 'p2')).not.toHaveProperty('cartella');
   });
 });

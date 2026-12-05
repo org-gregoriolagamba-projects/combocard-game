@@ -332,6 +332,90 @@ describe('drawing by turns', () => {
       expect(seen).not.toContain(away.id);
     });
 
+    // The next turn is given right after a draw, so "the one who is next" is read in the queue of the round
+    const prossimo = (game) => game.codaEstrattori[0];
+
+    test('a player who is away at their turn does not lose it: when they are back the next draw is theirs', async () => {
+      const { gameId, game } = await newGame(['Anna', 'Carlo', 'Dora', 'Elia']);
+      await avanza(COOLDOWN);
+      const dormiente = byId(prossimo(game));
+      online.delete(dormiente.id);
+
+      await draw(game.turno.playerId, gameId);
+      // Their slot came and they were away: skipped, and remembered
+      expect(game.turno.playerId).not.toBe(dormiente.id);
+      expect(game.saltatiEstrattori).toEqual([dormiente.id]);
+
+      online.add(dormiente.id);
+      await avanza(COOLDOWN);
+      await draw(game.turno.playerId, gameId);
+
+      expect(game.turno.playerId).toBe(dormiente.id);
+      expect(game.saltatiEstrattori).toEqual([]);
+    });
+
+    test('the turn that was owed is given once, not once for every time the player was skipped', async () => {
+      const { gameId, game } = await newGame(['Anna', 'Carlo', 'Dora']);
+      await avanza(COOLDOWN);
+      const dormiente = byId(prossimo(game));
+      online.delete(dormiente.id);
+
+      // Two rounds go by with the player away: skipped more than once, owed one turn
+      for (let i = 0; i < 5; i++) {
+        await draw(game.turno.playerId, gameId);
+        await avanza(COOLDOWN);
+      }
+      expect(game.saltatiEstrattori).toEqual([dormiente.id]);
+
+      online.add(dormiente.id);
+      await draw(game.turno.playerId, gameId);
+      // The debt is paid with the first turn after they are back, and the player is not drawn twice in a row
+      expect(game.turno.playerId).toBe(dormiente.id);
+      expect(game.saltatiEstrattori).toEqual([]);
+      await avanza(COOLDOWN);
+      await draw(game.turno.playerId, gameId);
+      expect(game.turno.playerId).not.toBe(dormiente.id);
+      expect(game.saltatiEstrattori).toEqual([]);
+    });
+
+    test('whoever is still away does not stop the others, and keeps the debt for when they are back', async () => {
+      const { gameId, game } = await newGame(['Anna', 'Carlo', 'Dora']);
+      await avanza(COOLDOWN);
+      const dormiente = byId(prossimo(game));
+      online.delete(dormiente.id);
+      const seen = [];
+
+      for (let i = 0; i < 6; i++) {
+        await draw(game.turno.playerId, gameId);
+        await avanza(COOLDOWN);
+        seen.push(game.turno.playerId);
+      }
+
+      expect(seen).not.toContain(dormiente.id);
+      expect(game.saltatiEstrattori).toEqual([dormiente.id]);
+    });
+
+    test('a player who leaves, or who has a red card, is not owed a turn', async () => {
+      const { gameId, game } = await newGame(['Anna', 'Carlo', 'Dora', 'Elia']);
+      await avanza(COOLDOWN);
+      const [primo, secondo] = [byId(game.codaEstrattori[0]), byId(game.codaEstrattori[1])];
+      online.delete(primo.id);
+      online.delete(secondo.id);
+      await draw(game.turno.playerId, gameId);
+      expect(game.saltatiEstrattori).toEqual(expect.arrayContaining([primo.id]));
+
+      // One leaves, the other gets the red card: both go away from the debts
+      await call(leaveGame, primo.id, { params: { gameId } });
+      game.players.find((p) => p.id === secondo.id).espulso = true;
+      online.add(secondo.id);
+      await avanza(COOLDOWN);
+      await draw(game.turno.playerId, gameId);
+
+      expect(game.saltatiEstrattori).not.toContain(primo.id);
+      expect(game.saltatiEstrattori).not.toContain(secondo.id);
+      expect(game.turno.playerId).not.toBe(secondo.id);
+    });
+
     test('if nobody is connected the server cannot tell who is away, and skips nobody', async () => {
       const { gameId, game } = await newGame(['Anna', 'Carlo']);
       online.clear();

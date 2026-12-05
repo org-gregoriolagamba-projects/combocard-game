@@ -284,7 +284,7 @@ export function gameViewFor(game, playerId) {
   // The round of the turns and the timers stay on the server: the view tells who is on turn and the times left
   const { mazzo, jollyInCorso, turno } = game;
   const visible = { ...game };
-  for (const campo of ["mazzo", "jollyInCorso", "codaEstrattori", "ultimoEstrattore", "turno", "usciti"]) {
+  for (const campo of ["mazzo", "jollyInCorso", "codaEstrattori", "saltatiEstrattori", "ultimoEstrattore", "turno", "usciti"]) {
     delete visible[campo];
   }
   const riferimento = turno?.sospesoDa ?? Date.now();
