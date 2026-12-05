@@ -456,6 +456,15 @@ describe('GameScreen', () => {
     expect(screen.getAllByRole('button', { name: 'Torna alla Hall' })[0].className).toMatch(/bg-oro/);
   });
 
+  test('with the player but not the game yet (it was just entered, the game is being read) it shows the loading, not a shell with old data', () => {
+    const state = stateFor('anna');
+    state.game.game = null;
+    renderWithProviders(<GameScreen />, { preloadedState: state });
+
+    expect(screen.getByText('Caricamento...')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Estrai Carta/ })).not.toBeInTheDocument();
+  });
+
   test('a game in progress does not offer it', () => {
     renderWithProviders(<GameScreen />, { preloadedState: stateFor('anna') });
 
