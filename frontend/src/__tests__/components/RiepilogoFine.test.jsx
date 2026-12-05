@@ -60,4 +60,10 @@ describe('RiepilogoFine: what the player got, at the end of a game', () => {
 
     expect(screen.getByRole('group').textContent).not.toMatch(/vint|vince|montepremi|premio in denaro|%|€|euro/i);
   });
+
+  test('shows nothing, and does not break, if the player is no longer in the list of the game', () => {
+    const { container } = render(base([giocatore('anna'), giocatore('carlo')]));
+
+    expect(container).toBeEmptyDOMElement();
+  });
 });

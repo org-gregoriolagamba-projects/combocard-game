@@ -16,7 +16,11 @@ const elenco = (voci) => (voci.length > 1 ? `${voci.slice(0, -1).join(", ")} e $
 
 function RiepilogoFine({ game }) {
   const playerId = useSelector((state) => state.player.id);
-  const { ottenute, ora, reale } = riepilogoFine(game, playerId);
+  const riepilogo = riepilogoFine(game, playerId);
+  if (!riepilogo) {
+    return null;
+  }
+  const { ottenute, ora, reale } = riepilogo;
 
   return (
     <div role="group" aria-label="Riepilogo della partita" className="space-y-0.5 text-sm text-testo-2">
