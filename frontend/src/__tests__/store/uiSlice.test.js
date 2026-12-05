@@ -14,6 +14,7 @@ import uiReducer, {
   closeLegal,
   setConnessione,
 } from '../../store/slices/uiSlice';
+import { logout } from '../../store/slices/playerSlice';
 
 describe('uiSlice', () => {
   // Updated to match the actual structure in uiSlice.js
@@ -166,6 +167,14 @@ describe('uiSlice', () => {
       const state = uiReducer(startState, closeModal('cassa'));
       
       expect(state.modals.cassa).toBe(false);
+    });
+  });
+
+  describe('logout', () => {
+    // A screen that is not "home" with no player is a Hall without a name, that asks the server for lobbies and gets 401
+    test('takes the app to the login, whatever screen it was on (fulfilled or rejected)', () => {
+      expect(uiReducer({ ...uiReducer(undefined, { type: 'x' }), currentScreen: 'hall' }, logout.fulfilled()).currentScreen).toBe('home');
+      expect(uiReducer({ ...uiReducer(undefined, { type: 'x' }), currentScreen: 'game' }, logout.rejected()).currentScreen).toBe('home');
     });
   });
 });

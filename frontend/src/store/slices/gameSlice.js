@@ -6,6 +6,7 @@
 
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import * as gameService from "../../services/gameService";
+import { logout } from "./playerSlice";
 
 // Async thunks
 export const fetchLobby = createAsyncThunk(
@@ -242,6 +243,9 @@ const gameSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
+      // The next player in the same browser starts with no game (logout also fails when the session is already gone)
+      .addCase(logout.fulfilled, () => initialState)
+      .addCase(logout.rejected, () => initialState)
       // Fetch lobby
       .addCase(fetchLobby.pending, (state) => {
         state.isLoading = true;
