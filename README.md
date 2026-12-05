@@ -225,7 +225,7 @@ Under `/api/admin`, for accounts with the admin role only: users (list, edit, ad
 - `jollyInCorso` / `jollyAnnullato` / `jollyUsato`: Jolly being chosen / given up / used
 - `regoleConfermate`: A player confirmed the rules
 - `gameFinished`: Game ended
-- `rigiocaProposta` / `rigiocaScaduta`: a rematch was proposed to the player (new game, creator, fee, time left) / its invitation ended
+- `rigiocaProposta` / `rigiocaScaduta`: a rematch was proposed to the player (new game, creator, fee, time left) / its invitation ended (`gameId`, and `motivo: "annullata"` when the creator left the new game alone before the time was over)
 - `gameCancelled`: Game cancelled by an admin
 - `sessionEnded`: The session of the player was closed
 - `avviso`: The announcement for all the players changed (the one visible now, or `null`)

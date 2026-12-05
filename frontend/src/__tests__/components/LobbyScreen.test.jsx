@@ -274,4 +274,26 @@ describe('LobbyScreen', () => {
       expect(screen.queryByText(/Servono almeno/)).not.toBeInTheDocument();
     });
   });
+
+  test('if the game is no longer there (deleted: its invitation ended) the lobby does not freeze: back to the Hall, told', async () => {
+    const errori = vi.spyOn(console, 'error').mockImplementation(() => {});
+    gameService.getGame.mockRejectedValue(Object.assign(new Error('Partita non trovata: controlla il codice'), { status: 404 }));
+    const { store } = renderWithProviders(<LobbyScreen />, { preloadedState: { ...state(), ui: { currentScreen: 'lobby', toasts: [], modals: {} } } });
+
+    await waitFor(() => expect(store.getState().ui.currentScreen).toBe('hall'));
+    expect(store.getState().game.currentGameId).toBeNull();
+    expect(store.getState().ui.toasts.map((t) => t.message)).toEqual(["La partita non c'è più"]);
+    errori.mockRestore();
+  });
+
+  test('any other failure of the poll leaves the lobby where it is (the network may come back)', async () => {
+    const errori = vi.spyOn(console, 'error').mockImplementation(() => {});
+    gameService.getGame.mockRejectedValue(Object.assign(new Error('Impossibile contattare il server'), { status: undefined }));
+    const { store } = renderWithProviders(<LobbyScreen />, { preloadedState: { ...state(), ui: { currentScreen: 'lobby', toasts: [], modals: {} } } });
+
+    await waitFor(() => expect(gameService.getGame).toHaveBeenCalled());
+    expect(store.getState().ui.currentScreen).toBe('lobby');
+    expect(store.getState().game.currentGameId).toBe('abc123');
+    errori.mockRestore();
+  });
 });
