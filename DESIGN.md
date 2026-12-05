@@ -138,7 +138,7 @@ The world rejects the retired look: straw paper, double rules, poster slabs, cre
 A night-blue ground with warm-white text, one gold voice for action, and four suit inks that are never used decoratively.
 
 ### Primary
-- **Oro / Gold** (`oro`, #ffcf4a; hover `oro-dark` #e6b52e): the main action ("Estrai Carta", "Torna alla Hall"), the completed progress tabs, the focus ring, the win toast, the jolly banner, the lit winning cells, the text selection. Always carries dark text (`inchiostro`, #1a1208).
+- **Oro / Gold** (`oro`, #ffcf4a; hover `oro-dark` #e6b52e): the main action ("Estrai Carta"; "Rigioca con gli stessi" at the end of a game, and "Torna alla Hall" only when there is nobody to play with; the Jolly is never gold), the completed progress tabs, the focus ring, the win toast, the jolly banner, the lit winning cells, the text selection. Always carries dark text (`inchiostro`, #1a1208).
 
 ### Secondary (the four suits)
 - **Denari gold** (#ffcf4a), **Coppe coral** (#ff6a55), **Spade electric blue** (#6f97ff), **Bastoni emerald** (#3ddc97). Each has a soft tint at 16-18% alpha for column heads. They colour: the suit name in the column head, the seal on a covered card, the reveal halo, and the table glow (glow alphas 0.22 / 0.24 / 0.26 / 0.20). Coral doubles as the error colour.
