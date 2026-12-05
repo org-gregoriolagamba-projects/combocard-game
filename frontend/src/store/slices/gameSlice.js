@@ -229,6 +229,13 @@ const gameSlice = createSlice({
         state.currentPlayer.gettoni = action.payload;
       }
     },
+    // The new game of a rematch is gone (the invitation ended or was cancelled): the finished game forgets it, and the end
+    // screen offers "Rigioca" again
+    rimuoviRigioca: (state, action) => {
+      if (state.game?.rigioca?.gameId === action.payload) {
+        delete state.game.rigioca;
+      }
+    },
     clearGame: (state) => {
       state.currentGameId = null;
       state.game = null;
@@ -346,6 +353,7 @@ export const {
   updatePlayerCards,
   updatePlayerGettoni,
   clearGame,
+  rimuoviRigioca,
   clearError,
 } = gameSlice.actions;
 

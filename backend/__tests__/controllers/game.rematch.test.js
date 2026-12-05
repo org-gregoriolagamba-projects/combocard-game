@@ -309,6 +309,84 @@ describe('Rigioca', () => {
     });
   });
 
+  describe('when the creator leaves the new game, alone', () => {
+    const rematch = async () => {
+      const old = await finishedGame();
+      const { gameId } = await call(rematchGame, anna.id, { params: { gameId: old.id } });
+      emitted.length = 0;
+      return { old, gameId };
+    };
+
+    test('the game goes, and the invited are told it is cancelled (the one who left is not)', async () => {
+      const { gameId } = await rematch();
+
+      await call(leaveGame, anna.id, { params: { gameId } });
+
+      expect(gameState.games[gameId]).toBeUndefined();
+      expect(events('rigiocaScaduta').map((e) => e.room).sort()).toEqual([playerRoom(bruno.id), playerRoom(carlo.id)].sort());
+      expect(events('rigiocaScaduta')[0].data).toEqual({ gameId, motivo: 'annullata' });
+    });
+
+    test('the finished game is free again: it can have another rematch, in memory and in the store', async () => {
+      const { old, gameId } = await rematch();
+
+      await call(leaveGame, anna.id, { params: { gameId } });
+
+      expect(old.rigioca).toBeUndefined();
+      expect((await store.findGame(old.id))?.rigioca).toBeUndefined();
+      const again = await call(rematchGame, bruno.id, { params: { gameId: old.id } });
+      expect(again.gameId).not.toBe(gameId);
+    });
+
+    test('the timer of the invitation is stopped: it does not tell the invited a second time', async () => {
+      const { gameId } = await rematch();
+      await call(leaveGame, anna.id, { params: { gameId } });
+      emitted.length = 0;
+
+      jest.advanceTimersByTime(INVITO_MS + 1);
+      await Promise.resolve();
+
+      expect(events('rigiocaScaduta')).toHaveLength(0);
+    });
+
+    test('when the finished game is only in the store (after a restart) it is freed there', async () => {
+      const { old, gameId } = await rematch();
+      // The memory store keeps no finished games: the store of the database answers with its copy
+      const copia = structuredClone(old);
+      delete gameState.games[old.id];
+      store.findGame = jest.fn().mockResolvedValue(copia);
+      const save = jest.spyOn(store, 'saveGame');
+
+      await call(leaveGame, anna.id, { params: { gameId } });
+
+      expect(store.findGame).toHaveBeenCalledWith(old.id);
+      expect(copia.rigioca).toBeUndefined();
+      expect(save.mock.calls.map(([g]) => g)).toContain(copia);
+    });
+
+    test('with other players in the game it stays, and nobody is told: the invitation goes on', async () => {
+      const { gameId } = await rematch();
+      await call(joinGame, bruno.id, { params: { gameId } });
+      emitted.length = 0;
+
+      await call(leaveGame, anna.id, { params: { gameId } });
+
+      expect(gameState.games[gameId]).toBeDefined();
+      expect(events('rigiocaScaduta')).toHaveLength(0);
+    });
+
+    test('a game that is not a rematch, left by its only player, tells nobody', async () => {
+      const { gameId } = await call(createGame, dario.id, { body: { requiredCredits: 100, maxPlayers: 4, isPrivate: false } });
+      await call(joinGame, dario.id, { params: { gameId } });
+      emitted.length = 0;
+
+      await call(leaveGame, dario.id, { params: { gameId } });
+
+      expect(gameState.games[gameId]).toBeUndefined();
+      expect(events('rigiocaScaduta')).toHaveLength(0);
+    });
+  });
+
   describe('when the invitation ends', () => {
     test('with only the creator in the new game, it is deleted and the invited are told', async () => {
       const old = await finishedGame();
@@ -340,6 +418,8 @@ describe('Rigioca', () => {
       const again = await call(rematchGame, carlo.id, { params: { gameId: second.id } });
       await call(leaveGame, carlo.id, { params: { gameId: again.gameId } });
       expect(gameState.games[again.gameId]).toBeUndefined();
+      // Leaving told the invited that it was cancelled; the timer, later, says nothing more
+      emitted.length = 0;
       jest.advanceTimersByTime(INVITO_MS + 1);
       await Promise.resolve();
       expect(events('rigiocaScaduta')).toHaveLength(0);

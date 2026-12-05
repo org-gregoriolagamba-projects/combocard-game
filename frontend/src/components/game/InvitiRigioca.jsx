@@ -13,6 +13,7 @@ import { removeInvito } from "../../store/slices/rigiocaSlice";
 import { addToast } from "../../store/slices/uiSlice";
 import { useAdesso } from "../../hooks/useAdesso";
 import { useEntraInPartita } from "../../hooks/useEntraInPartita";
+import { PARTITA_NON_TROVATA } from "../../utils/errors.utils";
 import { Button } from "../common";
 
 const MINUTO = 60000;
@@ -41,7 +42,11 @@ function InvitiRigioca() {
     setEntrando(true);
     try {
       const errore = await entraInPartita(() => dispatch(joinGame({ gameId: invito.gameId })).unwrap().then(() => ({ gameId: invito.gameId })));
-      if (errore) {
+      if (errore === PARTITA_NON_TROVATA) {
+        // The game of the invitation is gone (it ended, or the creator left): not an error of the player
+        dispatch(removeInvito(invito.gameId));
+        dispatch(addToast({ message: "L'invito a rigiocare non c'è più", type: "info" }));
+      } else if (errore) {
         dispatch(addToast({ message: errore, type: "error" }));
       } else {
         dispatch(removeInvito(invito.gameId));

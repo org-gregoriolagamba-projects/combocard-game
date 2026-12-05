@@ -122,4 +122,15 @@ describe('InvitiRigioca: the invitations to play again, in the hall', () => {
     fireEvent.click(entra);
     await waitFor(() => expect(gameService.joinGame).toHaveBeenCalledTimes(1));
   });
+
+  test('if the game of the invitation is gone ("not found") the card goes away and the player is told, not left with a button that does nothing', async () => {
+    gameService.joinGame.mockRejectedValue(new Error('Partita non trovata: controlla il codice'));
+    const { store } = renderWithProviders(<InvitiRigioca />, { preloadedState: stato([invito()]) });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Entra' }));
+
+    await waitFor(() => expect(store.getState().rigioca.inviti).toEqual([]));
+    expect(store.getState().ui.toasts.map((t) => t.message)).toEqual(["L'invito a rigiocare non c'è più"]);
+    expect(screen.queryByRole('region')).not.toBeInTheDocument();
+  });
 });
