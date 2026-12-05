@@ -1,9 +1,13 @@
 import gameReducer, {
   clearJollyInCorso,
+  createGame,
   declareJolly,
   drawCard,
+  joinGame,
+  joinGameByCode,
   playJolly,
   setGame,
+  startRematch,
   setJollyInCorso,
   setTurno,
 } from '../../store/slices/gameSlice';
@@ -159,6 +163,32 @@ describe('the wait after a draw, from the settings of the game', () => {
 
       expect(gameReducer(conId, logout.fulfilled())).toEqual(gameReducer(undefined, { type: 'x' }));
       expect(gameReducer(conId, logout.rejected())).toEqual(gameReducer(undefined, { type: 'x' }));
+    });
+  });
+
+  describe('entering another game: nothing of the one before stays', () => {
+    const dopo = { currentGameId: 'vecchia', game: { id: 'vecchia', status: 'finished', carteRimaste: 0 }, ultimaCartaEstratta: { valore: 'Tre', seme: 'Denari' }, jollyMode: 'tris' };
+    const prima = () => ({ ...gameReducer(undefined, { type: 'x' }), ...dopo });
+
+    test('joining by id: the new game and its player, and no card, no Jolly and no game of before', () => {
+      const stato = gameReducer(prima(), joinGame.fulfilled({ gameId: 'nuova', player: { id: 'p1', cartella: [] } }, 'r', { gameId: 'nuova' }));
+
+      expect(stato).toMatchObject({ currentGameId: 'nuova', currentPlayer: { id: 'p1' }, game: null, ultimaCartaEstratta: null, jollyMode: null });
+    });
+
+    test('joining by code: the same', () => {
+      const stato = gameReducer(prima(), joinGameByCode.fulfilled({ gameId: 'nuova' }, 'r', { code: 'AB-123-CD' }));
+
+      expect(stato).toMatchObject({ currentGameId: 'nuova', game: null, ultimaCartaEstratta: null, jollyMode: null });
+    });
+
+    test('creating one, or asking for a rematch: the new game, and no card and no Jolly of before', () => {
+      const nuova = { id: 'nuova', status: 'waiting', players: [] };
+      for (const azione of [createGame.fulfilled({ gameId: 'nuova', game: nuova }, 'r', {}), startRematch.fulfilled({ gameId: 'nuova', game: nuova }, 'r', { gameId: 'vecchia' })]) {
+        const stato = gameReducer(prima(), azione);
+
+        expect(stato).toMatchObject({ currentGameId: 'nuova', game: { id: 'nuova' }, ultimaCartaEstratta: null, jollyMode: null });
+      }
     });
   });
 });
