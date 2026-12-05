@@ -1,10 +1,11 @@
 import React from 'react';
-import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { screen, fireEvent, waitFor, act } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { useSelector } from 'react-redux';
 import { GameScreen, LobbyScreen } from '../../components/game';
 import { renderWithProviders, mockGameState } from '../test-utils';
 import * as gameService from '../../services/gameService';
+import { setGame } from '../../store/slices/gameSlice';
 
 vi.mock('../../services/gameService');
 
@@ -78,5 +79,20 @@ describe('Rigioca: from the end screen to the lobby (the black screen)', () => {
     // The new game and the lobby come together, in one step
     expect(store.getState().game.currentGameId).toBe('nuova');
     expect(store.getState().game.game.id).toBe('nuova');
+  });
+
+  test('the end screen survives the moment in which the player is no longer in the list of the game (the black screen of "Torna alla Hall")', async () => {
+    const errori = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { store } = renderWithProviders(<Confine><Schermate /></Confine>, { preloadedState: schermataDiFine() });
+    expect(screen.getAllByRole('group', { name: 'Riepilogo della partita' }).length).toBeGreaterThan(0);
+
+    // What the old handler of playerLeft did on the own exit: it took the player out of the list while the screen was open
+    act(() => {
+      store.dispatch(setGame({ ...store.getState().game.game, players: [giocatore('anna')] }));
+    });
+
+    errori.mockRestore();
+    expect(screen.queryByText(/SCHERMO NERO/)).not.toBeInTheDocument();
+    expect(screen.getAllByText('Partita terminata').length).toBeGreaterThan(0);
   });
 });

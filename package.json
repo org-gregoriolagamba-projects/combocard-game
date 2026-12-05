@@ -1,6 +1,6 @@
 {
   "name": "combocard-game",
-  "version": "3.6.1",
+  "version": "3.6.2",
   "description": "ComboCard - Italian Card Game with Real-time Multiplayer",
   "private": true,
   "scripts": {

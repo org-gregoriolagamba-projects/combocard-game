@@ -24,10 +24,15 @@ export function puoRigiocare(game, playerId) {
  * the summary never calls them so. The client has no way to tell the gain: it would have to come from the server.
  * @param {Object} game - The finished game as the client sees it
  * @param {string} playerId
- * @returns {{ottenute: string[], ora: number, reale: ({io: boolean, nomi: string[]}|null)}}
+ * @returns {{ottenute: string[], ora: number, reale: ({io: boolean, nomi: string[]}|null)}|null} null if the player is not in
+ *   the list of the game (they left, or the list changed under the screen): there is no summary of someone who is not there,
+ *   and the screen must not break (a render error empties the whole app)
  */
 export function riepilogoFine(game, playerId) {
   const me = game.players.find((p) => p.id === playerId);
+  if (!me) {
+    return null;
+  }
   const mie = me.collezioni ?? [];
 
   // Who completed Combocard Reale, by name (a player who left the game is not in the list)
