@@ -139,11 +139,12 @@ function CollezioniPanel({
                     Jolly
                   </button>
                 ) : (
+                  // Not gold: the one gold of the screen is the main action (draw, rematch); the Jolly is one use in the whole game
                   <button
                     type="button"
                     aria-label={`Usa il Jolly per ${label}`}
                     onClick={() => onJollyMode(tipo)}
-                    className="min-h-[44px] min-w-[64px] max-[359px]:col-span-2 rounded-lg bg-oro px-3 text-sm font-bold text-inchiostro-900 transition hover:bg-oro-dark"
+                    className="min-h-[44px] min-w-[64px] max-[359px]:col-span-2 rounded-lg border-2 border-linea-forte bg-notte-700 px-3 text-sm font-bold text-testo transition hover:bg-notte-600"
                   >
                     Jolly
                   </button>
