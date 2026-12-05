@@ -36,7 +36,9 @@ jobs:
         run: npm --prefix frontend run lint
 
       - name: Test the CI scripts
-        run: bash .github/scripts/install-playwright.test.sh
+        run: |
+          bash .github/scripts/install-playwright.test.sh
+          node --test .github/scripts/hotfix-sync.test.cjs
 
   test-backend:
     name: Backend Tests
