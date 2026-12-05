@@ -25,6 +25,7 @@ describe('the deletion of one\'s own account', () => {
 
   const open = () => {
     const view = renderWithProviders(<HallScreen />, { preloadedState: state() });
+    fireEvent.click(screen.getByRole('button', { name: 'Il tuo account' }));
     fireEvent.click(screen.getByRole('button', { name: 'Elimina il mio account' }));
     return view;
   };
