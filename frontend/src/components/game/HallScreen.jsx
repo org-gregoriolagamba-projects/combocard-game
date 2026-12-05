@@ -499,7 +499,7 @@ function HallScreen() {
                   value={valore}
                   checked={estrazione === valore}
                   onChange={() => setEstrazione(valore)}
-                  className="mt-1 h-5 w-5"
+                  className="mt-1 h-5 w-5 shrink-0"
                 />
                 <span>
                   {etichetta}

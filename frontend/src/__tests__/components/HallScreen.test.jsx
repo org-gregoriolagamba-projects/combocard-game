@@ -271,6 +271,15 @@ describe('HallScreen', () => {
       });
     });
 
+    test('the radios do not shrink: a box of 20 px that stays 20 px (the first one was squashed to 13 px)', () => {
+      renderWithProviders(<HallScreen />, { preloadedState: state() });
+      openCreate();
+
+      for (const nome of ['A turno, tutti i giocatori', 'Solo il creatore']) {
+        expect(screen.getByLabelText(new RegExp(nome)).className, nome).toMatch(/shrink-0/);
+      }
+    });
+
     test('the sounds are on by default and the choice is sent with the game', () => {
       gameService.createGame.mockResolvedValue({ gameId: 'g1' });
       renderWithProviders(<HallScreen />, { preloadedState: state() });

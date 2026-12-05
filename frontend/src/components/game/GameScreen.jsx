@@ -363,7 +363,8 @@ function GameScreen() {
     }
   };
 
-  if (!currentPlayer) {
+  // Just entered: the game is being read (it shows nothing of the one before)
+  if (!currentPlayer || !game) {
     return (
       <div className="flex min-h-screen items-center justify-center tavolo">
         <div className="titolo text-xl text-testo">Caricamento...</div>
