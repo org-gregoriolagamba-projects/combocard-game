@@ -47,19 +47,20 @@ function BarraAzione({
   onConfirmJolly,
   onChangeJollyCard,
   onLeave,
-  // At the end of a game: what the player got (above the buttons), and what is offered for playing again (the button of
-  // Rigioca, or nothing when there is nobody to play with)
-  riepilogo = null,
+  // At the end of a game: what is offered for playing again (the button of Rigioca, or nothing when there is nobody to
+  // play with). The summary is not here: it lives in the card of the end of the game (GameScreen)
   rigioca = null,
 }) {
   if (status === "finished") {
     return (
       <div className="flex flex-col gap-2">
-        <div>
-          <p className="titolo text-lg text-testo">Partita terminata</p>
-          {!rigioca && <p className="text-sm text-testo-2">Torna alla Hall per iniziare una nuova partita</p>}
-        </div>
-        {riepilogo}
+        {/* In the panel of the wide screens the card of the end has the title already */}
+        {(variant !== "panel" || !rigioca) && (
+          <div>
+            {variant !== "panel" && <p className="titolo text-lg text-testo">Partita terminata</p>}
+            {!rigioca && <p className="text-sm text-testo-2">Torna alla Hall per iniziare una nuova partita</p>}
+          </div>
+        )}
         {rigioca}
         {/* The gold button is the main action: playing again when there is somebody to play with, else the way back */}
         <button

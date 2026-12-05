@@ -399,7 +399,6 @@ function GameScreen() {
       onConfirmJolly={handleConfermaJolly}
       onChangeJollyCard={() => setJollyCarta(null)}
       onLeave={handleTornaAllaHall}
-      riepilogo={game?.status === "finished" ? <RiepilogoFine game={game} /> : null}
       rigioca={puoRigiocare(game, playerId) ? <RigiocaPulsante game={game} /> : null}
     />
   );
@@ -485,6 +484,16 @@ function GameScreen() {
         )}
 
         {/* The player's sheet, laid out like a tombola sheet */}
+        {/* The end of the game has a card of its own on top: the title, what the player got and, on wide screens, the buttons
+            (on a phone they are in the bar at the bottom, within reach of the thumb) */}
+        {isGameFinished && (
+          <section aria-labelledby="fine-partita" className="superficie space-y-3 p-4 lg:col-span-2 lg:p-6">
+            <h2 id="fine-partita" className="titolo text-xl text-testo lg:text-2xl">Partita terminata</h2>
+            <RiepilogoFine game={game} />
+            <div className="hidden max-w-md lg:block">{azione("panel")}</div>
+          </section>
+        )}
+
         <section ref={gridRef} className="superficie scroll-mt-20 p-2.5 max-[359px]:p-1.5 lg:sticky lg:top-24 lg:row-span-3 lg:self-start">
           <div className="mb-1 flex items-center justify-between gap-2 px-1">
             <h2 className="titolo text-lg text-testo">La tua cartella</h2>
@@ -514,7 +523,7 @@ function GameScreen() {
             Posto vuoto: carta che non hai. Puntino: carta già uscita.
           </p>
 
-          <div className="mt-3 hidden lg:block">{azione("panel")}</div>
+          {!isGameFinished && <div className="mt-3 hidden lg:block">{azione("panel")}</div>}
         </section>
 
         <div className="lg:col-start-2">

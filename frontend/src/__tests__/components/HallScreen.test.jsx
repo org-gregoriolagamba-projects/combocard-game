@@ -260,6 +260,17 @@ describe('HallScreen', () => {
       expect(screen.getByLabelText('Numero massimo giocatori')).toHaveDisplayValue('4');
     });
 
+    test('every control of the form is a whole row of 44 px to tap: the label holds the box (private game, who draws, sounds)', () => {
+      renderWithProviders(<HallScreen />, { preloadedState: state() });
+      openCreate();
+
+      ['Partita Privata', 'Suoni di gioco', 'A turno, tutti i giocatori', 'Solo il creatore'].forEach((nome) => {
+        const etichetta = screen.getByLabelText(new RegExp(nome)).closest('label');
+        expect(etichetta, nome).not.toBeNull();
+        expect(etichetta.className, nome).toMatch(/min-h-\[44px\]/);
+      });
+    });
+
     test('the sounds are on by default and the choice is sent with the game', () => {
       gameService.createGame.mockResolvedValue({ gameId: 'g1' });
       renderWithProviders(<HallScreen />, { preloadedState: state() });

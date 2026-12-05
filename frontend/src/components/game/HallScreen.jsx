@@ -475,18 +475,17 @@ function HallScreen() {
             min={settings?.minPlayers}
             max={settings?.maxPlayers}
           />
-          <div className="flex items-center gap-2">
+          {/* The label holds the box: the whole row of 44 px is the target to tap */}
+          <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-testo">
             <input
               type="checkbox"
               id="isPrivate"
               checked={isPrivate}
               onChange={(e) => setIsPrivate(e.target.checked)}
-              className="h-5 w-5"
+              className="h-5 w-5 shrink-0"
             />
-            <label htmlFor="isPrivate" className="text-testo">
-              Partita Privata
-            </label>
-          </div>
+            Partita Privata
+          </label>
           <fieldset className="space-y-1">
             <legend className="mb-1 text-testo">Chi estrae le carte</legend>
             {[
@@ -509,19 +508,17 @@ function HallScreen() {
               </label>
             ))}
           </fieldset>
-          <div className="flex items-center gap-2">
+          <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-testo">
             <input
               type="checkbox"
               id="soundsEnabled"
               checked={soundsEnabled}
               onChange={(e) => setSoundsEnabled(e.target.checked)}
               aria-describedby="soundsEnabled-hint"
-              className="h-5 w-5"
+              className="h-5 w-5 shrink-0"
             />
-            <label htmlFor="soundsEnabled" className="text-testo">
-              Suoni di gioco
-            </label>
-          </div>
+            Suoni di gioco
+          </label>
           <p id="soundsEnabled-hint" className="-mt-2 text-xs text-testo-2">
             Un suono a ogni carta, collezione e Jolly. Ognuno può comunque silenziarli per sé.
           </p>

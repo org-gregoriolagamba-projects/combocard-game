@@ -309,13 +309,26 @@ describe('BarraAzione', () => {
       expect(screen.getByText(/per iniziare una nuova partita/)).toBeInTheDocument();
     });
 
-    test('shows the summary above the buttons', () => {
-      render(
-        <BarraAzione {...base} status="finished" onLeave={() => {}} riepilogo={<p>Riepilogo di prova</p>} rigioca={<button type="button">Rigioca di prova</button>} />
-      );
+    test('the bar of the phone has the title and the buttons, the summary lives in the card of the end of the game', () => {
+      render(<BarraAzione {...base} status="finished" onLeave={() => {}} rigioca={<button type="button">Rigioca di prova</button>} />);
 
-      const html = document.body.innerHTML;
-      expect(html.indexOf('Riepilogo di prova')).toBeLessThan(html.indexOf('Rigioca di prova'));
+      expect(screen.getByText('Partita terminata')).toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: 'Riepilogo della partita' })).not.toBeInTheDocument();
+    });
+
+    test('in the panel of the wide screens (inside the card of the end) the title is not repeated', () => {
+      render(<BarraAzione {...base} variant="panel" status="finished" onLeave={() => {}} rigioca={<button type="button">Rigioca di prova</button>} />);
+
+      expect(screen.queryByText('Partita terminata')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Rigioca di prova' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Torna alla Hall' })).toBeInTheDocument();
+    });
+
+    test('in the panel with nobody to play with the sentence about the Hall stays, because the card has no other', () => {
+      render(<BarraAzione {...base} variant="panel" status="finished" onLeave={() => {}} />);
+
+      expect(screen.queryByText('Partita terminata')).not.toBeInTheDocument();
+      expect(screen.getByText(/per iniziare una nuova partita/)).toBeInTheDocument();
     });
 
     test('offers the way back to the hall and nothing else', () => {
