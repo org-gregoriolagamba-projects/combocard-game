@@ -106,4 +106,15 @@ describe('ChangePasswordScreen', () => {
     await waitFor(() => expect(store.getState().player.id).toBeNull());
     expect(authService.changePassword).not.toHaveBeenCalled();
   });
+
+  test('"Esci" takes the app to the login, not to a Hall without a player', async () => {
+    authService.logout.mockResolvedValue();
+    const { store } = renderWithProviders(<ChangePasswordScreen />, {
+      preloadedState: { ...state(), ui: { currentScreen: 'hall', toasts: [], modals: {} } },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Esci' }));
+
+    await waitFor(() => expect(store.getState().ui.currentScreen).toBe('home'));
+  });
 });

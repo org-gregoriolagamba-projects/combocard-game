@@ -86,4 +86,16 @@ describe('TerminiGate: "Prima di continuare"', () => {
 
     await waitFor(() => expect(store.getState().player.id).toBeNull());
   });
+
+  test('"Esci" takes the app to the login, not to a Hall without a player (the loop of 401)', async () => {
+    const authService = await import('../../services/authService');
+    authService.logout.mockResolvedValue(undefined);
+    const { store } = renderWithProviders(<TerminiGate />, {
+      preloadedState: { ...state(), ui: { currentScreen: 'hall', toasts: [], modals: {} } },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /esci/i }));
+
+    await waitFor(() => expect(store.getState().ui.currentScreen).toBe('home'));
+  });
 });
