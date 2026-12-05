@@ -6,6 +6,7 @@ import { suona, setPartitaConSuoni } from '../../services/soundService';
 import * as statusService from '../../services/statusService';
 import { renderWithProviders, mockGameState } from '../test-utils';
 import * as gameService from '../../services/gameService';
+import { setGame } from '../../store/slices/gameSlice';
 
 vi.mock('../../services/gameService');
 vi.mock('../../services/soundService');
@@ -34,6 +35,42 @@ const arrange = (playerId = 'carlo', jollyInCorso = null) => {
 
   return { store, emit, socket, unmount };
 };
+
+describe('playerLeft', () => {
+  const conPlayers = (status) => ({
+    status,
+    players: [{ id: 'anna', name: 'Anna', collezioni: [] }, { id: 'carlo', name: 'Carlo', collezioni: [] }],
+  });
+  const arrangeGame = (status) => {
+    const base = arrange();
+    // The handlers are registered again with the new game: the dispatch goes inside act
+    act(() => {
+      base.store.dispatch(setGame({ ...mockGameState.game, ...conPlayers(status) }));
+    });
+    return base;
+  };
+
+  test('in a game that is not over the player who left is taken out of the list, and the others are told', () => {
+    for (const status of ['waiting', 'playing']) {
+      const { store, emit, unmount } = arrangeGame(status);
+
+      emit('playerLeft', { playerId: 'anna', playerName: 'Anna' });
+
+      expect(store.getState().game.game.players.map((p) => p.id), status).toEqual(['carlo']);
+      expect(store.getState().ui.toasts.map((x) => x.message), status).toContain('Anna ha lasciato la partita');
+      unmount();
+    }
+  });
+
+  test('in a finished game the list stays as it is, as on the server (the record of who played it), and nobody is told', () => {
+    const { store, emit } = arrangeGame('finished');
+
+    emit('playerLeft', { playerId: 'carlo', playerName: 'Carlo' });
+
+    expect(store.getState().game.game.players.map((p) => p.id)).toEqual(['anna', 'carlo']);
+    expect(store.getState().ui.toasts).toHaveLength(0);
+  });
+});
 
 describe('the events of the jolly pause', () => {
   test('jollyInCorso: the pause is in the game state, for everybody in the room', () => {
