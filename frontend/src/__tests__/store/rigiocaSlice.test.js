@@ -1,5 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit';
-import rigiocaReducer, { addInvito, removeInvito, clearInviti, fetchInviti } from '../../store/slices/rigiocaSlice';
+import rigiocaReducer, { addInvito, removeInvito, clearInviti, fetchInviti, invitoScaduto } from '../../store/slices/rigiocaSlice';
+import gameReducer from '../../store/slices/gameSlice';
+import uiReducer from '../../store/slices/uiSlice';
 import * as gameService from '../../services/gameService';
 import { logout } from '../../store/slices/playerSlice';
 
@@ -91,5 +93,79 @@ describe('rigiocaSlice: the invitations to a rematch', () => {
     s.dispatch(addInvito(invito()));
     s.dispatch(logout.rejected());
     expect(s.getState().rigioca.inviti).toEqual([]);
+  });
+});
+
+describe('rigiocaSlice: when an invitation ends (the event rigiocaScaduta)', () => {
+  const completo = (game = {}, ui = {}) =>
+    configureStore({
+      reducer: { rigioca: rigiocaReducer, game: gameReducer, ui: uiReducer },
+      preloadedState: {
+        rigioca: { inviti: [] },
+        game: { ...gameReducer(undefined, { type: 'x' }), ...game },
+        ui: { ...uiReducer(undefined, { type: 'x' }), ...ui },
+      },
+    });
+  const messaggi = (s) => s.getState().ui.toasts.map((t) => t.message);
+
+  test('the finished game on the screen forgets its rematch: the end screen offers "Rigioca" again', () => {
+    const s = completo({ currentGameId: 'g1', game: { id: 'g1', status: 'finished', rigioca: { gameId: 'g2' } } }, { currentScreen: 'game' });
+
+    s.dispatch(invitoScaduto({ gameId: 'g2' }));
+
+    expect(s.getState().game.game.rigioca).toBeUndefined();
+    expect(s.getState().ui.currentScreen).toBe('game');
+  });
+
+  test('the rematch of another game stays', () => {
+    const s = completo({ currentGameId: 'g1', game: { id: 'g1', status: 'finished', rigioca: { gameId: 'g9' } } });
+
+    s.dispatch(invitoScaduto({ gameId: 'g2' }));
+
+    expect(s.getState().game.game.rigioca).toEqual({ gameId: 'g9' });
+  });
+
+  test('the creator who waits in the lobby of that game goes back to the Hall, told that nobody came in', () => {
+    const s = completo({ currentGameId: 'g2', game: { id: 'g2', status: 'waiting' } }, { currentScreen: 'lobby' });
+
+    s.dispatch(invitoScaduto({ gameId: 'g2' }));
+
+    expect(s.getState().game.currentGameId).toBeNull();
+    expect(s.getState().game.game).toBeNull();
+    expect(s.getState().ui.currentScreen).toBe('hall');
+    expect(messaggi(s)).toEqual(["Nessuno è entrato: l'invito a rigiocare è scaduto"]);
+  });
+
+  test('somebody in the lobby of another game is not moved', () => {
+    const s = completo({ currentGameId: 'g5', game: { id: 'g5', status: 'waiting' } }, { currentScreen: 'lobby' });
+
+    s.dispatch(invitoScaduto({ gameId: 'g2' }));
+
+    expect(s.getState().game.currentGameId).toBe('g5');
+    expect(s.getState().ui.currentScreen).toBe('lobby');
+    expect(messaggi(s)).toEqual([]);
+  });
+
+  test('an invitation that was known goes away and the player is told; "cancelled" says so with its own words', () => {
+    const s = completo();
+    s.dispatch(addInvito(invito()));
+    s.dispatch(invitoScaduto({ gameId: 'g2' }));
+    expect(s.getState().rigioca.inviti).toEqual([]);
+    expect(messaggi(s)).toEqual(["L'invito a rigiocare è scaduto"]);
+
+    const t = completo();
+    t.dispatch(addInvito(invito()));
+    t.dispatch(invitoScaduto({ gameId: 'g2', motivo: 'annullata' }));
+    expect(messaggi(t)).toEqual(["L'invito a rigiocare non c'è più"]);
+  });
+
+  test('a message without the id of the game is ignored', () => {
+    const s = completo({ currentGameId: 'g2', game: { id: 'g2', status: 'waiting' } }, { currentScreen: 'lobby' });
+
+    s.dispatch(invitoScaduto(undefined));
+    s.dispatch(invitoScaduto({}));
+
+    expect(s.getState().game.currentGameId).toBe('g2');
+    expect(messaggi(s)).toEqual([]);
   });
 });

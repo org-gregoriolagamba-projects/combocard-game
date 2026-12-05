@@ -183,4 +183,16 @@ describe('RigiocaPulsante: "Rigioca" at the end of a game', () => {
     await waitFor(() => expect(store.getState().game.game.rigioca).toMatchObject({ gameId: 'g2' }));
     expect(store.getState().ui.toasts.map((t) => t.message)).toContain('Qualcuno ha già proposto di rigiocare');
   });
+
+  test('if the new game is gone when the player enters it, the end screen forgets the proposal and offers "Rigioca" again', async () => {
+    gameService.joinGame.mockRejectedValue(new Error('Partita non trovata: controlla il codice'));
+    const proposta = { rigioca: { gameId: 'g2', creatore: { id: 'anna', name: 'Anna' }, scadenza: Date.now() + 600000 } };
+    const { store } = render(finita(proposta), { inviti: [{ gameId: 'g2', daGameId: 'g1', creatore: 'Anna', requiredCredits: 150, scade: Date.now() + 600000 }] });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Entra nella nuova partita' }));
+
+    await waitFor(() => expect(store.getState().game.game.rigioca).toBeUndefined());
+    expect(store.getState().rigioca.inviti).toEqual([]);
+    expect(store.getState().ui.toasts.map((t) => t.message)).toEqual(["L'invito a rigiocare non c'è più"]);
+  });
 });

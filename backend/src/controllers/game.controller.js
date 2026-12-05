@@ -9,7 +9,7 @@ import { sendSuccess, sendCreated } from "../utils/response.utils.js";
 import { AppError } from "../utils/AppError.js";
 import { findGameByCode, generateGameCode } from "../utils/gameCode.js";
 import { generateId, generaMazzo, shuffleArray } from "../utils/card.utils.js";
-import { INVITO_MS, armaScadenzaInvito, invitiDi, puoEntrare } from "../services/rigioca.service.js";
+import { INVITO_MS, annullaRigioca, armaScadenzaInvito, invitiDi, puoEntrare } from "../services/rigioca.service.js";
 import {
   activeGameOf,
   autoClaimCollezioni,
@@ -810,6 +810,10 @@ export const leaveGame = asyncHandler(async (req, res) => {
     if (game.status === GAME_STATUS.WAITING && game.players.length === 0) {
       delete req.gameState.games[gameId];
       await deleteGameSafely(req.store, gameId);
+      // A new game of a rematch that its creator leaves alone: the invited are told, and the finished game is free again
+      if (Array.isArray(game.invitati)) {
+        await annullaRigioca({ gameState: req.gameState, game, io: req.io, getStore: () => req.store, leaverId: playerId });
+      }
     } else {
       await saveGameSafely(req.store, game, creditMovements(CREDIT_MOVEMENT.GAME_PAYOUT));
     }

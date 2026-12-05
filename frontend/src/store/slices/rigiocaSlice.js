@@ -10,7 +10,8 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import * as gameService from "../../services/gameService";
 import { logout } from "./playerSlice";
-import { addToast } from "./uiSlice";
+import { clearGame, rimuoviRigioca } from "./gameSlice";
+import { addToast, setScreen } from "./uiSlice";
 
 // An invitation as the server says it ({ …, scadenzaIn }) becomes one with the moment it ends ({ …, scade })
 const conScadenza = ({ scadenzaIn, ...invito }) => ({ ...invito, scade: Date.now() + scadenzaIn });
@@ -61,15 +62,29 @@ export const invitoRicevuto = (payload) => (dispatch) => {
   dispatch(addToast({ message: `${payload.creatore} propone di rigiocare`, type: "info" }));
 };
 
-/** An event `rigiocaScaduta`: the invitation goes away, and the player is told only if they knew it */
+/**
+ * An event `rigiocaScaduta` (the time is over, or the creator cancelled it): the invitation goes away, the finished game forgets
+ * its rematch (the end screen offers "Rigioca" again), the creator who waits in the lobby of that game goes back to the Hall, and
+ * a player who knew the invitation is told.
+ */
 export const invitoScaduto = (payload) => (dispatch, getState) => {
   if (!payload?.gameId) {
     return;
   }
-  const noto = getState().rigioca.inviti.some((i) => i.gameId === payload.gameId);
-  dispatch(removeInvito(payload.gameId));
+  const { gameId, motivo } = payload;
+  const noto = getState().rigioca.inviti.some((i) => i.gameId === gameId);
+  dispatch(removeInvito(gameId));
+  dispatch(rimuoviRigioca(gameId));
+
+  // Nobody came in and the server deleted the game: the lobby would ask for it forever
+  if (getState().game.currentGameId === gameId) {
+    dispatch(clearGame());
+    dispatch(setScreen("hall"));
+    dispatch(addToast({ message: "Nessuno è entrato: l'invito a rigiocare è scaduto", type: "info" }));
+    return;
+  }
   if (noto) {
-    dispatch(addToast({ message: "L'invito a rigiocare è scaduto", type: "info" }));
+    dispatch(addToast({ message: motivo === "annullata" ? "L'invito a rigiocare non c'è più" : "L'invito a rigiocare è scaduto", type: "info" }));
   }
 };
 

@@ -67,6 +67,19 @@ export function invitiDi(gameState, playerId, now = Date.now()) {
 }
 
 /**
+ * The finished game forgets its rematch (the new game is gone), so it can have another one. The finished game is in memory,
+ * or only in the store (after a restart), or it is gone.
+ */
+async function liberaPartitaFinita(gameState, game, getStore) {
+  const store = getStore();
+  const old = gameState.games[game.rigiocaDa] ?? (await store.findGame(game.rigiocaDa));
+  if (old?.rigioca?.gameId === game.id) {
+    delete old.rigioca;
+    await saveGameSafely(store, old);
+  }
+}
+
+/**
  * The invitation ends: the invited are told. With the creator alone the game is deleted (and the finished game can have
  * another rematch); with other players in it stays, closed to who has not joined.
  */
@@ -88,14 +101,25 @@ async function chiudiInvito(gameState, gameId, io, getStore) {
   // Nobody joined: the game goes, and the finished game can be played again
   gameState.players[game.players[0].id].currentGameId = null;
   delete gameState.games[gameId];
-  const store = getStore();
-  await deleteGameSafely(store, gameId);
-  // The finished game is in memory, or only in the store (after a restart), or it is gone
-  const old = gameState.games[game.rigiocaDa] ?? (await store.findGame(game.rigiocaDa));
-  if (old?.rigioca?.gameId === gameId) {
-    delete old.rigioca;
-    await saveGameSafely(store, old);
+  await deleteGameSafely(getStore(), gameId);
+  await liberaPartitaFinita(gameState, game, getStore);
+}
+
+/**
+ * The creator (the last one) leaves the new game before the invitation ended: the game is deleted by the caller, and here the
+ * timer stops, the invited are told that it is cancelled (not the one who left, who knows), and the finished game is free
+ * to have another rematch.
+ * @param {Object} options - { gameState, game, io, getStore, leaverId }
+ */
+export async function annullaRigioca({ gameState, game, io, getStore, leaverId }) {
+  clearTimeout(timers.get(game.id));
+  timers.delete(game.id);
+  for (const id of new Set([game.createdBy, ...game.invitati])) {
+    if (id !== leaverId) {
+      io.to(playerRoom(id)).emit("rigiocaScaduta", { gameId: game.id, motivo: "annullata" });
+    }
   }
+  await liberaPartitaFinita(gameState, game, getStore);
 }
 
 /**
