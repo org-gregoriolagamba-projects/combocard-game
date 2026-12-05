@@ -176,6 +176,11 @@ export function useSocket() {
 
     // Player left
     const handlePlayerLeft = ({ playerName }) => {
+      // A finished game is the record of who played it: the server keeps the list as it is when somebody leaves it, and the end
+      // screen is still open (taking the player out of the list under it emptied the whole app: the black screen)
+      if (game?.status === "finished") {
+        return;
+      }
       dispatch(addToast({ message: `${playerName} ha lasciato la partita` }));
       dispatch(setGame({
         ...game,

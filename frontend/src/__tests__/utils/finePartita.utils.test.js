@@ -61,4 +61,8 @@ describe('riepilogoFine', () => {
 
     expect(riepilogoFine(game, 'bruno')).toEqual({ ottenute: [], ora: 0, reale: null });
   });
+
+  test('a player who is not in the game (it left, or the list changed under the screen) has no summary: null, not an error', () => {
+    expect(riepilogoFine(finita(), 'dario')).toBeNull();
+  });
 });
