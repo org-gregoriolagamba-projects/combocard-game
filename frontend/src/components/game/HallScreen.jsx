@@ -13,7 +13,7 @@ import { fetchInviti } from "../../store/slices/rigiocaSlice";
 import { fetchSettings } from "../../store/slices/settingsSlice";
 import { setScreen, addToast } from "../../store/slices/uiSlice";
 import { useEntraInPartita } from "../../hooks/useEntraInPartita";
-import { Modal, Button, Input, Footer } from "../common";
+import { Modal, Button, Input, Footer, Disclosure } from "../common";
 import Credito from "./Credito";
 import DeleteAccountDialog from "./DeleteAccountDialog";
 import EmailBanner from "./EmailBanner";
@@ -255,7 +255,7 @@ function HallScreen() {
               </div>
               <button
                 onClick={handleApriCassa}
-                className="flex min-h-[44px] max-w-full items-center gap-2 rounded-xl border border-oro bg-transparent px-5 py-3 max-[259px]:px-3 font-bold text-oro transition hover:bg-oro/10"
+                className="flex min-h-[44px] max-w-full items-center gap-2 rounded-xl border-2 border-linea-forte bg-notte-700 px-5 py-3 max-[259px]:px-3 font-bold text-testo transition hover:bg-notte-600"
               >
                 <Credito className="h-6 w-6" />
                 Prendi crediti
@@ -282,7 +282,8 @@ function HallScreen() {
             </button>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          {/* The links of every day */}
+          <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1">
             <button
               onClick={() => dispatch(setScreen("storico"))}
               className="flex min-h-[44px] max-w-full items-center gap-2 rounded-lg px-3 text-sm font-bold text-testo underline decoration-2 underline-offset-4 hover:text-oro"
@@ -295,35 +296,40 @@ function HallScreen() {
             {role === "admin" ? (
               <button
                 onClick={() => dispatch(setScreen("admin"))}
-                className="flex min-h-[44px] max-w-full items-center gap-2 rounded-lg px-3 text-sm font-bold text-oro underline decoration-2 underline-offset-4 hover:text-oro-dark"
+                className="flex min-h-[44px] max-w-full items-center gap-2 rounded-lg px-3 text-sm font-bold text-testo underline decoration-2 underline-offset-4 hover:text-oro"
               >
                 <ShieldCheck size={18} aria-hidden="true" />
                 Amministrazione
               </button>
             ) : null}
-            <button
-              onClick={handleEsci}
-              className="min-h-[44px] [overflow-wrap:anywhere] rounded-lg px-3 text-sm font-bold text-testo-2 underline decoration-2 underline-offset-4 hover:text-testo"
-            >
-              Esci dall&apos;account
-            </button>
           </div>
-          <div className="mt-1 flex flex-wrap items-center justify-end gap-x-2 text-right">
-            <button
-              type="button"
-              onClick={() => setEmailDialog("change")}
-              className="min-h-[44px] [overflow-wrap:anywhere] rounded-lg px-3 text-sm font-bold text-testo-3 underline decoration-2 underline-offset-4"
-            >
-              {hasEmail ? "Cambia e-mail" : "Aggiungi e-mail"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowDelete(true)}
-              className="min-h-[44px] [overflow-wrap:anywhere] rounded-lg px-3 text-sm font-bold text-testo-3 underline decoration-2 underline-offset-4 hover:text-coppe"
-            >
-              Elimina il mio account
-            </button>
-          </div>
+
+          {/* What is rare, or cannot be undone, is out of the way: closed until the player opens it */}
+          <Disclosure title="Il tuo account" className="mt-2 border-t-2 border-linea pt-1">
+            <div className="flex flex-col items-start">
+              <button
+                type="button"
+                onClick={() => setEmailDialog("change")}
+                className="min-h-[44px] [overflow-wrap:anywhere] rounded-lg px-3 text-left text-sm font-bold text-testo underline decoration-2 underline-offset-4"
+              >
+                {hasEmail ? "Cambia e-mail" : "Aggiungi e-mail"}
+              </button>
+              <button
+                onClick={handleEsci}
+                className="min-h-[44px] [overflow-wrap:anywhere] rounded-lg px-3 text-left text-sm font-bold text-testo underline decoration-2 underline-offset-4"
+              >
+                Esci dall&apos;account
+              </button>
+              {/* Last and apart: it cannot be undone */}
+              <button
+                type="button"
+                onClick={() => setShowDelete(true)}
+                className="mt-2 min-h-[44px] [overflow-wrap:anywhere] rounded-lg px-3 text-left text-sm font-bold text-testo-2 underline decoration-2 underline-offset-4 hover:text-coppe"
+              >
+                Elimina il mio account
+              </button>
+            </div>
+          </Disclosure>
         </section>
 
         {/* Games waiting for players */}
@@ -356,7 +362,7 @@ function HallScreen() {
                     <button
                       onClick={() => handleUniscitiPartita(lobby.id)}
                       disabled={mancano > 0}
-                      className="min-h-[44px] shrink-0 rounded-lg bg-oro px-4 py-2 max-[259px]:px-2 font-bold text-inchiostro-900 transition hover:bg-oro-dark disabled:cursor-not-allowed disabled:text-testo-3 disabled:bg-notte-600"
+                      className="min-h-[44px] shrink-0 rounded-lg border-2 border-linea-forte bg-notte-700 px-4 py-2 max-[259px]:px-2 font-bold text-testo transition hover:bg-notte-600 disabled:cursor-not-allowed disabled:border-transparent disabled:text-testo-3 disabled:bg-notte-600"
                     >
                       Unisciti
                     </button>
