@@ -29,6 +29,23 @@ describe('RiepilogoFine: what the player got, at the end of a game', () => {
     expect(riepilogo.textContent).not.toMatch(/Crediti ottenuti/i);
   });
 
+  test('the collections line is the one that stands out; who completed Combocard Reale is told in the ink of the obtained, bold only for the player', () => {
+    const game = base([giocatore('bruno', { gettoni: 450, collezioni: ['tris', 'combocard_reale'] }), giocatore('anna')], {
+      collezioni: { combocard_reale: { vinto: true, vincitore: ['bruno'] } },
+    });
+    const { unmount } = render(game);
+    expect(screen.getByText('Hai ottenuto Tris e Combocard Reale.').className).toMatch(/text-base/);
+    expect(screen.getByText(/l\u2019hai completata tu/).className).toMatch(/font-bold/);
+    expect(screen.getByText(/l\u2019hai completata tu/).className).toMatch(/text-bastoni/);
+    unmount();
+
+    const altrui = base([giocatore('bruno'), giocatore('anna', { collezioni: ['combocard_reale'] })], {
+      collezioni: { combocard_reale: { vinto: true, vincitore: ['anna'] } },
+    });
+    render(altrui);
+    expect(screen.getByText(/Combocard Reale: Anna/).className).not.toMatch(/font-bold/);
+  });
+
   test('three collections are a list with commas and "e" before the last', () => {
     render(base([giocatore('bruno', { gettoni: 10, collezioni: ['tris', 'sequenza', 'napola'] }), giocatore('anna')]));
 

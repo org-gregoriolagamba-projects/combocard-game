@@ -19,10 +19,18 @@ function RiepilogoFine({ game }) {
   const { ottenute, ora, reale } = riepilogoFine(game, playerId);
 
   return (
-    <div role="group" aria-label="Riepilogo della partita" className="space-y-0.5 text-sm text-testo-2">
-      <p>{ottenute.length > 0 ? `Hai ottenuto ${elenco(ottenute)}.` : "Non hai ottenuto collezioni."}</p>
+    <div role="group" aria-label="Riepilogo della partita" className="space-y-1 text-sm text-testo-2">
+      {/* The line of the collections is the one that stands out */}
+      <p className="text-base font-bold text-testo">
+        {ottenute.length > 0 ? `Hai ottenuto ${elenco(ottenute)}.` : "Non hai ottenuto collezioni."}
+      </p>
       <p>Ora hai {ora} crediti.</p>
-      {reale && <p>Combocard Reale: {reale.io ? "l’hai completata tu" : elenco(reale.nomi)}.</p>}
+      {/* Whoever completed it is told in the ink of the obtained (as "Ottenuta da" in the collections), in bold only the player */}
+      {reale && (
+        <p className={reale.io ? "font-bold text-bastoni" : undefined}>
+          Combocard Reale: {reale.io ? "l’hai completata tu" : elenco(reale.nomi)}.
+        </p>
+      )}
     </div>
   );
 }

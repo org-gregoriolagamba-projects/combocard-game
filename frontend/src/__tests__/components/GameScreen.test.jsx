@@ -425,6 +425,27 @@ describe('GameScreen', () => {
     expect(screen.getAllByRole('button', { name: 'Torna alla Hall' })[0].className).not.toMatch(/bg-oro/);
   });
 
+  test('a finished game has a card of its own on top, with the title, the summary and (on wide screens) the buttons', () => {
+    const state = stateFor('anna');
+    state.game.game.status = 'finished';
+    state.game.game.requiredCredits = 100;
+    renderWithProviders(<GameScreen />, { preloadedState: state });
+
+    const scheda = screen.getByRole('region', { name: 'Partita terminata' });
+    expect(within(scheda).getByRole('heading', { name: 'Partita terminata' })).toBeInTheDocument();
+    expect(within(scheda).getByRole('group', { name: 'Riepilogo della partita' })).toBeInTheDocument();
+    expect(within(scheda).getByRole('button', { name: 'Rigioca con gli stessi' })).toBeInTheDocument();
+    expect(within(scheda).getByRole('button', { name: 'Torna alla Hall' })).toBeInTheDocument();
+    // The summary is only in the card, not again in the bar
+    expect(screen.getAllByRole('group', { name: 'Riepilogo della partita' })).toHaveLength(1);
+  });
+
+  test('a game in progress has no card of the end', () => {
+    renderWithProviders(<GameScreen />, { preloadedState: stateFor('anna') });
+
+    expect(screen.queryByRole('region', { name: 'Partita terminata' })).not.toBeInTheDocument();
+  });
+
   test('a finished game with nobody to play with has no rematch, and the Hall is the gold button', () => {
     const state = stateFor('anna');
     state.game.game.status = 'finished';
