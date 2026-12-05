@@ -23,6 +23,8 @@ async function signIn(page, name, password = PASSWORD) {
 async function openDialog(page, player) {
   await signIn(page, player.name);
   await expect(page.getByRole('heading', { name: 'Hall' })).toBeVisible({ timeout: 10000 });
+  // The deletion is inside "Il tuo account", closed until it is opened
+  await page.getByRole('button', { name: 'Il tuo account' }).click();
   await page.getByRole('button', { name: 'Elimina il mio account' }).click();
   await expect(page.getByRole('dialog', { name: 'Elimina il mio account' })).toBeVisible();
 }

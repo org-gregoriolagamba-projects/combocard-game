@@ -260,6 +260,17 @@ describe('HallScreen', () => {
       expect(screen.getByLabelText('Numero massimo giocatori')).toHaveDisplayValue('4');
     });
 
+    test('every control of the form is a whole row of 44 px to tap: the label holds the box (private game, who draws, sounds)', () => {
+      renderWithProviders(<HallScreen />, { preloadedState: state() });
+      openCreate();
+
+      ['Partita Privata', 'Suoni di gioco', 'A turno, tutti i giocatori', 'Solo il creatore'].forEach((nome) => {
+        const etichetta = screen.getByLabelText(new RegExp(nome)).closest('label');
+        expect(etichetta, nome).not.toBeNull();
+        expect(etichetta.className, nome).toMatch(/min-h-\[44px\]/);
+      });
+    });
+
     test('the sounds are on by default and the choice is sent with the game', () => {
       gameService.createGame.mockResolvedValue({ gameId: 'g1' });
       renderWithProviders(<HallScreen />, { preloadedState: state() });
@@ -355,6 +366,7 @@ describe('HallScreen', () => {
 
     test('the two exits have different names', () => {
       renderWithProviders(<HallScreen />, { preloadedState: state() });
+      fireEvent.click(screen.getByRole('button', { name: 'Il tuo account' }));
 
       expect(screen.getByRole('button', { name: "Esci dall'account" })).toBeInTheDocument();
     });
@@ -646,6 +658,7 @@ describe('HallScreen: the e-mail', () => {
     authService.setEmail.mockResolvedValue({ address: 'new@example.com', verified: false, codeSent: true });
     renderWithProviders(<HallScreen />, { preloadedState: withEmail({ address: 'anna@example.com', verified: true }) });
 
+    fireEvent.click(screen.getByRole('button', { name: 'Il tuo account' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cambia e-mail' }));
     fireEvent.change(await screen.findByLabelText('Nuovo indirizzo e-mail'), { target: { value: 'new@example.com' } });
     fireEvent.change(screen.getByLabelText('La tua password'), { target: { value: 'my password' } });
@@ -660,5 +673,58 @@ describe('HallScreen: the e-mail', () => {
     renderWithProviders(<HallScreen />, { preloadedState: withEmail(null) });
 
     expect(screen.getAllByRole('button', { name: 'Aggiungi e-mail' }).length).toBeGreaterThan(0);
+  });
+});
+
+describe('the Hall: one main action, the account out of the way', () => {
+  beforeEach(() => {
+    gameService.getLobby.mockResolvedValue([]);
+    settingsService.getSettings.mockResolvedValue({ values: readySettings.values, limits: readySettings.limits, defaults: readySettings.values });
+  });
+
+  const lobby = { id: 'g1', creatorName: 'Bruno', playerCount: 1, maxPlayers: 4, requiredCredits: 50 };
+  const oro = (container) => [...container.querySelectorAll('button')].filter((b) => /(^|\s)bg-oro(\s|$)/.test(b.className));
+
+  test('only "Crea Nuova Partita" is gold: the credits, the rows to join and the exits are quiet', () => {
+    const { container } = renderWithProviders(<HallScreen />, {
+      preloadedState: { ...state(), game: { ...state().game, lobbies: [lobby] }, player: { id: 'p1', name: 'Anna', credits: 100, email: { address: 'a@b.it', verified: true } } },
+    });
+
+    expect(oro(container).map((b) => b.textContent)).toEqual(['Crea Nuova Partita']);
+    expect(screen.getByRole('button', { name: 'Prendi crediti' }).className).not.toMatch(/border-oro|text-oro/);
+    expect(screen.getByRole('button', { name: 'Unisciti' }).className).not.toMatch(/bg-oro/);
+  });
+
+  test('the way in of an admin is a link like the others, not gold', () => {
+    renderWithProviders(<HallScreen />, { preloadedState: { ...state(), player: { id: 'p1', name: 'Anna', credits: 100, role: 'admin' } } });
+
+    // Not gold at rest (it may light up on hover, like the other links)
+    expect(screen.getByRole('button', { name: /Amministrazione/ }).className).not.toMatch(/(^|\s)text-oro/);
+  });
+
+  test('the links of every day stay in view: the history and the rules', () => {
+    renderWithProviders(<HallScreen />, { preloadedState: state() });
+
+    expect(screen.getByRole('button', { name: /Storico e statistiche/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: /Le regole/ })).toBeVisible();
+  });
+
+  test('"Il tuo account" is closed: the e-mail, the exit and the deletion are inside, and the deletion comes last', () => {
+    // With the address verified the banner is not there, so the e-mail button can only be the one of the account
+    renderWithProviders(<HallScreen />, { preloadedState: { ...state(), player: { id: 'p1', name: 'Anna', credits: 100, email: { address: 'a@b.it', verified: true } } } });
+    const account = screen.getByRole('button', { name: 'Il tuo account' });
+
+    expect(account).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: "Esci dall'account" })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Elimina il mio account' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /e-mail$/ })).not.toBeInTheDocument();
+
+    fireEvent.click(account);
+
+    expect(account).toHaveAttribute('aria-expanded', 'true');
+    const nomi = screen.getAllByRole('button').map((b) => b.textContent);
+    expect(nomi.indexOf('Elimina il mio account')).toBeGreaterThan(nomi.indexOf("Esci dall'account"));
+    expect(nomi.indexOf("Esci dall'account")).toBeGreaterThan(nomi.indexOf('Il tuo account'));
+    expect(screen.getByRole('button', { name: 'Cambia e-mail' })).toBeVisible();
   });
 });

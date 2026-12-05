@@ -58,6 +58,19 @@ describe('CollezioniPanel', () => {
     expect(within(row('tris')).getByRole('button', { name: 'Usa il Jolly per TRIS' })).toBeEnabled();
   });
 
+  test('the Jolly that can be used is not gold: gold is for the one main action of the screen, the Jolly is a quiet button that is still unlike the off ones', () => {
+    renderPanel({ jollyPossibili: { tris: 1, sequenza: 0, scopa: 0, napola: 0 } });
+
+    const attivo = screen.getByRole('button', { name: 'Usa il Jolly per TRIS' });
+    expect(attivo.className).not.toMatch(/bg-oro/);
+    expect(attivo.className).not.toMatch(/border-dashed/);
+    expect(attivo.className).toMatch(/border-2/);
+    // The ones that cannot be used now are dashed and dimmed
+    const spento = screen.getByRole('button', { name: /^Jolly per SCOPA: non ancora possibile/ });
+    expect(spento.className).toMatch(/border-dashed/);
+    expect(spento.className).toMatch(/text-testo-3/);
+  });
+
   test('lists the five collections, each with its prize', () => {
     renderPanel();
 
