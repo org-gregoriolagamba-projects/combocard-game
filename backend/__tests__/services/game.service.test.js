@@ -227,6 +227,15 @@ describe('gameViewFor: the settings of the game', () => {
     expect(gameViewFor(stored(), 'p1').settings).toEqual(legacySettings());
   });
 
+  test('the view tells the rhythm and whether the game gives cards to who lets the time run out: not Tranquillo, yes the others and the games with no rhythm', () => {
+    const view = (extra) => gameViewFor(stored({ settings: SETTINGS, ...extra }), 'p1');
+
+    expect(view({ ritmo: 'tranquillo' })).toMatchObject({ ritmo: 'tranquillo', cartellini: false });
+    expect(view({ ritmo: 'normale' })).toMatchObject({ ritmo: 'normale', cartellini: true });
+    expect(view({ ritmo: 'veloce' }).cartellini).toBe(true);
+    expect(view({}).cartellini).toBe(true);
+  });
+
   test('the view still has no deck, no turn round, and no grid of the other players', () => {
     const view = gameViewFor(stored({ settings: SETTINGS, codaEstrattori: ['p2'], ultimoEstrattore: 'p1' }), 'p1');
 

@@ -165,7 +165,7 @@ All the routes below require `Authorization: Bearer <access token>`. The acting 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/api/games/lobby` | List public waiting games |
-| POST | `/api/games` | Create a new game |
+| POST | `/api/games` | Create a new game (the rhythm, `ritmo`: `tranquillo`, `normale` or `veloce`, chooses the wait between the cards and the limit of the turn; without it Normale) |
 | GET | `/api/games/:gameId` | Get a game you created or joined |
 | POST | `/api/games/:gameId/join` | Join a game |
 | POST | `/api/games/join-by-code` | Join a game with its short code (`AB-123-CD`) or with its id; the failed attempts are limited |
@@ -182,7 +182,7 @@ All the routes below require `Authorization: Bearer <access token>`. The acting 
 ### Settings Routes
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/api/settings` | The game settings in force, with their limits and defaults |
+| GET | `/api/settings` | The game settings in force, with their limits and defaults, and the three rhythms of a game with their numbers (`ritmi`) |
 
 ### Personal Routes
 | Method | Endpoint | Description |

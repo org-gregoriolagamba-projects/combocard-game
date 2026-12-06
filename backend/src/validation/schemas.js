@@ -8,6 +8,7 @@
 import Joi from "joi";
 import { ACCOUNT_ROLES, COLLECTION_TYPES, GAME_DEFAULTS } from "../config/constants.js";
 import { GAME_SETTING_KEYS, GAME_SETTING_LIMITS } from "../config/gameSettings.js";
+import { NOMI_RITMI } from "../config/ritmi.js";
 import { TERMS_VERSION } from "../config/legale.js";
 import { NOTICE_MESSAGE_MAX, NOTICE_SEVERITIES } from "../config/notices.js";
 
@@ -108,6 +109,8 @@ export const createGameSchema = Joi.object({
   soundsEnabled: Joi.boolean().strict(),
   // Who draws: the creator (classic, the default) or every player in turn
   estrazione: Joi.string().valid("creatore", "tutti"),
+  // How fast it goes: tranquillo, normale (the usual one) or veloce
+  ritmo: Joi.string().valid(...NOMI_RITMI),
 });
 
 export const claimCollectionSchema = Joi.object({

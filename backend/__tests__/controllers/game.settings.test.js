@@ -70,7 +70,8 @@ describe('the settings of a game', () => {
   describe('at the creation', () => {
     test('the game takes a copy of the current settings, and a later change does not reach it', async () => {
       const { game: before } = await newGame();
-      expect(before.settings).toEqual(gameState.settings);
+      // The settings of the admin, plus the limit of the turn that the game plays by (its rhythm)
+      expect(before.settings).toEqual({ ...gameState.settings, drawTurnSeconds: config.drawTurnSeconds });
       const copy = { ...before.settings };
 
       await change({ requiredCredits: 150, jollyHoldSeconds: 60 });

@@ -14,6 +14,7 @@ import { gameService } from "../../services";
 import { Button } from "../common";
 import { copyText } from "../../utils";
 import { linkInvito, testoInvito } from "../../utils/codicePartita";
+import { NOMI_RITMO, descrizioneRitmo } from "../../utils/ritmo.utils";
 import RegoleLink from "./RegoleLink";
 
 function LobbyScreen() {
@@ -188,6 +189,17 @@ function LobbyScreen() {
                 ? "Le carte le estraggono a turno tutti i giocatori."
                 : "Le carte le estrae il creatore."}
             </p>
+            {/* A game saved before the rhythm existed does not say one */}
+            {NOMI_RITMO[game?.ritmo] && (
+              <p className="mt-1 text-sm text-testo-2 [text-wrap:pretty]">
+                Ritmo {NOMI_RITMO[game.ritmo]}:{" "}
+                {descrizioneRitmo(
+                  { attesaSeconds: game.settings.drawCooldownSeconds, turnoSeconds: game.settings.drawTurnSeconds, cartellini: game.cartellini },
+                  { conTurni: game.estrazione === "tutti" },
+                )}
+                .
+              </p>
+            )}
             {game?.isPrivate && (
               <p className="mt-1 text-sm text-testo-2 [text-wrap:pretty]">
                 Gli amici entrano dalla Hall con «Unisciti a Partita Privata» e questo codice.

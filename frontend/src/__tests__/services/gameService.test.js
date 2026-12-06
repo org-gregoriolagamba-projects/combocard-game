@@ -1,7 +1,26 @@
 import api from '../../services/api';
-import { rematchGame, getRematchInvites } from '../../services/gameService';
+import { createGame, rematchGame, getRematchInvites } from '../../services/gameService';
 
 vi.mock('../../services/api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
+
+describe('gameService: createGame', () => {
+  beforeEach(() => api.post.mockReset());
+
+  test('sends what the creator chose, the rhythm included', async () => {
+    api.post.mockResolvedValue({ data: { gameId: 'g1' } });
+
+    await createGame({ requiredCredits: 100, isPrivate: false, maxPlayers: 4, soundsEnabled: true, estrazione: 'tutti', ritmo: 'tranquillo' });
+
+    expect(api.post).toHaveBeenCalledWith('/games', {
+      requiredCredits: 100,
+      isPrivate: false,
+      maxPlayers: 4,
+      soundsEnabled: true,
+      estrazione: 'tutti',
+      ritmo: 'tranquillo',
+    });
+  });
+});
 
 describe('gameService: Rigioca', () => {
   beforeEach(() => {

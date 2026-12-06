@@ -51,8 +51,9 @@ function RegoleGioco() {
             Estrae una carta alla volta, con una breve attesa tra una e l&apos;altra. Di norma estraggono a turno tutti
             i giocatori: il sistema sceglie chi, a giro, e il tempo che resta lo vedono tutti. Chi non estrae entro il
             tempo limite riceve un cartellino giallo e la carta esce da sola; la seconda volta è cartellino rosso e
-            non estrae più, ma continua a giocare. Se il creatore ha scelto di estrarre da solo, estrae lui. La carta
-            uscita si rivela a tutti.
+            non estrae più, ma continua a giocare. Se il creatore ha scelto di estrarre da solo, estrae lui. Chi crea la
+            partita sceglie il ritmo (Tranquillo, Normale o Veloce): cambiano l&apos;attesa tra le carte e il tempo del
+            turno, e nel ritmo Tranquillo non ci sono i cartellini. La carta uscita si rivela a tutti.
           </li>
           <li>
             Se la carta è sulla tua cartella si copre da sola con un sigillo: non devi fare niente. Quando una
