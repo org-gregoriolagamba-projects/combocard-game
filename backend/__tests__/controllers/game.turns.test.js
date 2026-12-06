@@ -396,6 +396,22 @@ describe('drawing by turns', () => {
       expect(game.players.find((p) => p.id === late).ammonizioni).toBe(1);
     });
 
+    test('a game saved before the rhythm existed is Normale in the list of the hall, and its rematch is Normale too', async () => {
+      const { gameId, game } = await newGame(['Anna', 'Carlo'], { estrazione: 'tutti' });
+      delete game.ritmo;
+      const altro = registerPlayer(gameState, 'Dario');
+      acceptRules(gameState, altro.id);
+      takeCredits(gameState, altro.id, 500);
+      const attesa = await call(createGame, altro.id, { body: { requiredCredits: 100, isPrivate: false } });
+      delete gameState.games[attesa.gameId].ritmo;
+
+      expect((await lobby()).find((l) => l.id === attesa.gameId).ritmo).toBe('normale');
+
+      finishGame(game, gameId, io, gameState);
+      const nuova = await call(rematchGame, players[0].id, { params: { gameId } });
+      expect(gameState.games[nuova.gameId].ritmo).toBe('normale');
+    });
+
     test('the rematch plays at the same rhythm', async () => {
       const { gameId, game } = await newGame(['Anna', 'Carlo'], { estrazione: 'tutti', ritmo: 'tranquillo' });
       finishGame(game, gameId, io, gameState);
