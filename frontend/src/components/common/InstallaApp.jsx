@@ -26,7 +26,7 @@ function InstallaApp() {
         <button
           type="button"
           onClick={installa}
-          className="mt-2 min-h-[44px] rounded-xl bg-oro px-5 font-bold text-inchiostro-900 transition hover:bg-oro-dark"
+          className="mt-2 min-h-[44px] rounded-xl pezzo pezzo-oro bg-oro px-5 font-bold text-inchiostro-900 hover:bg-oro-dark"
         >
           Installa l&apos;app
         </button>

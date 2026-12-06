@@ -21,7 +21,7 @@ import ConteggioTurno from "./ConteggioTurno";
 const contoProps = ({ scadenza, sospeso, restanteMs }) => ({ scadenza, sospeso, restanteMs });
 
 const PULSANTE =
-  "min-h-[52px] w-full rounded-xl px-4 font-bold transition focus-visible:outline-offset-2";
+  "pezzo min-h-[52px] w-full rounded-xl px-4 font-bold focus-visible:outline-offset-2";
 
 function BarraAzione({
   puoEstrarre,
@@ -69,7 +69,7 @@ function BarraAzione({
           className={`${PULSANTE} ${
             rigioca
               ? "border-2 border-linea-forte bg-notte-700 text-testo hover:bg-notte-600"
-              : "bg-oro text-inchiostro-900 shadow-md hover:bg-oro-dark"
+              : "pezzo-oro bg-oro text-inchiostro-900 hover:bg-oro-dark"
           }`}
         >
           Torna alla Hall
@@ -179,7 +179,7 @@ function BarraAzione({
           type="button"
           onClick={onDraw}
           disabled={!canDraw}
-          className={`${PULSANTE} relative overflow-hidden bg-oro text-inchiostro-900 shadow-md hover:bg-oro-dark disabled:cursor-not-allowed disabled:bg-notte-600 disabled:text-testo-2`}
+          className={`${PULSANTE} relative overflow-hidden pezzo-oro bg-oro text-inchiostro-900 hover:bg-oro-dark disabled:cursor-not-allowed disabled:bg-notte-600 disabled:text-testo-2`}
         >
           {drawCooldown > 0 && (
             <span
