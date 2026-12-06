@@ -81,6 +81,13 @@ describe('AUnPasso: the collections that are near, at the top of the game', () =
     expect(onJollyMode).toHaveBeenCalledWith('tris');
   });
 
+  test('without a handler for the Jolly, touching the button does nothing and does not break', () => {
+    const { onJollyMode, ...senza } = props();
+    render(<AUnPasso {...senza} />);
+
+    expect(() => fireEvent.click(screen.getByRole('button', { name: /Jolly per TRIS/ }))).not.toThrow();
+  });
+
   test('with no player, or at the end of the game, it shows nothing', () => {
     const { container, rerender } = render(<AUnPasso {...props({ currentPlayer: null })} />);
     expect(container).toBeEmptyDOMElement();
