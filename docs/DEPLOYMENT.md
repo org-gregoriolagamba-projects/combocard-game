@@ -335,6 +335,8 @@ pm2 startup   # prints a command to copy and run
 
 Run a single instance: the state of the active games lives in the memory of one process.
 
+**Stopping it.** On `SIGTERM` or `SIGINT` (a deploy, `pm2 restart`) the server closes the Socket.IO clients **and every open connection**, saves what is pending and exits with 0, with a limit of **10 seconds** (it then exits with 1 and says so in the log: platforms such as Render give about 30 seconds before `SIGKILL`). Without closing the connections, a browser that keeps polling kept the old process alive next to the new one, and its clients got "unknown session" (400) for a long time after a restart. The log lines are `👋 SIGTERM received…` and `💤 Process terminated`.
+
 ### 8. Verify
 
 - [ ] `https://game.example.com` opens with the padlock
