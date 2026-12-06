@@ -28,3 +28,22 @@ export function giroSigillo(row, col) {
   const n = (row * 7 + col * 13 + row * col * 3) % 17;
   return ((n % 9) - 4) * 2;
 }
+
+/**
+ * The lentils piled for an amount of credits: one under 100, two under 300, three under 600, four from there. Nothing (or no
+ * number, or a negative one) is an empty pile: the component still draws one faded lentil, so the place does not disappear.
+ * @param {number} crediti - Credits
+ * @returns {number} 0 to 4
+ */
+export function livelliPila(crediti) {
+  if (typeof crediti !== "number" || !Number.isFinite(crediti) || crediti <= 0) {
+    return 0;
+  }
+  if (crediti < 100) {
+    return 1;
+  }
+  if (crediti < 300) {
+    return 2;
+  }
+  return crediti < 600 ? 3 : 4;
+}

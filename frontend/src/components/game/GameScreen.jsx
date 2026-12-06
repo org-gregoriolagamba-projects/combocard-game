@@ -37,9 +37,9 @@ import CartaNapoletana from "./CartaNapoletana";
 import CollezioniPanel from "./CollezioniPanel";
 import AUnPasso from "./AUnPasso";
 import Mazzo from "./Mazzo";
+import PilaCrediti from "./PilaCrediti";
 import PlayersList from "./PlayersList";
 import GuidaPrimaPartita from "./GuidaPrimaPartita";
-import Credito from "./Credito";
 import RivelazioneCarta from "./RivelazioneCarta";
 import StoricoCarte from "./StoricoCarte";
 import PulsanteSuoni from "./PulsanteSuoni";
@@ -466,7 +466,7 @@ function GameScreen() {
                 <span aria-hidden="true">In palio</span>
               </dt>
               <dd className="titolo flex items-center justify-end gap-1 text-base leading-tight text-testo">
-                <Credito />
+                <PilaCrediti crediti={inPalio} />
                 {inPalio}
               </dd>
             </div>
@@ -479,7 +479,7 @@ function GameScreen() {
                 key={currentPlayer.gettoni}
                 className="titolo flex animate-conta items-center justify-end gap-1 text-base leading-tight text-testo"
               >
-                <Credito />
+                <PilaCrediti crediti={currentPlayer.gettoni} />
                 {currentPlayer.gettoni}
               </dd>
             </div>

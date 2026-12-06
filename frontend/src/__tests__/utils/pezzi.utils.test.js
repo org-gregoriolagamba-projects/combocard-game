@@ -1,4 +1,4 @@
-import { livelliMazzo, giroSigillo } from '../../utils/pezzi.utils';
+import { livelliMazzo, giroSigillo, livelliPila } from '../../utils/pezzi.utils';
 
 describe('livelliMazzo: how thick the pile of the deck is', () => {
   test.each([
@@ -46,5 +46,29 @@ describe('giroSigillo: each bean lies a little differently, always in the same w
     const angoli = new Set();
     for (let row = 0; row < 10; row++) for (let col = 0; col < 4; col++) angoli.add(giroSigillo(row, col));
     expect(angoli.size).toBeGreaterThanOrEqual(5);
+  });
+});
+
+describe('livelliPila: how many lentils are piled for an amount of credits', () => {
+  test.each([
+    [0, 0],
+    [1, 1],
+    [99, 1],
+    [100, 2],
+    [299, 2],
+    [300, 3],
+    [599, 3],
+    [600, 4],
+    [100000, 4],
+  ])('%i credits: %i lentils', (crediti, livelli) => {
+    expect(livelliPila(crediti)).toBe(livelli);
+  });
+
+  test('anything that is not a positive number is an empty pile, and never breaks', () => {
+    expect(livelliPila(undefined)).toBe(0);
+    expect(livelliPila(null)).toBe(0);
+    expect(livelliPila(-5)).toBe(0);
+    expect(livelliPila('x')).toBe(0);
+    expect(livelliPila(NaN)).toBe(0);
   });
 });
