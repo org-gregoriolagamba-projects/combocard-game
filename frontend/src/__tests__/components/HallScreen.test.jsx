@@ -373,11 +373,47 @@ describe('HallScreen', () => {
       expect(screen.getByRole('button', { name: 'Unisciti' })).toBeDisabled();
     });
 
-    test('the two exits have different names', () => {
-      renderWithProviders(<HallScreen />, { preloadedState: state() });
-      fireEvent.click(screen.getByRole('button', { name: 'Il tuo account' }));
+    describe('the exit from the account', () => {
+      test('is an icon at the right of the title "Hall", above the credits, and not in "Il tuo account" any more', () => {
+        renderWithProviders(<HallScreen />, { preloadedState: state() });
 
-      expect(screen.getByRole('button', { name: "Esci dall'account" })).toBeInTheDocument();
+        const uscita = screen.getByRole('button', { name: "Esci dall'account" });
+        const titolo = screen.getByRole('heading', { name: 'Hall' });
+        expect(titolo.parentElement.parentElement).toContainElement(uscita);
+        expect(uscita.textContent.trim()).toBe('');
+        // The credits come after it in the page
+        const crediti = screen.getByText('I tuoi crediti');
+        expect(uscita.compareDocumentPosition(crediti) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+        const account = screen.getByRole('button', { name: 'Il tuo account' });
+        fireEvent.click(account);
+        const pannello = document.getElementById(account.getAttribute('aria-controls'));
+        expect(within(pannello).queryByRole('button', { name: "Esci dall'account" })).not.toBeInTheDocument();
+      });
+
+      test('asks first: "Resta" closes the question and the player is still in', () => {
+        renderWithProviders(<HallScreen />, { preloadedState: state() });
+
+        fireEvent.click(screen.getByRole('button', { name: "Esci dall'account" }));
+        expect(screen.getByRole('heading', { name: "Uscire dall'account?" })).toBeInTheDocument();
+        expect(authService.logout).not.toHaveBeenCalled();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Resta' }));
+
+        expect(screen.queryByRole('heading', { name: "Uscire dall'account?" })).not.toBeInTheDocument();
+        expect(authService.logout).not.toHaveBeenCalled();
+      });
+
+      test('"Esci" logs out, and the question says that the password is needed to come back', async () => {
+        authService.logout.mockResolvedValue();
+        renderWithProviders(<HallScreen />, { preloadedState: state() });
+
+        fireEvent.click(screen.getByRole('button', { name: "Esci dall'account" }));
+        expect(screen.getByText(/ti serve la password/)).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Esci' }));
+
+        await waitFor(() => expect(authService.logout).toHaveBeenCalledTimes(1));
+      });
     });
 
     describe('a private game', () => {
@@ -718,13 +754,12 @@ describe('the Hall: one main action, the account out of the way', () => {
     expect(screen.getByRole('button', { name: /Le regole/ })).toBeVisible();
   });
 
-  test('"Il tuo account" is closed: the e-mail, the exit and the deletion are inside, and the deletion comes last', () => {
+  test('"Il tuo account" is closed: the e-mail and the deletion are inside, and the deletion comes last', () => {
     // With the address verified the banner is not there, so the e-mail button can only be the one of the account
     renderWithProviders(<HallScreen />, { preloadedState: { ...state(), player: { id: 'p1', name: 'Anna', credits: 100, email: { address: 'a@b.it', verified: true } } } });
     const account = screen.getByRole('button', { name: 'Il tuo account' });
 
     expect(account).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('button', { name: "Esci dall'account" })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Elimina il mio account' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /e-mail$/ })).not.toBeInTheDocument();
 
@@ -732,8 +767,8 @@ describe('the Hall: one main action, the account out of the way', () => {
 
     expect(account).toHaveAttribute('aria-expanded', 'true');
     const nomi = screen.getAllByRole('button').map((b) => b.textContent);
-    expect(nomi.indexOf('Elimina il mio account')).toBeGreaterThan(nomi.indexOf("Esci dall'account"));
-    expect(nomi.indexOf("Esci dall'account")).toBeGreaterThan(nomi.indexOf('Il tuo account'));
+    expect(nomi.indexOf('Elimina il mio account')).toBeGreaterThan(nomi.indexOf('Cambia e-mail'));
+    expect(nomi.indexOf('Cambia e-mail')).toBeGreaterThan(nomi.indexOf('Il tuo account'));
     expect(screen.getByRole('button', { name: 'Cambia e-mail' })).toBeVisible();
   });
 });
