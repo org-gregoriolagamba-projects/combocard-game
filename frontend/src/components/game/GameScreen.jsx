@@ -35,6 +35,7 @@ import { fetchPlayer } from "../../store/slices/playerSlice";
 import Cartella from "./Cartella";
 import CartaNapoletana from "./CartaNapoletana";
 import CollezioniPanel from "./CollezioniPanel";
+import AUnPasso from "./AUnPasso";
 import PlayersList from "./PlayersList";
 import GuidaPrimaPartita from "./GuidaPrimaPartita";
 import Credito from "./Credito";
@@ -47,7 +48,7 @@ import RigiocaPulsante from "./RigiocaPulsante";
 import RiepilogoFine from "./RiepilogoFine";
 import { puoRigiocare } from "../../utils/finePartita.utils";
 import { Modal, Button } from "../common";
-import { carteConJolly, celleVincenti } from "../../utils";
+import { carteConJolly, celleVincenti, servono, tessereConNomi } from "../../utils";
 import { useSegnaliTurno } from "../../hooks/useSegnaliTurno";
 
 const TIPI = ["tris", "sequenza", "scopa", "napola", "combocard_reale"];
@@ -92,6 +93,15 @@ function GameScreen() {
   const isCreator = game?.players?.[0]?.id === playerId;
   const creatorName = game?.players?.[0]?.name || "";
   const isGameFinished = game?.status === "finished";
+
+  // The cards of the sheet that would complete a collection nobody has obtained: the strip at the top names them and the sheet rings
+  // them (one calculation for both). Not at the end of the game
+  const ottenuteDaTutti = Object.keys(game?.collezioni ?? {}).filter((tipo) => game.collezioni[tipo]?.vinto);
+  const chiaveOttenute = ottenuteDaTutti.join(",");
+  const servonoPerTipo = useMemo(
+    () => (currentPlayer && game && !isGameFinished ? servono(currentPlayer.cartella, currentPlayer.coperte, chiaveOttenute ? chiaveOttenute.split(",") : []) : {}),
+    [currentPlayer, game, isGameFinished, chiaveOttenute]
+  );
 
   // Drawing by turns: the server says who draws and the times left; the creator has no privilege
   const tutti = game?.estrazione === "tutti";
@@ -413,49 +423,57 @@ function GameScreen() {
       {vittoriaRecente && <Coriandoli id={vittoriaRecente.tipo} />}
       {/* The header stays on top: the last card, the prize pool, the credits, the way out */}
       <header className="sticky top-0 z-30 border-b border-linea-forte bg-notte-800/95 shadow-lg">
-        <div className="mx-auto flex max-w-7xl items-center gap-3 px-3 py-1.5 max-[259px]:flex-wrap">
+        <div className="mx-auto flex max-w-7xl items-center gap-3 px-3 py-1 max-[259px]:flex-wrap">
           <div className="flex min-w-0 flex-1 items-center gap-2.5 max-[259px]:basis-full">
             {ultimaCartaEstratta ? (
               <CartaNapoletana
                 key={`${ultimaCartaEstratta.seme}-${ultimaCartaEstratta.valore}`}
                 valore={ultimaCartaEstratta.valore}
                 seme={ultimaCartaEstratta.seme}
-                className="h-[52px] w-auto shrink-0 animate-estrai rounded-[3px] border border-linea-forte shadow-md"
+                className="h-11 w-auto shrink-0 animate-estrai rounded-[3px] border border-linea-forte shadow-md"
               />
             ) : (
               <span
                 aria-hidden="true"
-                className="flex h-[52px] w-[29px] shrink-0 items-center justify-center rounded-[3px] border-2 border-dashed border-linea-forte"
+                className="flex h-11 w-[25px] shrink-0 items-center justify-center rounded-[3px] border-2 border-dashed border-linea-forte"
               />
             )}
             <div className="min-w-0">
-              <p className="text-[13px] font-bold leading-tight tabular-nums text-testo-2">
-                <span className="sr-only">Ultima carta. </span>
-                {game?.carteRimaste ?? 0} carte rimaste
-              </p>
+              {/* The card on one line, and how many are left under it: the header is 52 px, not 76 */}
               {ultimaCartaEstratta ? (
-                <p className="titolo truncate text-xl leading-tight text-testo" aria-live="polite">
-                  {ultimaCartaEstratta.valore}
-                  <span className="block truncate font-sans text-sm font-bold text-testo-2">
+                <p className="titolo truncate text-[17px] leading-tight text-testo" aria-live="polite">
+                  {ultimaCartaEstratta.valore}{" "}
+                  <span className="font-sans text-[13px] font-bold text-testo-2">
                     di {ultimaCartaEstratta.seme}
                   </span>
                 </p>
               ) : (
-                <p className="text-sm font-bold text-testo-2">Nessuna carta estratta</p>
+                <p className="truncate text-sm font-bold leading-tight text-testo-2">Nessuna carta</p>
               )}
+              <p className="text-xs font-bold leading-tight tabular-nums text-testo-2">
+                <span className="sr-only">Ultima carta. </span>
+                {game?.carteRimaste ?? 0} carte rimaste
+              </p>
             </div>
           </div>
 
-          <dl className="shrink-0 text-right">
+          {/* The pot and the credits side by side, with short words on the screen and the full names for who reads it */}
+          <dl className="flex shrink-0 gap-3 text-right">
             <div>
-              <dt className="text-xs leading-none text-testo-2">Crediti in palio</dt>
+              <dt className="text-[11px] leading-none text-testo-2">
+                <span className="sr-only">Crediti in palio</span>
+                <span aria-hidden="true">In palio</span>
+              </dt>
               <dd className="titolo flex items-center justify-end gap-1 text-base leading-tight text-testo">
                 <Credito />
                 {inPalio}
               </dd>
             </div>
             <div>
-              <dt className="text-xs leading-none text-testo-2">I tuoi crediti</dt>
+              <dt className="text-[11px] leading-none text-testo-2">
+                <span className="sr-only">I tuoi crediti</span>
+                <span aria-hidden="true">Tuoi</span>
+              </dt>
               <dd
                 key={currentPlayer.gettoni}
                 className="titolo flex animate-conta items-center justify-end gap-1 text-base leading-tight text-testo"
@@ -477,7 +495,22 @@ function GameScreen() {
         </div>
       </header>
 
-      <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 p-3 max-[359px]:p-2 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:p-6">
+      <div className="mx-auto grid max-w-7xl grid-cols-1 gap-3 p-2 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-4 lg:p-6">
+        {/* How near the player is to each collection, with the Jolly to hand: no scrolling down to the collections */}
+        {!isGameFinished && (
+          <div className="lg:col-span-2">
+            <AUnPasso
+              game={game}
+              currentPlayer={currentPlayer}
+              servonoPerTipo={servonoPerTipo}
+              jollyPossibili={jollyPossibili}
+              jollyBloccatoDa={pausa && !pausaMia ? pausa.name : null}
+              offline={offline}
+              isGameFinished={isGameFinished}
+              onJollyMode={handleAttivaModalitaJolly}
+            />
+          </div>
+        )}
         {!guidaChiusa && game?.status === "playing" && !(currentPlayer.collezioni?.length > 0) && (
           <div className="lg:col-span-2">
             <GuidaPrimaPartita onClose={chiudiGuida} />
@@ -495,12 +528,9 @@ function GameScreen() {
           </section>
         )}
 
-        <section ref={gridRef} className="superficie scroll-mt-20 p-2.5 max-[359px]:p-1.5 lg:sticky lg:top-24 lg:row-span-3 lg:self-start">
-          <div className="mb-1 flex items-center justify-between gap-2 px-1">
-            <h2 className="titolo text-lg text-testo">La tua cartella</h2>
-            {/* The negative margin keeps the row as high as the title: the button is 44 px and does not push the sheet down */}
-            {game?.soundsEnabled !== false && <PulsanteSuoni className="-my-2" />}
-          </div>
+        <section ref={gridRef} className="superficie scroll-mt-20 p-2 max-[359px]:p-1.5 lg:sticky lg:top-24 lg:row-span-3 lg:self-start lg:p-2.5">
+          {/* The title is for who reads the screen on a phone (it takes no room); on a wide screen it is seen */}
+          <h2 className="titolo sr-only text-lg text-testo lg:not-sr-only lg:mb-1 lg:px-1">La tua cartella</h2>
 
           {/* Under 320 px the sheet is wider than the screen: it scrolls in its own box, not the page */}
           <div className="max-[319px]:overflow-x-auto">
@@ -515,14 +545,19 @@ function GameScreen() {
               possibili={jollyMode ? carteJolly : null}
               destinazione={conversione}
               evidenziate={luci}
+              servono={tessereConNomi(servonoPerTipo)}
               ottenute={Object.keys(game?.collezioni ?? {}).filter((tipo) => game.collezioni[tipo]?.vinto)}
               onCardClick={handleSceglieCartaJolly}
             />
           </div>
 
-          <p className="mt-2 px-1 text-[13px] leading-snug text-testo-2">
-            Posto vuoto: carta che non hai. Puntino: carta già uscita.
-          </p>
+          {/* The legend and the sound button on one row: the button is 44 px and does not push the legend down */}
+          <div className="mt-2 flex items-start justify-between gap-2 px-1">
+            <p className="text-[13px] leading-snug text-testo-2">
+              Posto vuoto: carta che non hai. Puntino: carta già uscita.
+            </p>
+            {game?.soundsEnabled !== false && <PulsanteSuoni className="-my-2 shrink-0" />}
+          </div>
 
           {!isGameFinished && <div className="mt-3 hidden lg:block">{azione("panel")}</div>}
         </section>
