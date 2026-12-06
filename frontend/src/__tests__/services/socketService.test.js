@@ -8,6 +8,7 @@
 
 import { io } from 'socket.io-client';
 import socketService from '../../services/socketService';
+import { refreshAccessToken } from '../../services/api';
 
 vi.mock('socket.io-client', () => ({ io: vi.fn() }));
 vi.mock('../../services/api', () => ({ getAccessToken: vi.fn(() => 't'), refreshAccessToken: vi.fn() }));
@@ -183,5 +184,160 @@ describe('the state of the connection', () => {
     fake.fire('disconnect', 'transport close');
 
     expect(states).toEqual([]);
+  });
+});
+
+describe('the token that expired while the phone was asleep', () => {
+  let fake;
+  let states;
+  let stop;
+  const scaduto = () => fake.fire('connect_error', new Error('Unauthorized'));
+  // The renewal is a promise: let it settle
+  const lascia = () => vi.advanceTimersByTimeAsync(0);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.mocked(refreshAccessToken).mockReset();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    socketService.disconnect();
+    fake = makeSocket();
+    io.mockReturnValue(fake.socket);
+    states = [];
+    stop = socketService.onStato((stato) => states.push(stato));
+    socketService.connect();
+  });
+
+  afterEach(() => {
+    stop();
+    socketService.disconnect();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  test('the token is renewed and the socket connects again', async () => {
+    vi.mocked(refreshAccessToken).mockResolvedValue('nuovo');
+
+    scaduto();
+    await lascia();
+
+    expect(refreshAccessToken).toHaveBeenCalledTimes(1);
+    expect(fake.socket.connect).toHaveBeenCalledTimes(1);
+  });
+
+  test('if the renewal fails (the network is weak) the socket does not stay dead: it tries again, and the screen says so', async () => {
+    vi.mocked(refreshAccessToken).mockRejectedValueOnce(new Error('Failed to fetch')).mockRejectedValueOnce(new Error('Failed to fetch')).mockResolvedValue('nuovo');
+
+    scaduto();
+    await lascia();
+    expect(socketService.getStato()).toEqual({ stato: 'riprovo', tentativo: 1 });
+    expect(fake.socket.connect).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(refreshAccessToken).toHaveBeenCalledTimes(2);
+    expect(socketService.getStato()).toEqual({ stato: 'riprovo', tentativo: 2 });
+
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(refreshAccessToken).toHaveBeenCalledTimes(3);
+    expect(fake.socket.connect).toHaveBeenCalledTimes(1);
+  });
+
+  test('the wait grows (1, 2, 4, 8 seconds) up to 10, and the attempts do not end', async () => {
+    vi.mocked(refreshAccessToken).mockRejectedValue(new Error('Failed to fetch'));
+
+    scaduto();
+    await lascia();
+    for (const attesa of [1000, 2000, 4000, 8000, 10000, 10000]) {
+      const prima = vi.mocked(refreshAccessToken).mock.calls.length;
+      await vi.advanceTimersByTimeAsync(attesa - 1);
+      expect(vi.mocked(refreshAccessToken).mock.calls.length).toBe(prima);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(vi.mocked(refreshAccessToken).mock.calls.length).toBe(prima + 1);
+    }
+  });
+
+  test('after 30 seconds without a connection the screen offers "Ricollegati" (the renewals go on)', async () => {
+    vi.mocked(refreshAccessToken).mockRejectedValue(new Error('Failed to fetch'));
+
+    scaduto();
+    await vi.advanceTimersByTimeAsync(31_000);
+
+    expect(socketService.getStato().stato).toBe('persa');
+  });
+
+  test('if the session is over (no token) it does not try again: the app already took the player to the login', async () => {
+    vi.mocked(refreshAccessToken).mockResolvedValue(null);
+
+    scaduto();
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(refreshAccessToken).toHaveBeenCalledTimes(1);
+    expect(fake.socket.connect).not.toHaveBeenCalled();
+  });
+
+  test('a connection that succeeds starts the count again', async () => {
+    vi.mocked(refreshAccessToken).mockRejectedValueOnce(new Error('x')).mockRejectedValueOnce(new Error('x')).mockResolvedValue('nuovo');
+    scaduto();
+    await vi.advanceTimersByTimeAsync(3000);
+    fake.fire('connect');
+
+    vi.mocked(refreshAccessToken).mockRejectedValueOnce(new Error('x')).mockResolvedValue('nuovo');
+    scaduto();
+    await lascia();
+
+    expect(socketService.getStato()).toEqual({ stato: 'riprovo', tentativo: 1 });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(refreshAccessToken).toHaveBeenCalledTimes(5);
+  });
+
+  test('logging out stops the attempts', async () => {
+    vi.mocked(refreshAccessToken).mockRejectedValue(new Error('Failed to fetch'));
+    scaduto();
+    await lascia();
+
+    socketService.disconnect();
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(refreshAccessToken).toHaveBeenCalledTimes(1);
+  });
+
+  test('"Ricollegati" stops the wait of the renewal: the player asked for a clean connection', async () => {
+    vi.mocked(refreshAccessToken).mockRejectedValue(new Error('Failed to fetch'));
+    scaduto();
+    await lascia();
+
+    socketService.riconnetti();
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(refreshAccessToken).toHaveBeenCalledTimes(1);
+  });
+
+  test('a socket that is no longer the current one, or that is connected already, is left alone when the wait is over', async () => {
+    vi.mocked(refreshAccessToken).mockRejectedValue(new Error('Failed to fetch'));
+    scaduto();
+    await lascia();
+    fake.socket.connected = true;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(refreshAccessToken).toHaveBeenCalledTimes(1);
+
+    fake.socket.connected = false;
+    scaduto();
+    await lascia();
+    const secondo = makeSocket();
+    io.mockReturnValue(secondo.socket);
+    socketService.socket = secondo.socket;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(refreshAccessToken).toHaveBeenCalledTimes(2);
+  });
+
+  test('a second refusal while the first renewal is on its way does not start another', async () => {
+    let finisci;
+    vi.mocked(refreshAccessToken).mockReturnValue(new Promise((resolve) => { finisci = resolve; }));
+
+    scaduto();
+    scaduto();
+    finisci('nuovo');
+    await lascia();
+
+    expect(refreshAccessToken).toHaveBeenCalledTimes(1);
   });
 });

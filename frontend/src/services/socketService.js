@@ -46,11 +46,17 @@ const getSocketUrl = () => {
 // After this long without a connection the state is "persa": the screen offers to connect again
 const MS_PER_PERSA = 30_000;
 
+// The renewal of the token that failed (the network is weak) is tried again: 1, 2, 4, 8 seconds, then every 10, with no end
+const RINNOVO_ATTESA_MS = 1000;
+const RINNOVO_ATTESA_MAX_MS = 10_000;
+
 class SocketService {
   constructor() {
     this.socket = null;
     this.listeners = new Map();
     this.renewing = false;
+    this.tentativiRinnovo = 0;
+    this.timerRinnovo = null;
     this.stato = { stato: "ok", tentativo: 0 };
     this.ascoltatoriStato = new Set();
     this.timerPersa = null;
@@ -127,6 +133,9 @@ class SocketService {
     }
     clearTimeout(this.timerPersa);
     this.timerPersa = null;
+    // A clean connection asked by the player: the wait of the renewal that was going on is no longer needed
+    clearTimeout(this.timerRinnovo);
+    this.timerRinnovo = null;
     this.impostaStato("riprovo", 0);
     this.inizioProblema();
     this.socket.disconnect();
@@ -158,6 +167,7 @@ class SocketService {
     this.socket.on("connect", () => {
       // eslint-disable-next-line no-console
       console.log("🔌 Socket connected:", this.socket.id);
+      this.tentativiRinnovo = 0;
       this.fineProblema();
     });
 
@@ -194,8 +204,10 @@ class SocketService {
   }
 
   /**
-   * The server refuses a connection with an expired token and does not retry on
-   * its own: renew the token once, then connect again.
+   * The server refuses a connection with an expired token and does not retry on its own: renew the token, then connect
+   * again. If the renewal fails for a reason that is not the end of the session (the network is weak, the server is
+   * restarting) the socket must not stay dead: the screen says it is trying again, and the renewal is repeated with a wait
+   * that grows. If the session is over (no token) the app has already taken the player to the login, and nothing is tried.
    */
   async reconnectWithNewToken() {
     const socket = this.socket;
@@ -211,15 +223,35 @@ class SocketService {
       }
     } catch (error) {
       console.error("Socket connection error:", error.message);
+      this.riprovaRinnovo(socket);
     } finally {
       this.renewing = false;
     }
+  }
+
+  // The renewal failed: tell it, and try again after a wait that grows
+  riprovaRinnovo(socket) {
+    this.inizioProblema();
+    this.tentativiRinnovo += 1;
+    this.impostaStato(this.stato.stato === "persa" ? "persa" : "riprovo", this.tentativiRinnovo);
+    const attesa = Math.min(RINNOVO_ATTESA_MAX_MS, RINNOVO_ATTESA_MS * 2 ** (this.tentativiRinnovo - 1));
+    clearTimeout(this.timerRinnovo);
+    this.timerRinnovo = setTimeout(() => {
+      this.timerRinnovo = null;
+      // Not for a socket that was closed or replaced meanwhile, nor for one that is up again
+      if (this.socket === socket && !socket.connected) {
+        this.reconnectWithNewToken();
+      }
+    }, attesa);
   }
 
   /**
    * Disconnect from server
    */
   disconnect() {
+    clearTimeout(this.timerRinnovo);
+    this.timerRinnovo = null;
+    this.tentativiRinnovo = 0;
     if (this.socket) {
       this.socket.removeAllListeners();
       this.socket.disconnect();
