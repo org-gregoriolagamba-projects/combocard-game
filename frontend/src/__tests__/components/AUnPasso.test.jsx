@@ -81,6 +81,14 @@ describe('AUnPasso: the collections that are near, at the top of the game', () =
     expect(onJollyMode).toHaveBeenCalledWith('tris');
   });
 
+  test('with no player, or at the end of the game, it shows nothing', () => {
+    const { container, rerender } = render(<AUnPasso {...props({ currentPlayer: null })} />);
+    expect(container).toBeEmptyDOMElement();
+
+    rerender(<AUnPasso {...props({ isGameFinished: true })} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
   test('a collection that somebody obtained is not there', () => {
     render(<AUnPasso {...props({ game: partita({ tris: { vinto: true } }) })} />);
 

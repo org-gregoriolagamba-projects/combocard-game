@@ -316,6 +316,14 @@ describe('GameScreen', () => {
       expect(screen.getByText('Tuoi')).toBeInTheDocument();
     });
 
+    test('a game that does not say how many cards are left shows 0 in the header', () => {
+      const state = stateFor('carlo');
+      delete state.game.game.carteRimaste;
+      renderWithProviders(<GameScreen />, { preloadedState: state });
+
+      expect(screen.getByText(/0 carte rimaste/)).toBeInTheDocument();
+    });
+
     test('the header says the card on one line and how many are left under it', () => {
       const state = stateFor('carlo', { ultimaCartaEstratta: { valore: 'Re', seme: 'Coppe', emoji: '🏆' } });
       renderWithProviders(<GameScreen />, { preloadedState: state });
