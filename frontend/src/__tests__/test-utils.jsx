@@ -73,6 +73,11 @@ export const readySettings = {
     jollyMaxDeclarations: { min: 1, max: 10 },
     drawCooldownSeconds: { min: 3, max: 30 },
   },
+  ritmi: {
+    tranquillo: { attesaSeconds: 15, turnoSeconds: 120, cartellini: false },
+    normale: { attesaSeconds: 8, turnoSeconds: 60, cartellini: true },
+    veloce: { attesaSeconds: 5, turnoSeconds: 45, cartellini: true },
+  },
   status: 'ready',
   error: null,
   requestId: null,

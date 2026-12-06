@@ -1,5 +1,5 @@
 import React from 'react';
-import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { screen, fireEvent, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { HallScreen } from '../../components/game';
 import { renderWithProviders, readySettings } from '../test-utils';
@@ -271,6 +271,15 @@ describe('HallScreen', () => {
       });
     });
 
+    test('the radios do not shrink: a box of 20 px that stays 20 px (the first one was squashed to 13 px)', () => {
+      renderWithProviders(<HallScreen />, { preloadedState: state() });
+      openCreate();
+
+      for (const nome of ['A turno, tutti i giocatori', 'Solo il creatore']) {
+        expect(screen.getByLabelText(new RegExp(nome)).className, nome).toMatch(/shrink-0/);
+      }
+    });
+
     test('the sounds are on by default and the choice is sent with the game', () => {
       gameService.createGame.mockResolvedValue({ gameId: 'g1' });
       renderWithProviders(<HallScreen />, { preloadedState: state() });
@@ -364,11 +373,57 @@ describe('HallScreen', () => {
       expect(screen.getByRole('button', { name: 'Unisciti' })).toBeDisabled();
     });
 
-    test('the two exits have different names', () => {
-      renderWithProviders(<HallScreen />, { preloadedState: state() });
-      fireEvent.click(screen.getByRole('button', { name: 'Il tuo account' }));
+    describe('the exit from the account', () => {
+      test('is an icon at the right of the title "Hall", above the credits, and not in "Il tuo account" any more', () => {
+        renderWithProviders(<HallScreen />, { preloadedState: state() });
 
-      expect(screen.getByRole('button', { name: "Esci dall'account" })).toBeInTheDocument();
+        const uscita = screen.getByRole('button', { name: "Esci dall'account" });
+        const titolo = screen.getByRole('heading', { name: 'Hall' });
+        expect(titolo.parentElement.parentElement).toContainElement(uscita);
+        expect(uscita.textContent.trim()).toBe('');
+        // The credits come after it in the page
+        const crediti = screen.getByText('I tuoi crediti');
+        expect(uscita.compareDocumentPosition(crediti) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+        const account = screen.getByRole('button', { name: 'Il tuo account' });
+        fireEvent.click(account);
+        const pannello = document.getElementById(account.getAttribute('aria-controls'));
+        expect(within(pannello).queryByRole('button', { name: "Esci dall'account" })).not.toBeInTheDocument();
+      });
+
+      test('asks first: "Resta" closes the question and the player is still in', () => {
+        renderWithProviders(<HallScreen />, { preloadedState: state() });
+
+        fireEvent.click(screen.getByRole('button', { name: "Esci dall'account" }));
+        expect(screen.getByRole('heading', { name: "Uscire dall'account?" })).toBeInTheDocument();
+        expect(authService.logout).not.toHaveBeenCalled();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Resta' }));
+
+        expect(screen.queryByRole('heading', { name: "Uscire dall'account?" })).not.toBeInTheDocument();
+        expect(authService.logout).not.toHaveBeenCalled();
+      });
+
+      test('the key Esc closes the question too, without leaving', () => {
+        renderWithProviders(<HallScreen />, { preloadedState: state() });
+
+        fireEvent.click(screen.getByRole('button', { name: "Esci dall'account" }));
+        fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(authService.logout).not.toHaveBeenCalled();
+      });
+
+      test('"Esci" logs out, and the question says that the password is needed to come back', async () => {
+        authService.logout.mockResolvedValue();
+        renderWithProviders(<HallScreen />, { preloadedState: state() });
+
+        fireEvent.click(screen.getByRole('button', { name: "Esci dall'account" }));
+        expect(screen.getByText(/ti serve la password/)).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Esci' }));
+
+        await waitFor(() => expect(authService.logout).toHaveBeenCalledTimes(1));
+      });
     });
 
     describe('a private game', () => {
@@ -709,13 +764,12 @@ describe('the Hall: one main action, the account out of the way', () => {
     expect(screen.getByRole('button', { name: /Le regole/ })).toBeVisible();
   });
 
-  test('"Il tuo account" is closed: the e-mail, the exit and the deletion are inside, and the deletion comes last', () => {
+  test('"Il tuo account" is closed: the e-mail and the deletion are inside, and the deletion comes last', () => {
     // With the address verified the banner is not there, so the e-mail button can only be the one of the account
     renderWithProviders(<HallScreen />, { preloadedState: { ...state(), player: { id: 'p1', name: 'Anna', credits: 100, email: { address: 'a@b.it', verified: true } } } });
     const account = screen.getByRole('button', { name: 'Il tuo account' });
 
     expect(account).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('button', { name: "Esci dall'account" })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Elimina il mio account' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /e-mail$/ })).not.toBeInTheDocument();
 
@@ -723,8 +777,110 @@ describe('the Hall: one main action, the account out of the way', () => {
 
     expect(account).toHaveAttribute('aria-expanded', 'true');
     const nomi = screen.getAllByRole('button').map((b) => b.textContent);
-    expect(nomi.indexOf('Elimina il mio account')).toBeGreaterThan(nomi.indexOf("Esci dall'account"));
-    expect(nomi.indexOf("Esci dall'account")).toBeGreaterThan(nomi.indexOf('Il tuo account'));
+    expect(nomi.indexOf('Elimina il mio account')).toBeGreaterThan(nomi.indexOf('Cambia e-mail'));
+    expect(nomi.indexOf('Cambia e-mail')).toBeGreaterThan(nomi.indexOf('Il tuo account'));
     expect(screen.getByRole('button', { name: 'Cambia e-mail' })).toBeVisible();
+  });
+});
+
+describe('the Hall: the rhythm of the game', () => {
+  beforeEach(() => {
+    gameService.getLobby.mockResolvedValue([]);
+    settingsService.getSettings.mockResolvedValue({ values: readySettings.values, limits: readySettings.limits, defaults: readySettings.values, ritmi: readySettings.ritmi });
+  });
+  const openCreate = () => fireEvent.click(screen.getByRole('button', { name: /Crea Nuova Partita/ }));
+  const gruppo = () => screen.getByRole('radiogroup', { name: 'Ritmo del gioco' });
+
+  test('the form opens with the rhythm as its first control: three choices, each with its numbers, and Normale is chosen', () => {
+    renderWithProviders(<HallScreen />, { preloadedState: state() });
+    openCreate();
+
+    const scelte = within(gruppo()).getAllByRole('radio');
+    expect(scelte.map((r) => r.value)).toEqual(['tranquillo', 'normale', 'veloce']);
+    expect(scelte.map((r) => r.checked)).toEqual([false, true, false]);
+    expect(within(gruppo()).getByLabelText(/Tranquillo/)).toHaveAccessibleDescription('una carta ogni 15 secondi, turno di 2 minuti, senza cartellini');
+    expect(within(gruppo()).getByLabelText(/Normale/)).toHaveAccessibleDescription('una carta ogni 8 secondi, turno di 1 minuto, con i cartellini');
+    expect(within(gruppo()).getByLabelText(/Veloce/)).toHaveAccessibleDescription('una carta ogni 5 secondi, turno di 45 secondi, con i cartellini');
+    // The first control of the dialog, before the fee
+    const dialog = screen.getByRole('dialog');
+    const primo = dialog.querySelector('input, select, textarea');
+    expect(primo.name).toBe('ritmo');
+  });
+
+  test('the rows are whole rows of 44 px to tap', () => {
+    renderWithProviders(<HallScreen />, { preloadedState: state() });
+    openCreate();
+
+    within(gruppo()).getAllByRole('radio').forEach((radio) => {
+      expect(radio.closest('label').className).toMatch(/min-h-\[44px\]/);
+      expect(radio.className).toMatch(/shrink-0/);
+    });
+  });
+
+  test('the choice goes to the server with the game', async () => {
+    gameService.createGame.mockResolvedValue({ gameId: 'g1' });
+    gameService.joinGame.mockResolvedValue({ gameId: 'g1' });
+    gameService.getGame.mockResolvedValue({ id: 'g1', status: 'waiting', players: [] });
+    renderWithProviders(<HallScreen />, { preloadedState: state() });
+    openCreate();
+
+    fireEvent.click(within(gruppo()).getByLabelText(/Tranquillo/));
+    fireEvent.click(screen.getByRole('button', { name: /Crea Partita/ }));
+
+    await waitFor(() => expect(gameService.createGame).toHaveBeenCalledWith(expect.objectContaining({ ritmo: 'tranquillo' })));
+  });
+
+  test('without a choice the game is Normale', async () => {
+    gameService.createGame.mockResolvedValue({ gameId: 'g1' });
+    gameService.joinGame.mockResolvedValue({ gameId: 'g1' });
+    gameService.getGame.mockResolvedValue({ id: 'g1', status: 'waiting', players: [] });
+    renderWithProviders(<HallScreen />, { preloadedState: state() });
+    openCreate();
+
+    fireEvent.click(screen.getByRole('button', { name: /Crea Partita/ }));
+
+    await waitFor(() => expect(gameService.createGame).toHaveBeenCalledWith(expect.objectContaining({ ritmo: 'normale' })));
+  });
+
+  test('when only the creator draws, the descriptions say only the wait (there is no turn and no card)', () => {
+    renderWithProviders(<HallScreen />, { preloadedState: state() });
+    openCreate();
+
+    fireEvent.click(screen.getByLabelText(/Solo il creatore/));
+
+    expect(within(gruppo()).getByLabelText(/Tranquillo/)).toHaveAccessibleDescription('una carta ogni 15 secondi');
+    expect(within(gruppo()).getByLabelText(/Veloce/)).toHaveAccessibleDescription('una carta ogni 5 secondi');
+  });
+
+  test('without the rhythms from the server (an old answer) the form has no such choice, and the game goes with no rhythm', async () => {
+    const senza = { ...readySettings, ritmi: null };
+    gameService.createGame.mockResolvedValue({ gameId: 'g1' });
+    gameService.joinGame.mockResolvedValue({ gameId: 'g1' });
+    gameService.getGame.mockResolvedValue({ id: 'g1', status: 'waiting', players: [] });
+    settingsService.getSettings.mockResolvedValue({ values: senza.values, limits: senza.limits, defaults: senza.values });
+    renderWithProviders(<HallScreen />, { preloadedState: { ...state(100, senza) } });
+    openCreate();
+
+    expect(screen.queryByRole('radiogroup', { name: 'Ritmo del gioco' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Crea Partita/ }));
+    await waitFor(() => expect(gameService.createGame).toHaveBeenCalled());
+    expect(gameService.createGame.mock.calls[0][0].ritmo).toBeUndefined();
+  });
+
+  test('in the list a game that is not Normale says its rhythm; Normale and the games with none say nothing', async () => {
+    gameService.getLobby.mockResolvedValue([
+      { id: 'a', creatorName: 'Anna', playerCount: 1, maxPlayers: 4, requiredCredits: 50, ritmo: 'tranquillo' },
+      { id: 'b', creatorName: 'Bruno', playerCount: 1, maxPlayers: 4, requiredCredits: 50, ritmo: 'normale' },
+      { id: 'c', creatorName: 'Carla', playerCount: 1, maxPlayers: 4, requiredCredits: 50, ritmo: 'veloce' },
+      { id: 'd', creatorName: 'Dario', playerCount: 1, maxPlayers: 4, requiredCredits: 50 },
+    ]);
+    renderWithProviders(<HallScreen />, { preloadedState: state() });
+
+    const righe = await screen.findAllByRole('listitem');
+    const testo = (nome) => righe.find((r) => r.textContent.includes(nome)).textContent;
+    expect(testo('Anna')).toContain('Ritmo tranquillo');
+    expect(testo('Carla')).toContain('Ritmo veloce');
+    expect(testo('Bruno')).not.toMatch(/Ritmo/);
+    expect(testo('Dario')).not.toMatch(/Ritmo/);
   });
 });

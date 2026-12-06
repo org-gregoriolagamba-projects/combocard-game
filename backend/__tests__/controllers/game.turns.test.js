@@ -11,6 +11,8 @@ import { jest } from '@jest/globals';
 import {
   createGame,
   getGame,
+  getLobby,
+  rematchGame,
   joinGame,
   startGame,
   drawCard,
@@ -19,6 +21,7 @@ import {
   cancelJollyChoice,
 } from '../../src/controllers/game.controller.js';
 import { riarmaTurni } from '../../src/services/estrazione.service.js';
+import { finishGame } from '../../src/services/game.service.js';
 import { legacySettings } from '../../src/services/settings.service.js';
 import { registerPlayer, takeCredits, acceptRules } from '../../src/services/player.service.js';
 import { createMemoryStore } from '../../src/db/store.js';
@@ -300,6 +303,126 @@ describe('drawing by turns', () => {
     });
   });
 
+  describe('the rhythm of the game', () => {
+    const TRANQUILLO_ATTESA = 15_000;
+    const TRANQUILLO_TURNO = 120_000;
+    const lobby = () => call(getLobby, players[0].id);
+
+    test('a game with no choice is Normale: the wait of the admin and the limit of the server, copied in the game', async () => {
+      const { game } = await newGame(['Anna', 'Carlo']);
+
+      expect(game.ritmo).toBe('normale');
+      expect(game.settings).toMatchObject({ drawCooldownSeconds: config.drawCooldownSeconds, drawTurnSeconds: config.drawTurnSeconds });
+    });
+
+    test('Tranquillo and Veloce have their own wait and limit in the game, whatever the admin chose', async () => {
+      const tranquillo = await newGame(['Anna', 'Carlo'], { estrazione: 'tutti', ritmo: 'tranquillo' });
+      expect(tranquillo.game.ritmo).toBe('tranquillo');
+      expect(tranquillo.game.settings).toMatchObject({ drawCooldownSeconds: 15, drawTurnSeconds: 120 });
+
+      const veloce = await newGame(['Dora', 'Elia'], { estrazione: 'tutti', ritmo: 'veloce' });
+      expect(veloce.game.settings).toMatchObject({ drawCooldownSeconds: 5, drawTurnSeconds: 45 });
+    });
+
+    test('the view of the game and the list of the hall tell the rhythm', async () => {
+      const { gameId } = await newGame(['Anna', 'Carlo'], { estrazione: 'tutti', ritmo: 'tranquillo', isPrivate: false });
+      // A game that has started is not in the list: a waiting one, of somebody else, is
+      const altro = registerPlayer(gameState, 'Dario');
+      acceptRules(gameState, altro.id);
+      takeCredits(gameState, altro.id, 500);
+      const attesa = await call(createGame, altro.id, { body: { requiredCredits: 100, ritmo: 'veloce', isPrivate: false } });
+
+      const view = await call(getGame, players[0].id, { params: { gameId } });
+
+      expect((view.game ?? view).ritmo).toBe('tranquillo');
+      expect((await lobby()).find((l) => l.id === attesa.gameId)).toMatchObject({ ritmo: 'veloce' });
+    });
+
+    test('Tranquillo waits 15 seconds between the cards: too soon is refused, saying how long to wait', async () => {
+      const { gameId, game } = await newGame(['Anna', 'Carlo'], { estrazione: 'tutti', ritmo: 'tranquillo' });
+      await avanza(COOLDOWN);
+
+      await expect(draw(game.turno.playerId, gameId)).rejects.toMatchObject({ statusCode: 429 });
+      await avanza(TRANQUILLO_ATTESA - COOLDOWN);
+      await expect(draw(game.turno.playerId, gameId)).resolves.toBeDefined();
+    });
+
+    test('Tranquillo gives 2 minutes to the turn, and when they are over the card comes out by itself with no card for the player', async () => {
+      const { game } = await newGame(['Anna', 'Carlo'], { estrazione: 'tutti', ritmo: 'tranquillo' });
+      const late = game.turno.playerId;
+
+      await avanza(TRANQUILLO_TURNO - 1000);
+      expect(game.carteEstratte).toHaveLength(0);
+      await avanza(1000);
+
+      expect(game.carteEstratte).toHaveLength(1);
+      expect(game.players.find((p) => p.id === late).ammonizioni ?? 0).toBe(0);
+      expect(eventsNamed('ammonizione')).toEqual([]);
+    });
+
+    test('in Tranquillo nobody is sent away for being slow: after many turns that run out everybody still draws', async () => {
+      const { game } = await newGame(['Anna', 'Carlo'], { estrazione: 'tutti', ritmo: 'tranquillo' });
+
+      for (let i = 0; i < 6; i++) {
+        await avanza(TRANQUILLO_TURNO);
+      }
+
+      expect(game.players.every((p) => !p.espulso)).toBe(true);
+      expect(game.carteEstratte.length).toBeGreaterThanOrEqual(6);
+      expect(eventsNamed('ammonizione')).toEqual([]);
+    });
+
+    test('Veloce gives 45 seconds to the turn, with the cards as in Normale', async () => {
+      const { game } = await newGame(['Anna', 'Carlo'], { estrazione: 'tutti', ritmo: 'veloce' });
+      const late = game.turno.playerId;
+
+      await avanza(44_000);
+      expect(game.carteEstratte).toHaveLength(0);
+      await avanza(1000);
+
+      expect(game.carteEstratte).toHaveLength(1);
+      expect(game.players.find((p) => p.id === late).ammonizioni).toBe(1);
+    });
+
+    test('a game saved before the rhythm existed has no limit of its own: it uses the one of the server, with the cards', async () => {
+      const { game } = await newGame(['Anna', 'Carlo']);
+      delete game.ritmo;
+      delete game.settings.drawTurnSeconds;
+      game.turno.scadenza = Date.now() + config.drawTurnSeconds * 1000;
+      const late = game.turno.playerId;
+
+      await avanza(TURNO);
+
+      expect(game.players.find((p) => p.id === late).ammonizioni).toBe(1);
+    });
+
+    test('a game saved before the rhythm existed is Normale in the list of the hall, and its rematch is Normale too', async () => {
+      const { gameId, game } = await newGame(['Anna', 'Carlo'], { estrazione: 'tutti' });
+      delete game.ritmo;
+      const altro = registerPlayer(gameState, 'Dario');
+      acceptRules(gameState, altro.id);
+      takeCredits(gameState, altro.id, 500);
+      const attesa = await call(createGame, altro.id, { body: { requiredCredits: 100, isPrivate: false } });
+      delete gameState.games[attesa.gameId].ritmo;
+
+      expect((await lobby()).find((l) => l.id === attesa.gameId).ritmo).toBe('normale');
+
+      finishGame(game, gameId, io, gameState);
+      const nuova = await call(rematchGame, players[0].id, { params: { gameId } });
+      expect(gameState.games[nuova.gameId].ritmo).toBe('normale');
+    });
+
+    test('the rematch plays at the same rhythm', async () => {
+      const { gameId, game } = await newGame(['Anna', 'Carlo'], { estrazione: 'tutti', ritmo: 'tranquillo' });
+      finishGame(game, gameId, io, gameState);
+
+      const nuova = await call(rematchGame, players[0].id, { params: { gameId } });
+
+      expect(gameState.games[nuova.gameId].ritmo).toBe('tranquillo');
+      expect(gameState.games[nuova.gameId].settings).toMatchObject({ drawCooldownSeconds: 15, drawTurnSeconds: 120 });
+    });
+  });
+
   describe('who leaves and who is away', () => {
     test('if the player on turn leaves, another one takes the turn', async () => {
       const { gameId, game } = await newGame(['Anna', 'Carlo', 'Dora']);
@@ -330,6 +453,90 @@ describe('drawing by turns', () => {
       }
 
       expect(seen).not.toContain(away.id);
+    });
+
+    // The next turn is given right after a draw, so "the one who is next" is read in the queue of the round
+    const prossimo = (game) => game.codaEstrattori[0];
+
+    test('a player who is away at their turn does not lose it: when they are back the next draw is theirs', async () => {
+      const { gameId, game } = await newGame(['Anna', 'Carlo', 'Dora', 'Elia']);
+      await avanza(COOLDOWN);
+      const dormiente = byId(prossimo(game));
+      online.delete(dormiente.id);
+
+      await draw(game.turno.playerId, gameId);
+      // Their slot came and they were away: skipped, and remembered
+      expect(game.turno.playerId).not.toBe(dormiente.id);
+      expect(game.saltatiEstrattori).toEqual([dormiente.id]);
+
+      online.add(dormiente.id);
+      await avanza(COOLDOWN);
+      await draw(game.turno.playerId, gameId);
+
+      expect(game.turno.playerId).toBe(dormiente.id);
+      expect(game.saltatiEstrattori).toEqual([]);
+    });
+
+    test('the turn that was owed is given once, not once for every time the player was skipped', async () => {
+      const { gameId, game } = await newGame(['Anna', 'Carlo', 'Dora']);
+      await avanza(COOLDOWN);
+      const dormiente = byId(prossimo(game));
+      online.delete(dormiente.id);
+
+      // Two rounds go by with the player away: skipped more than once, owed one turn
+      for (let i = 0; i < 5; i++) {
+        await draw(game.turno.playerId, gameId);
+        await avanza(COOLDOWN);
+      }
+      expect(game.saltatiEstrattori).toEqual([dormiente.id]);
+
+      online.add(dormiente.id);
+      await draw(game.turno.playerId, gameId);
+      // The debt is paid with the first turn after they are back, and the player is not drawn twice in a row
+      expect(game.turno.playerId).toBe(dormiente.id);
+      expect(game.saltatiEstrattori).toEqual([]);
+      await avanza(COOLDOWN);
+      await draw(game.turno.playerId, gameId);
+      expect(game.turno.playerId).not.toBe(dormiente.id);
+      expect(game.saltatiEstrattori).toEqual([]);
+    });
+
+    test('whoever is still away does not stop the others, and keeps the debt for when they are back', async () => {
+      const { gameId, game } = await newGame(['Anna', 'Carlo', 'Dora']);
+      await avanza(COOLDOWN);
+      const dormiente = byId(prossimo(game));
+      online.delete(dormiente.id);
+      const seen = [];
+
+      for (let i = 0; i < 6; i++) {
+        await draw(game.turno.playerId, gameId);
+        await avanza(COOLDOWN);
+        seen.push(game.turno.playerId);
+      }
+
+      expect(seen).not.toContain(dormiente.id);
+      expect(game.saltatiEstrattori).toEqual([dormiente.id]);
+    });
+
+    test('a player who leaves, or who has a red card, is not owed a turn', async () => {
+      const { gameId, game } = await newGame(['Anna', 'Carlo', 'Dora', 'Elia']);
+      await avanza(COOLDOWN);
+      const [primo, secondo] = [byId(game.codaEstrattori[0]), byId(game.codaEstrattori[1])];
+      online.delete(primo.id);
+      online.delete(secondo.id);
+      await draw(game.turno.playerId, gameId);
+      expect(game.saltatiEstrattori).toEqual(expect.arrayContaining([primo.id]));
+
+      // One leaves, the other gets the red card: both go away from the debts
+      await call(leaveGame, primo.id, { params: { gameId } });
+      game.players.find((p) => p.id === secondo.id).espulso = true;
+      online.add(secondo.id);
+      await avanza(COOLDOWN);
+      await draw(game.turno.playerId, gameId);
+
+      expect(game.saltatiEstrattori).not.toContain(primo.id);
+      expect(game.saltatiEstrattori).not.toContain(secondo.id);
+      expect(game.turno.playerId).not.toBe(secondo.id);
     });
 
     test('if nobody is connected the server cannot tell who is away, and skips nobody', async () => {

@@ -17,6 +17,7 @@ import { AppError } from "../utils/AppError.js";
 import { shuffleArray } from "../utils/card.utils.js";
 import { GAME_DEFAULTS, GAME_STATUS } from "../config/constants.js";
 import config from "../config/index.js";
+import { conCartellini } from "../config/ritmi.js";
 import { settingsOfGame } from "./settings.service.js";
 import { autoClaimCollezioni } from "./game.service.js";
 import { CREDIT_MOVEMENT, trackCredits, saveGameSafely } from "./persistence.service.js";
@@ -33,7 +34,8 @@ const contesti = new Map();
 
 // The wait between two draws: the one the game was created with (see settings.service.js)
 const attesaMs = (game) => settingsOfGame(game).drawCooldownSeconds * 1000;
-const limiteMs = () => config.drawTurnSeconds * 1000;
+// The limit of the turn of the game (its rhythm); a game saved before it existed uses the one of the server
+const limiteMs = (game) => (settingsOfGame(game).drawTurnSeconds ?? config.drawTurnSeconds) * 1000;
 
 // The turn is stopped by a pause of the jolly: it remembers when (a number) or not (null)
 const inSospeso = (turno) => typeof turno.sospesoDa === "number";
@@ -58,20 +60,44 @@ const puoEstrarre = (game, ctx, giocatore) =>
   !giocatore.espulso &&
   (collegato(ctx.io, giocatore.id) || !game.players.some((p) => collegato(ctx.io, p.id)));
 
-/** The next player of the round, or null when nobody can draw */
+/**
+ * The next player, or null when nobody can draw. The round is a shuffled queue of the players who are connected; whoever is away
+ * when their turn comes is skipped (the game does not wait) but is remembered in `saltatiEstrattori`: they are owed that turn, and
+ * the first draw after they are back is theirs (once, however many times they were skipped). So nobody who is in the game and
+ * comes back stays without a turn. A player who leaves or has a red card is not owed.
+ */
 function prossimoEstrattore(game, ctx) {
   let coda = game.codaEstrattori ?? [];
+  const giocatore = (id) => game.players.find((p) => p.id === id);
   const valido = (id) => {
-    const giocatore = game.players.find((p) => p.id === id);
-    return Boolean(giocatore) && puoEstrarre(game, ctx, giocatore);
+    const g = giocatore(id);
+    return Boolean(g) && puoEstrarre(game, ctx, g);
   };
+  const inDebito = (id) => {
+    const g = giocatore(id);
+    return Boolean(g) && !g.espulso;
+  };
+  const saltati = (game.saltatiEstrattori ?? []).filter(inDebito);
+
+  // Who was away at their turn and is back has it now
+  const tornato = saltati.find(valido);
+  if (tornato) {
+    game.saltatiEstrattori = saltati.filter((id) => id !== tornato);
+    game.codaEstrattori = coda.filter((id) => id !== tornato);
+    return tornato;
+  }
 
   for (let giro = 0; giro < 2; giro++) {
     while (coda.length > 0) {
       const id = coda.shift();
       if (valido(id)) {
         game.codaEstrattori = coda;
+        game.saltatiEstrattori = saltati;
         return id;
+      }
+      // Away: skipped, and owed the turn
+      if (inDebito(id) && !saltati.includes(id)) {
+        saltati.push(id);
       }
     }
 
@@ -87,6 +113,7 @@ function prossimoEstrattore(game, ctx) {
   }
 
   game.codaEstrattori = [];
+  game.saltatiEstrattori = saltati;
   return null;
 }
 
@@ -98,7 +125,7 @@ function assegnaTurno(game, ctx, { mantieniAttesa = false } = {}) {
     playerId,
     attesaFino,
     // Nobody on turn: the card is drawn by itself as soon as the wait is over
-    scadenza: playerId ? adesso + limiteMs() : attesaFino,
+    scadenza: playerId ? adesso + limiteMs(game) : attesaFino,
     sospesoDa: game.turno?.sospesoDa ?? null,
   };
   if (playerId) {
@@ -146,6 +173,10 @@ function armaTimer(game, gameId) {
 }
 
 function ammonisci(game, gameId, ctx, playerId) {
+  // Tranquillo has no cards: when the time runs out the card comes out by itself and nothing else happens
+  if (!conCartellini(game)) {
+    return;
+  }
   const giocatore = game.players.find((p) => p.id === playerId);
   if (!giocatore) {
     return;

@@ -232,6 +232,109 @@ describe('GameScreen', () => {
     expect(screen.queryByRole('button', { name: /Jolly per COMBOCARD REALE/ })).not.toBeInTheDocument();
   });
 
+  describe('the top of the game on a small phone', () => {
+    // The usual sheet makes the tris only with the Jolly (no Sei di Denari on it). Here the sixth card is the one the tris lacks:
+    // two Sei covered and the third one on the sheet, still to cover
+    const conCartaChePuoServire = (id) => {
+      const state = stateFor(id);
+      const cartellaNuova = state.game.currentPlayer.cartella.map((riga) => riga.map((x) => ({ ...x })));
+      const posto = cartellaNuova.flat().findIndex((x) => x.valore === 'Cinque' && x.seme === 'Denari');
+      cartellaNuova[Math.floor(posto / 5)][posto % 5] = { valore: 'Sei', seme: 'Denari', emoji: '', valoreNum: 6 };
+      state.game.currentPlayer = { ...state.game.currentPlayer, cartella: cartellaNuova };
+      return state;
+    };
+
+    test('under the header there is the strip "A un passo": the tris is completed by the Jolly, which is to hand', () => {
+      renderWithProviders(<GameScreen />, { preloadedState: stateFor('carlo') });
+
+      const striscia = screen.getByRole('region', { name: 'A un passo' });
+      expect(within(striscia).getByTestId('a-un-passo-tris')).toHaveTextContent('col Jolly');
+      expect(within(striscia).getByRole('button', { name: 'Jolly per TRIS' })).toBeEnabled();
+      // No card of the sheet makes it: nothing is named and nothing has a ring
+      expect(screen.queryByText(/Ti servono:/)).not.toBeInTheDocument();
+    });
+
+    test('when a card of the sheet completes the tris the strip names it and says "ne manca 1"; the same card has the ring on the sheet', () => {
+      renderWithProviders(<GameScreen />, { preloadedState: conCartaChePuoServire('carlo') });
+
+      expect(screen.getByTestId('a-un-passo-tris')).toHaveTextContent('ne manca 1');
+      expect(screen.getByText(/Ti servono:/)).toHaveTextContent('Sei di Denari');
+      expect(screen.getByRole('button', { name: 'Sei di Denari, ti serve per Tris' }).className).toMatch(/ring-oro/);
+    });
+
+    test('the button of the strip starts the Jolly for that collection, and the rings go away (the gold is for the cards that can be chosen)', () => {
+      // Four Spade covered: any other Spade completes the scopa (rings); the tris is still only for the Jolly
+      const state = stateFor('carlo');
+      state.game.currentPlayer = { ...state.game.currentPlayer, coperte: state.game.currentPlayer.coperte.map((riga, r) => riga.map((v, c) => v || (r === 0 && c < 3))) };
+      renderWithProviders(<GameScreen />, { preloadedState: state });
+      expect(screen.getAllByRole('button', { name: /ti serve per Scopa/ }).length).toBeGreaterThan(0);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Jolly per TRIS' }));
+
+      expect(screen.getAllByRole('group', { name: /Jolly/ }).length).toBeGreaterThan(0);
+      expect(screen.queryByRole('button', { name: /ti serve per/ })).not.toBeInTheDocument();
+    });
+
+    test('at the end of the game the strip and the rings are gone', () => {
+      const state = conCartaChePuoServire('carlo');
+      state.game.game.status = 'finished';
+      renderWithProviders(<GameScreen />, { preloadedState: state });
+
+      expect(screen.queryByRole('region', { name: 'A un passo' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /ti serve per/ })).not.toBeInTheDocument();
+    });
+
+    test('a collection that somebody obtained is not in the strip, nor does it give a ring', () => {
+      const state = conCartaChePuoServire('carlo');
+      state.game.game.collezioni = { ...state.game.game.collezioni, tris: { vinto: true, vincitore: ['anna'] } };
+      renderWithProviders(<GameScreen />, { preloadedState: state });
+
+      expect(screen.queryByTestId('a-un-passo-tris')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Sei di Denari, ti serve per Tris' })).not.toBeInTheDocument();
+    });
+
+    test('the title of the sheet stays for who reads the screen, but it takes no room (the sound button is not in its row any more)', () => {
+      renderWithProviders(<GameScreen />, { preloadedState: stateFor('carlo') });
+
+      const titolo = screen.getByRole('heading', { name: 'La tua cartella' });
+      expect(titolo.className).toMatch(/sr-only/);
+      // The sound button is on the row of the legend, under the sheet
+      const suoni = screen.getByRole('button', { name: /i suoni/ });
+      expect(suoni.parentElement).toHaveTextContent('Posto vuoto');
+      expect(suoni.parentElement).not.toContainElement(titolo);
+    });
+
+    test('the header says the pot and the credits in two columns, with their full names for who reads the screen', () => {
+      renderWithProviders(<GameScreen />, { preloadedState: stateFor('carlo') });
+
+      const palio = screen.getByText('Crediti in palio');
+      const tuoi = screen.getByText('I tuoi crediti');
+      expect(palio.className).toMatch(/sr-only/);
+      expect(tuoi.className).toMatch(/sr-only/);
+      // Short words on the screen
+      expect(screen.getByText('In palio')).toBeInTheDocument();
+      expect(screen.getByText('Tuoi')).toBeInTheDocument();
+    });
+
+    test('a game that does not say how many cards are left shows 0 in the header', () => {
+      const state = stateFor('carlo');
+      delete state.game.game.carteRimaste;
+      renderWithProviders(<GameScreen />, { preloadedState: state });
+
+      expect(screen.getByText(/0 carte rimaste/)).toBeInTheDocument();
+    });
+
+    test('the header says the card on one line and how many are left under it', () => {
+      const state = stateFor('carlo', { ultimaCartaEstratta: { valore: 'Re', seme: 'Coppe', emoji: '🏆' } });
+      renderWithProviders(<GameScreen />, { preloadedState: state });
+
+      const carta = screen.getByText('di Coppe').parentElement;
+      expect(carta).toHaveTextContent('Re di Coppe');
+      const rimaste = screen.getByText(/carte rimaste/);
+      expect(carta.compareDocumentPosition(rimaste) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+  });
+
   test('the collections cannot be claimed by hand: the server wins them by itself', () => {
     renderWithProviders(<GameScreen />, { preloadedState: stateFor('carlo') });
 
@@ -456,6 +559,15 @@ describe('GameScreen', () => {
     expect(screen.getAllByRole('button', { name: 'Torna alla Hall' })[0].className).toMatch(/bg-oro/);
   });
 
+  test('with the player but not the game yet (it was just entered, the game is being read) it shows the loading, not a shell with old data', () => {
+    const state = stateFor('anna');
+    state.game.game = null;
+    renderWithProviders(<GameScreen />, { preloadedState: state });
+
+    expect(screen.getByText('Caricamento...')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Estrai Carta/ })).not.toBeInTheDocument();
+  });
+
   test('a game in progress does not offer it', () => {
     renderWithProviders(<GameScreen />, { preloadedState: stateFor('anna') });
 
@@ -476,7 +588,7 @@ describe('GameScreen', () => {
     test('says so when nothing has been drawn yet', () => {
       renderWithProviders(<GameScreen />, { preloadedState: stateFor('carlo') });
 
-      expect(screen.getByText('Nessuna carta estratta')).toBeInTheDocument();
+      expect(screen.getByText('Nessuna carta')).toBeInTheDocument();
     });
   });
 

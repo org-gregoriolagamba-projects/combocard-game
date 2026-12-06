@@ -260,6 +260,14 @@ describe('createGameSchema', () => {
     expect(isValid(createGameSchema, {})).toBe(true);
   });
 
+  test('the rhythm is one of the three, or absent', () => {
+    for (const ritmo of ['tranquillo', 'normale', 'veloce']) {
+      expect(isValid(createGameSchema, { ritmo })).toBe(true);
+    }
+    expect(isValid(createGameSchema, { ritmo: 'lentissimo' })).toBe(false);
+    expect(isValid(createGameSchema, { ritmo: 5 })).toBe(false);
+  });
+
   test('removes a player sent in the body', () => {
     const { value } = createGameSchema.validate({ playerId: 'p1' }, { stripUnknown: true });
     expect(value).toEqual({});

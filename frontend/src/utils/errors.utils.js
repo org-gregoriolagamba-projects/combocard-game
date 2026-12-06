@@ -13,6 +13,9 @@ const GENERIC = "Qualcosa non ha funzionato: riprova tra poco";
 const NETWORK = "Impossibile contattare il server: controlla la connessione e riprova";
 const INVALID_DATA = "I dati inseriti non sono validi";
 
+// The server says the game does not exist, also to somebody who was not invited: for an invitation it means it is gone
+export const PARTITA_NON_TROVATA = "Partita non trovata: controlla il codice";
+
 const EXACT = {
   "Invalid username or password": "Nome utente o password non corretti",
   "Username already taken": "Questo nome utente è già in uso",
@@ -25,7 +28,7 @@ const EXACT = {
   "Player name is required": "Inserisci un nome utente",
   "Invalid amount": "Inserisci un importo valido",
   "Insufficient credits": "Non hai crediti sufficienti",
-  "Game not found": "Partita non trovata: controlla il codice",
+  "Game not found": PARTITA_NON_TROVATA,
   "Game already started": "La partita è già iniziata",
   "The game is already finished": "La partita è già finita",
   "Game not in playing state": "La partita non è in corso",

@@ -11,10 +11,11 @@ import React, { useState } from "react";
 import PropTypes from "prop-types";
 import { useDispatch, useSelector } from "react-redux";
 import { gameService } from "../../services";
-import { joinGame, setGame, startRematch } from "../../store/slices/gameSlice";
+import { joinGame, rimuoviRigioca, setGame, startRematch } from "../../store/slices/gameSlice";
 import { removeInvito } from "../../store/slices/rigiocaSlice";
 import { addToast } from "../../store/slices/uiSlice";
 import { useEntraInPartita } from "../../hooks/useEntraInPartita";
+import { PARTITA_NON_TROVATA } from "../../utils/errors.utils";
 import { puoRigiocare } from "../../utils/finePartita.utils";
 import { Button } from "../common";
 
@@ -70,7 +71,12 @@ function RigiocaPulsante({ game }) {
   const entra = () =>
     esegui(async () => {
       const errore = await entraInPartita(() => dispatch(joinGame({ gameId: proposta.gameId })).unwrap().then(() => ({ gameId: proposta.gameId })));
-      if (errore) {
+      if (errore === PARTITA_NON_TROVATA) {
+        // The new game is gone (the invitation ended, or its creator left it): the finished game forgets it, and "Rigioca" is back
+        dispatch(removeInvito(proposta.gameId));
+        dispatch(rimuoviRigioca(proposta.gameId));
+        dispatch(addToast({ message: "L'invito a rigiocare non c'è più", type: "info" }));
+      } else if (errore) {
         dispatch(addToast({ message: errore, type: "error" }));
       } else {
         dispatch(removeInvito(proposta.gameId));

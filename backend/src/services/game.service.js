@@ -5,6 +5,7 @@
  */
 
 import { GAME_DEFAULTS, GAME_STATUS } from "../config/constants.js";
+import { conCartellini } from "../config/ritmi.js";
 import { settingsOfGame } from "./settings.service.js";
 import { generaCartella } from "../utils/card.utils.js";
 
@@ -40,7 +41,7 @@ export function newGamePlayer(player, playerId) {
  * @param {Object} options - { id, code, createdBy, requiredCredits, isPrivate, soundsEnabled, estrazione, maxPlayers, settings }
  * @returns {Object} The game
  */
-export function buildNewGame({ id, code, createdBy, requiredCredits, isPrivate, soundsEnabled, estrazione, maxPlayers, settings }) {
+export function buildNewGame({ id, code, createdBy, requiredCredits, isPrivate, soundsEnabled, estrazione, ritmo, maxPlayers, settings }) {
   return {
     id,
     code,
@@ -51,6 +52,8 @@ export function buildNewGame({ id, code, createdBy, requiredCredits, isPrivate, 
     soundsEnabled,
     // Who draws: the creator (classic) or every player in turn
     estrazione,
+    // How fast it goes (the wait and the limit of the turn are in `settings`, the game's own copy)
+    ritmo,
     maxPlayers,
     // The settings the game is played by: a later change of the admin does not reach it
     settings: { ...settings },
@@ -284,7 +287,7 @@ export function gameViewFor(game, playerId) {
   // The round of the turns and the timers stay on the server: the view tells who is on turn and the times left
   const { mazzo, jollyInCorso, turno } = game;
   const visible = { ...game };
-  for (const campo of ["mazzo", "jollyInCorso", "codaEstrattori", "ultimoEstrattore", "turno", "usciti"]) {
+  for (const campo of ["mazzo", "jollyInCorso", "codaEstrattori", "saltatiEstrattori", "ultimoEstrattore", "turno", "usciti"]) {
     delete visible[campo];
   }
   const riferimento = turno?.sospesoDa ?? Date.now();
@@ -293,6 +296,8 @@ export function gameViewFor(game, playerId) {
     ...visible,
     // The settings the game plays by: a game saved before they existed gets the values of today
     settings: settingsOfGame(game),
+    // Whether who lets the time run out gets yellow and red cards (not in Tranquillo): the clients say it, they do not work it out
+    cartellini: conCartellini(game),
     // A choice that has run out of time is already over, whoever reads the game
     jollyInCorso: jollyInCorso && jollyInCorso.scadenza > Date.now() ? jollyInCorso : null,
     carteRimaste: mazzo.length,

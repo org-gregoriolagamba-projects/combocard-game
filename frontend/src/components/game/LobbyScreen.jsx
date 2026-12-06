@@ -7,13 +7,14 @@
 import React, { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Users, PlayCircle, ArrowLeft, Copy, Share2 } from "lucide-react";
-import { setGame, setCurrentPlayer, startGame, leaveGame } from "../../store/slices/gameSlice";
+import { setGame, setCurrentPlayer, startGame, leaveGame, clearGame } from "../../store/slices/gameSlice";
 import { setScreen, addToast } from "../../store/slices/uiSlice";
 import { fetchPlayer } from "../../store/slices/playerSlice";
 import { gameService } from "../../services";
 import { Button } from "../common";
 import { copyText } from "../../utils";
 import { linkInvito, testoInvito } from "../../utils/codicePartita";
+import { NOMI_RITMO, descrizioneRitmo } from "../../utils/ritmo.utils";
 import RegoleLink from "./RegoleLink";
 
 function LobbyScreen() {
@@ -40,6 +41,13 @@ function LobbyScreen() {
         }
       } catch (error) {
         console.error("Error updating lobby:", error);
+        // The game does not exist any more (the invitation of a rematch ended and the server deleted it): the lobby would ask for it
+        // for ever, with a list of players that is no longer true
+        if (error?.status === 404) {
+          dispatch(clearGame());
+          dispatch(setScreen("hall"));
+          dispatch(addToast({ message: "La partita non c'è più", type: "info" }));
+        }
       }
     };
 
@@ -181,6 +189,17 @@ function LobbyScreen() {
                 ? "Le carte le estraggono a turno tutti i giocatori."
                 : "Le carte le estrae il creatore."}
             </p>
+            {/* A game saved before the rhythm existed does not say one */}
+            {NOMI_RITMO[game?.ritmo] && (
+              <p className="mt-1 text-sm text-testo-2 [text-wrap:pretty]">
+                Ritmo {NOMI_RITMO[game.ritmo]}:{" "}
+                {descrizioneRitmo(
+                  { attesaSeconds: game.settings.drawCooldownSeconds, turnoSeconds: game.settings.drawTurnSeconds, cartellini: game.cartellini },
+                  { conTurni: game.estrazione === "tutti" },
+                )}
+                .
+              </p>
+            )}
             {game?.isPrivate && (
               <p className="mt-1 text-sm text-testo-2 [text-wrap:pretty]">
                 Gli amici entrano dalla Hall con «Unisciti a Partita Privata» e questo codice.

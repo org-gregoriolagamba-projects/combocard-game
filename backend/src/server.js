@@ -40,6 +40,7 @@ import { createMemoryStore } from "./db/store.js";
 
 // Import CORS utility
 import { buildCorsOriginHandler } from "./utils/cors.utils.js";
+import { createShutdown } from "./utils/shutdown.js";
 
 // Create Express app and HTTP server
 const app = express();
@@ -211,22 +212,9 @@ process.on("unhandledRejection", (err) => {
   });
 });
 
-// Graceful shutdown
-let shuttingDown = false;
-const shutdown = async (signal) => {
-  if (shuttingDown) {
-    return;
-  }
-  shuttingDown = true;
-  console.log(`👋 ${signal} received. Shutting down gracefully...`);
-
-  // Closes the Socket.IO clients and the HTTP server, then saves what is pending
-  await io.close();
-  await store.close();
-
-  console.log("💤 Process terminated");
-  process.exit(0);
-};
+// Graceful shutdown: closes the Socket.IO clients, the open connections and the HTTP server, then saves what is pending; with a
+// limit of time (see utils/shutdown.js). The store is replaced at startup, so it is read when the signal comes
+const shutdown = createShutdown({ io, server, getStore: () => store, exit: process.exit, log: console.log, timeoutMs: 10_000 });
 
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));

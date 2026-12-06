@@ -103,9 +103,9 @@ test.describe('Homepage', () => {
   test('should log out and log back in as the same player @critical', async ({ page }) => {
     const username = await signUp(page);
 
-    // The exit is inside "Il tuo account", closed until it is opened
-    await page.getByRole('button', { name: 'Il tuo account' }).click();
+    // The exit is the door at the right of the title, and it asks first
     await page.getByRole('button', { name: "Esci dall'account" }).click();
+    await page.getByRole('button', { name: 'Esci', exact: true }).click();
     await expect(usernameInput(page)).toBeVisible();
 
     await page.reload();

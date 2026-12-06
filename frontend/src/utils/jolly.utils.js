@@ -132,3 +132,22 @@ export function carteConJolly(cartella, coperte, tipo) {
   );
   return risultato;
 }
+
+/**
+ * What the jolly can do on a collection, for the screens that offer it (the collections panel and the strip at the top)
+ * @param {Object} options - { tipo, ottenuta, currentPlayer, isGameFinished, offline, jollyBloccatoDa, jollyPossibili }
+ * @returns {string|null} null: there is no jolly here (used already, collection obtained, game over, or the one that ends the game);
+ *   "offline", "bloccato" (somebody else is choosing) or "nonSubito" (more than one card is missing): it waits; "ok": it can work
+ */
+export function statoJolly({ tipo, ottenuta, currentPlayer, isGameFinished, offline, jollyBloccatoDa, jollyPossibili }) {
+  // The jolly never ends a game: it has no place on the collection that does
+  const chiudeLaPartita = tipo === "combocard_reale";
+  if (!currentPlayer || currentPlayer.jollyUsato || ottenuta || isGameFinished || chiudeLaPartita) {
+    return null;
+  }
+  if (offline) return "offline";
+  if (jollyBloccatoDa) return "bloccato";
+  if (jollyPossibili && !(jollyPossibili[tipo] > 0)) return "nonSubito";
+  return "ok";
+}
+

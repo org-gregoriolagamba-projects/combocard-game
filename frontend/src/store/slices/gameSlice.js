@@ -168,6 +168,12 @@ const initialState = {
 const conRicevuto = (game) =>
   game?.turno ? { ...game, turno: { ...game.turno, ricevutoA: Date.now() } } : game;
 
+// Entering another game: nothing of the one before stays (the last card and the Jolly would show on the new one)
+const dimenticaLaPrecedente = (state) => {
+  state.ultimaCartaEstratta = null;
+  state.jollyMode = null;
+};
+
 const gameSlice = createSlice({
   name: "game",
   initialState,
@@ -229,6 +235,13 @@ const gameSlice = createSlice({
         state.currentPlayer.gettoni = action.payload;
       }
     },
+    // The new game of a rematch is gone (the invitation ended or was cancelled): the finished game forgets it, and the end
+    // screen offers "Rigioca" again
+    rimuoviRigioca: (state, action) => {
+      if (state.game?.rigioca?.gameId === action.payload) {
+        delete state.game.rigioca;
+      }
+    },
     clearGame: (state) => {
       state.currentGameId = null;
       state.game = null;
@@ -264,6 +277,7 @@ const gameSlice = createSlice({
       })
       .addCase(createGame.fulfilled, (state, action) => {
         state.isLoading = false;
+        dimenticaLaPrecedente(state);
         state.currentGameId = action.payload.gameId;
         state.game = conRicevuto(action.payload.game);
       })
@@ -273,6 +287,7 @@ const gameSlice = createSlice({
       })
       // Rigioca: the player is in the new game, as after creating one
       .addCase(startRematch.fulfilled, (state, action) => {
+        dimenticaLaPrecedente(state);
         state.currentGameId = action.payload.gameId;
         state.game = conRicevuto(action.payload.game);
       })
@@ -280,11 +295,16 @@ const gameSlice = createSlice({
       .addCase(joinGame.pending, (state) => {
         state.isLoading = true;
       })
+      // The game that is read after joining replaces it: until then there is none, not the old one
       .addCase(joinGameByCode.fulfilled, (state, action) => {
+        dimenticaLaPrecedente(state);
+        state.game = null;
         state.currentGameId = action.payload.gameId;
       })
       .addCase(joinGame.fulfilled, (state, action) => {
         state.isLoading = false;
+        dimenticaLaPrecedente(state);
+        state.game = null;
         state.currentGameId = action.payload.gameId;
         state.currentPlayer = action.payload.player;
       })
@@ -346,6 +366,7 @@ export const {
   updatePlayerCards,
   updatePlayerGettoni,
   clearGame,
+  rimuoviRigioca,
   clearError,
 } = gameSlice.actions;
 

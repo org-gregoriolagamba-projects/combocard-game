@@ -12,48 +12,21 @@ jobs:
       github.event.pull_request.merged == true &&
       contains(join(github.event.pull_request.labels.*.name, ','), 'hotfix')
     runs-on: ubuntu-latest
-    env:
-      GH_TOKEN: ${{ secrets.GH_PAT }}   # PAT con permessi repo completo
 
     steps:
-      - name: Setup Octokit with PAT
+      # The script lives in the repository (and has tests): the workflow only runs it
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.ref }}
+
+      - name: Open the pull request main -> develop
         uses: actions/github-script@v7
         with:
+          # PAT con permessi repo completo: le PR aperte con il token del workflow non fanno partire la CI.
+          # The client of the action is built with it, so the script does not make its own (the name `octokit`
+          # is already declared by github-script: declaring it again was the SyntaxError of the first run)
+          github-token: ${{ secrets.GH_PAT }}
           script: |
-            const pr = context.payload.pull_request;
-            console.log(`Hotfix merged: ${pr.html_url}`);
-
-            const owner = context.repo.owner;
-            const repo = context.repo.repo;
-
-            // Inizializza Octokit con PAT
-            const octokit = github.getOctokit(process.env.GH_TOKEN);
-
-            // 1️⃣ Controlla se esiste già una PR aperta main -> develop
-            const { data: existingPRs } = await octokit.rest.pulls.list({
-              owner,
-              repo,
-              state: 'open',
-              base: 'develop',
-              head: `${owner}:main`
-            });
-
-            if (existingPRs.length > 0) {
-              console.log('Sync PR already exists:', existingPRs[0].html_url);
-              return;
-            }
-
-            // 2️⃣ Crea la PR di sync
-            const syncTitle = `Sync main into develop (hotfix #${pr.number})`;
-            const syncBody = `Questa PR è stata creata automaticamente dopo il merge di un hotfix. Hotfix PR: ${pr.html_url} ⚠️ Questa PR fa parte integrante del workflow hotfix.`;
-
-            const syncPR = await octokit.rest.pulls.create({
-              owner,
-              repo,
-              base: 'develop',
-              head: 'main',
-              title: syncTitle,
-              body: syncBody
-            });
-
-            console.log('Sync PR created:', syncPR.data.html_url);
+            const hotfixSync = require('./.github/scripts/hotfix-sync.cjs');
+            await hotfixSync({ github, context, core });

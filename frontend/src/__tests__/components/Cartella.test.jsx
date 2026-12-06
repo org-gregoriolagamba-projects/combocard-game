@@ -388,4 +388,34 @@ describe('Cartella', () => {
 
     expect(screen.getByText('JOLLY')).toBeInTheDocument();
   });
+
+  describe('the cards that serve', () => {
+    const due = [[carta, { ...carta, valore: 'Due', valoreNum: 2 }]];
+
+    test('a card that would complete a collection has a ring, and its name says which one', () => {
+      render(<Cartella cartella={due} coperte={[[false, false]]} servono={[{ row: 0, col: 1, nomi: ['Tris'] }]} />);
+
+      const serve = screen.getByRole('button', { name: 'Due di Spade, ti serve per Tris' });
+      expect(serve.className).toMatch(/ring-oro/);
+      expect(screen.getByRole('button', { name: 'Asso di Spade' }).className).not.toMatch(/ring-oro/);
+    });
+
+    test('with two collections it names both', () => {
+      render(<Cartella cartella={due} coperte={[[false, false]]} servono={[{ row: 0, col: 0, nomi: ['Tris', 'Scopa'] }]} />);
+
+      expect(screen.getByRole('button', { name: 'Asso di Spade, ti serve per Tris e Scopa' })).toBeInTheDocument();
+    });
+
+    test('a card that is covered has no ring', () => {
+      render(<Cartella cartella={due} coperte={[[true, false]]} servono={[{ row: 0, col: 0, nomi: ['Tris'] }]} />);
+
+      expect(screen.getByRole('button', { name: 'Asso di Spade, coperta' }).className).not.toMatch(/ring-oro/);
+    });
+
+    test('while the card for the Jolly is chosen the rings are not shown (the gold is for the cards that can be chosen)', () => {
+      render(<Cartella cartella={due} coperte={[[false, false]]} servono={[{ row: 0, col: 1, nomi: ['Tris'] }]} jollyMode="tris" />);
+
+      expect(screen.queryByRole('button', { name: /ti serve per/ })).not.toBeInTheDocument();
+    });
+  });
 });

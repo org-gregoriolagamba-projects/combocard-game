@@ -13,6 +13,7 @@ import { AppError } from "../utils/AppError.js";
 import { GAME_DEFAULTS } from "../config/constants.js";
 import { GAME_SETTING_KEYS, GAME_SETTING_LIMITS, defaultGameSettings } from "../config/gameSettings.js";
 import config from "../config/index.js";
+import { ritmiPerLeImpostazioni } from "../config/ritmi.js";
 import { INVALID_SETTINGS } from "../db/store.js";
 
 const STORAGE_UNAVAILABLE = "Storage temporarily unavailable, please try again";
@@ -67,7 +68,8 @@ export async function getSettingsView(store, gameState, { admin = false } = {}) 
   const limits = Object.fromEntries(
     GAME_SETTING_KEYS.map((key) => [key, { min: GAME_SETTING_LIMITS[key].min, max: GAME_SETTING_LIMITS[key].max }]),
   );
-  const view = { values: { ...currentSettings(gameState) }, limits, defaults: defaultGameSettings() };
+  // The three rhythms of a game, with the numbers of the moment (the form of the creation shows them)
+  const view = { values: { ...currentSettings(gameState) }, limits, defaults: defaultGameSettings(), ritmi: ritmiPerLeImpostazioni(currentSettings(gameState), config.drawTurnSeconds) };
   if (admin) {
     const { updatedAt, updatedBy } = await store.getGameSettings();
     return { ...view, updatedAt, updatedBy };

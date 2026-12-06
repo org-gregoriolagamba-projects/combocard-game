@@ -6,13 +6,14 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { History, Plus, ShieldCheck } from "lucide-react";
+import { DoorOpen, History, Plus, ShieldCheck } from "lucide-react";
 import { takeCredits, logout } from "../../store/slices/playerSlice";
 import { fetchLobby, createGame, joinGame, joinGameByCode } from "../../store/slices/gameSlice";
 import { fetchInviti } from "../../store/slices/rigiocaSlice";
 import { fetchSettings } from "../../store/slices/settingsSlice";
 import { setScreen, addToast } from "../../store/slices/uiSlice";
 import { useEntraInPartita } from "../../hooks/useEntraInPartita";
+import { NOMI_RITMO, descrizioneRitmo } from "../../utils/ritmo.utils";
 import { Modal, Button, Input, Footer, Disclosure } from "../common";
 import Credito from "./Credito";
 import DeleteAccountDialog from "./DeleteAccountDialog";
@@ -35,7 +36,7 @@ function HallScreen() {
   const { id: playerId, name: playerName, credits: playerCredits, role } = useSelector((state) => state.player);
   const { lobbies } = useSelector((state) => state.game);
   // The limits of a game are the ones of the server: nothing is invented while they are not there
-  const { values: settings, limits, status: settingsStatus, error: settingsError } = useSelector((state) => state.settings);
+  const { values: settings, limits, ritmi, status: settingsStatus, error: settingsError } = useSelector((state) => state.settings);
   
   // Local state
   const [showCassa, setShowCassa] = useState(false);
@@ -51,6 +52,8 @@ function HallScreen() {
   const [soundsEnabled, setSoundsEnabled] = useState(true);
   // Who draws the cards: every player in turn (default) or only the creator, as in the classic game
   const [estrazione, setEstrazione] = useState("tutti");
+  // How fast the game goes: tranquillo, normale (the usual one) or veloce
+  const [ritmo, setRitmo] = useState("normale");
   const [maxPlayersTesto, setMaxPlayersTesto] = useState("");
   // A field the user has written in is not given a new starting value when the settings change
   const toccati = useRef({ crediti: false, giocatori: false });
@@ -66,6 +69,7 @@ function HallScreen() {
   const [createErrors, setCreateErrors] = useState({});
   const [privateError, setPrivateError] = useState(null);
   const [showDelete, setShowDelete] = useState(false);
+  const [confermaEsci, setConfermaEsci] = useState(false);
   // The dialog of the e-mail that is open: 'verify', 'change' or none
   const [emailDialog, setEmailDialog] = useState(null);
   const hasEmail = useSelector((state) => Boolean(state.player.email));
@@ -179,12 +183,15 @@ function HallScreen() {
         maxPlayers,
         soundsEnabled,
         estrazione,
+        // Without the rhythms from the server there is no such choice, and the server gives its usual one
+        ritmo: ritmi ? ritmo : undefined,
       })).unwrap();
 
       setShowCreaPartita(false);
       setIsPrivate(false);
       setSoundsEnabled(true);
       setEstrazione("tutti");
+      setRitmo("normale");
 
       // Automatically join the created game
       await handleUniscitiPartita(result.gameId);
@@ -238,13 +245,25 @@ function HallScreen() {
         <InvitiRigioca />
         {/* Header and the two ways into a game */}
         <section className="superficie p-4 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h1 className="titolo flex items-center gap-2 text-2xl text-testo sm:text-3xl">
                 Hall
               </h1>
               <p className="break-words text-testo-2">Benvenuto, {playerName}!</p>
             </div>
+            {/* The same door as the exit from a game: it asks before leaving */}
+            <button
+              type="button"
+              onClick={() => setConfermaEsci(true)}
+              aria-label="Esci dall'account"
+              title="Esci dall'account"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-linea-forte bg-notte-700 text-testo transition hover:bg-notte-600"
+            >
+              <DoorOpen size={22} aria-hidden="true" />
+            </button>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t-2 border-linea pt-3">
             <div className="flex flex-wrap items-center gap-3">
               <div className="sm:text-right">
                 <p className="text-sm text-testo-2">I tuoi crediti</p>
@@ -314,12 +333,6 @@ function HallScreen() {
               >
                 {hasEmail ? "Cambia e-mail" : "Aggiungi e-mail"}
               </button>
-              <button
-                onClick={handleEsci}
-                className="min-h-[44px] [overflow-wrap:anywhere] rounded-lg px-3 text-left text-sm font-bold text-testo underline decoration-2 underline-offset-4"
-              >
-                Esci dall&apos;account
-              </button>
               {/* Last and apart: it cannot be undone */}
               <button
                 type="button"
@@ -351,6 +364,12 @@ function HallScreen() {
                   >
                     <div className="min-w-0">
                       <p className="[overflow-wrap:anywhere] font-bold text-testo">Partita di {lobby.creatorName}</p>
+                      {/* Normale is the usual one: only the others are told */}
+                      {NOMI_RITMO[lobby.ritmo] && lobby.ritmo !== "normale" && (
+                        <span className="mt-0.5 inline-block rounded-md border border-linea-forte px-2 py-0.5 text-xs font-bold text-testo-2">
+                          Ritmo {NOMI_RITMO[lobby.ritmo].toLowerCase()}
+                        </span>
+                      )}
                       <p className="text-sm text-testo-2">
                         {lobby.playerCount}/{lobby.maxPlayers} giocatori · costa {lobby.requiredCredits} crediti
                         {mancano <= 0 && ` · te ne restano ${playerCredits - lobby.requiredCredits}`}
@@ -445,6 +464,31 @@ function HallScreen() {
               )}
             </div>
           )}
+          {/* The first choice: how fast the game goes. The numbers are the server's, so they are never out of date */}
+          {ritmi && (
+            <fieldset role="radiogroup" className="space-y-1">
+              <legend className="mb-1 text-testo">Ritmo del gioco</legend>
+              {Object.keys(NOMI_RITMO).map((nome) => (
+                <label key={nome} className="flex min-h-[44px] cursor-pointer items-start gap-2 py-1 text-testo">
+                  <input
+                    type="radio"
+                    name="ritmo"
+                    value={nome}
+                    checked={ritmo === nome}
+                    onChange={() => setRitmo(nome)}
+                    aria-describedby={`ritmo-${nome}`}
+                    className="mt-1 h-5 w-5 shrink-0"
+                  />
+                  <span>
+                    {NOMI_RITMO[nome]}
+                    <span id={`ritmo-${nome}`} className="block text-xs text-testo-2">
+                      {descrizioneRitmo(ritmi[nome], { conTurni: estrazione === "tutti" })}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          )}
           <Input
             label="Crediti richiesti per partecipare"
             type="number"
@@ -499,7 +543,7 @@ function HallScreen() {
                   value={valore}
                   checked={estrazione === valore}
                   onChange={() => setEstrazione(valore)}
-                  className="mt-1 h-5 w-5"
+                  className="mt-1 h-5 w-5 shrink-0"
                 />
                 <span>
                   {etichetta}
@@ -557,6 +601,18 @@ function HallScreen() {
       </Modal>
 
       {showDelete && <DeleteAccountDialog onClose={() => setShowDelete(false)} />}
+
+      <Modal isOpen={confermaEsci} title="Uscire dall'account?" onClose={() => setConfermaEsci(false)}>
+        <p className="text-testo">Per rientrare ti serve la password. I tuoi crediti restano sull&apos;account.</p>
+        <div className="mt-4 flex flex-col gap-2 sm:flex-row-reverse">
+          <Button variant="danger" onClick={handleEsci} className="flex-1">
+            Esci
+          </Button>
+          <Button variant="outline" onClick={() => setConfermaEsci(false)} className="flex-1">
+            Resta
+          </Button>
+        </div>
+      </Modal>
       {emailDialog === "verify" && <VerificaEmailDialog onClose={() => setEmailDialog(null)} />}
       {emailDialog === "verify-sent" && <VerificaEmailDialog alreadySent onClose={() => setEmailDialog(null)} />}
       {emailDialog === "change" && (

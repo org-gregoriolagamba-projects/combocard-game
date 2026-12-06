@@ -20,13 +20,14 @@ export const getLobby = async () => {
  * @param {Object} options - Game options
  * @returns {Promise} Game data
  */
-export const createGame = async ({ requiredCredits, isPrivate, maxPlayers, soundsEnabled, estrazione }) => {
+export const createGame = async ({ requiredCredits, isPrivate, maxPlayers, soundsEnabled, estrazione, ritmo }) => {
   const response = await api.post("/games", {
     requiredCredits,
     isPrivate,
     maxPlayers,
     soundsEnabled,
     estrazione,
+    ritmo,
   });
   return response.data;
 };
