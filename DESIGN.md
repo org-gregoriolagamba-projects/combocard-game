@@ -198,6 +198,8 @@ Tonal layering with one soft shadow vocabulary; no blur anywhere.
 - **Card** (`0 10px 24px -8px rgba(0,0,0,0.7)`): ivory tiles lift off the table.
 - **Halo** (`0 0 0 1px rgba(255,255,255,0.08), 0 8px 30px -6px var(--alone, rgba(255,207,74,0.45))`): the win toast; the reveal uses `0 0 80px 10px` in the suit ink; seals glow with `0 0 14px` in their ink.
 - Header uses `shadow-lg`; the action bar a `0 -6px 16px` upward shadow.
+- **Piece** (`.pezzo`: `0 4px 0 #05081a, 0 8px 10px -4px rgba(0,0,0,0.6)`; `.pezzo-oro` makes the edge `#b88a0f`): the buttons you press (`Button`, the action bar, the main buttons of the Hall, the terms and the rules). The edge below is part of the shadow, so the layout does not change; pressed, the button goes down 3 px and the edge shrinks to 1 px; disabled, it is flat.
+- **Grain** (on `.tavolo`): a 160 px tile of fractal noise made by the browser (SVG in the CSS, no file) at 6% alpha, under the glow. It lowers the contrast of the smallest text (`testo-3`) from 6.55 to 6.05 at worst, still above 4.5.
 
 **The Solid Surface Rule.** Surfaces are opaque. Glow belongs to the table ground, the seal, the reveal and the win; never to ordinary panels.
 

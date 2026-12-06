@@ -285,7 +285,7 @@ function HallScreen() {
           <div className="mt-4 grid grid-cols-1 gap-3 border-t-2 border-linea pt-4 sm:grid-cols-2">
             <button
               onClick={handleApriCreaPartita}
-              className="flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-oro px-6 py-3 font-bold text-inchiostro-900 shadow-md transition hover:bg-oro-dark"
+              className="flex min-h-[52px] items-center justify-center gap-2 rounded-xl pezzo pezzo-oro bg-oro px-6 py-3 font-bold text-inchiostro-900 hover:bg-oro-dark"
             >
               <Plus size={22} aria-hidden="true" />
               Crea Nuova Partita
