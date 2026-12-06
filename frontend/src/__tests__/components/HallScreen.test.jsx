@@ -404,6 +404,16 @@ describe('HallScreen', () => {
         expect(authService.logout).not.toHaveBeenCalled();
       });
 
+      test('the key Esc closes the question too, without leaving', () => {
+        renderWithProviders(<HallScreen />, { preloadedState: state() });
+
+        fireEvent.click(screen.getByRole('button', { name: "Esci dall'account" }));
+        fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(authService.logout).not.toHaveBeenCalled();
+      });
+
       test('"Esci" logs out, and the question says that the password is needed to come back', async () => {
         authService.logout.mockResolvedValue();
         renderWithProviders(<HallScreen />, { preloadedState: state() });
