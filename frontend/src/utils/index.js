@@ -11,3 +11,4 @@ export { mappaCartella, SEMI_IN_ORDINE, VALORI_IN_ORDINE, INCHIOSTRO_SEME } from
 export { anteprimaJolly, carteConJolly, statoJolly } from "./jolly.utils";
 export { servono, tessereCheServono, tessereConNomi } from "./servono.utils";
 export { celleVincenti } from "./vincite.utils";
+export { livelliMazzo, giroSigillo } from "./pezzi.utils";
