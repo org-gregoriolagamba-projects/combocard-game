@@ -10,7 +10,7 @@
 import React from "react";
 import PropTypes from "prop-types";
 import { Sparkles } from "lucide-react";
-import { calcolaProgresso } from "../../utils";
+import { calcolaProgresso, statoJolly } from "../../utils";
 import { Disclosure } from "../common";
 import FiguraCollezione from "./FiguraCollezione";
 import RegoleGioco from "./RegoleGioco";
@@ -61,10 +61,10 @@ function CollezioniPanel({
           const ottenuta = Boolean(collezione?.vinto);
           const progresso = calcolaProgresso(currentPlayer, tipo);
           const vicina = progresso.total - progresso.count === 1;
-          const nonSubito = jollyPossibili ? !(jollyPossibili[tipo] > 0) : false;
           // The jolly never ends a game: it has no place on the collection that does
           const chiudeLaPartita = tipo === "combocard_reale";
-          const canJolly = !currentPlayer?.jollyUsato && !ottenuta && !isGameFinished && !chiudeLaPartita;
+          // What it can do here (the same answer as the strip at the top of the game): null, or why it waits, or "ok"
+          const stato = statoJolly({ tipo, ottenuta, currentPlayer, isGameFinished, offline, jollyBloccatoDa, jollyPossibili });
 
           return (
             <li
@@ -110,8 +110,8 @@ function CollezioniPanel({
                 )}
               </div>
 
-              {canJolly &&
-                (offline ? (
+              {stato &&
+                (stato === "offline" ? (
                   <button
                     type="button"
                     disabled
@@ -120,7 +120,7 @@ function CollezioniPanel({
                   >
                     Jolly
                   </button>
-                ) : jollyBloccatoDa ? (
+                ) : stato === "bloccato" ? (
                   <button
                     type="button"
                     disabled
@@ -129,7 +129,7 @@ function CollezioniPanel({
                   >
                     Jolly
                   </button>
-                ) : nonSubito ? (
+                ) : stato === "nonSubito" ? (
                   <button
                     type="button"
                     disabled

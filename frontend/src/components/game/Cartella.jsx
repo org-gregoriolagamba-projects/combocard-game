@@ -33,8 +33,11 @@ const FIGURE_TRASVERSALI = [
   { tipo: "combocard_reale", sigla: "REALE", nome: "Combocard reale" },
 ];
 
-const nomeCarta = (carta, coperta) =>
-  `${carta.valore} di ${carta.seme}${coperta ? ", coperta" : ""}`;
+const nomeCarta = (carta, coperta, serve) =>
+  `${carta.valore} di ${carta.seme}${coperta ? ", coperta" : ""}${serve ? `, ti serve per ${elenco(serve)}` : ""}`;
+
+// "Tris", "Tris e Scopa", "Tris, Scopa e Napola"
+const elenco = (voci) => (voci.length > 1 ? `${voci.slice(0, -1).join(", ")} e ${voci[voci.length - 1]}` : voci[0]);
 
 // The card itself, small: the print of the deck (files of 54 px made from the cards) and its number
 function FaccioCarta({ carta, numero, coperta }) {
@@ -110,6 +113,8 @@ function Cartella({
   possibili = null,
   destinazione = null,
   evidenziate = [],
+  // The cards that would complete a collection: [{ row, col, nomi }]. They get a ring and their name says which collection
+  servono = [],
   ottenute = [],
   onCardClick = () => {},
 }) {
@@ -145,6 +150,7 @@ function Cartella({
     .map((figura) => ({ ...figura, ...calcolaProgresso({ cartella, coperte }, figura.tipo) }))
     .filter(({ count, total }) => count > 0 && total - count <= 2);
   const luci = new Set(evidenziate.map((p) => `${p.row}-${p.col}`));
+  const serve = new Map(servono.map((p) => [`${p.row}-${p.col}`, p.nomi]));
   // With the list, only the cards the jolly can turn are active; without it, every uncovered card is
   const attive = possibili ? new Set(possibili.map((p) => `${p.row}-${p.col}`)) : null;
 
@@ -194,10 +200,10 @@ function Cartella({
               <th
                 key={seme}
                 scope="col"
-                className={`relative rounded-lg border border-linea-forte px-0.5 py-1 text-center max-[379px]:px-0 ${INCHIOSTRO_SEME[seme].soft}`}
+                className={`relative rounded-lg border border-linea-forte px-0.5 py-0.5 text-center max-[379px]:px-0 ${INCHIOSTRO_SEME[seme].soft}`}
               >
-                <Seme seme={seme} className="mx-auto h-6 w-6" />
-                <span className={`block text-[13px] font-bold leading-tight tracking-tight max-[379px]:text-xs max-[359px]:text-[11px] ${INCHIOSTRO_SEME[seme].text}`}>
+                <Seme seme={seme} className="mx-auto h-5 w-5" />
+                <span className={`block text-xs font-bold leading-tight tracking-tight max-[359px]:text-[11px] ${INCHIOSTRO_SEME[seme].text}`}>
                   {seme}
                 </span>
                 {perColonna[indiceSeme] >= 3 && (
@@ -276,6 +282,8 @@ function Cartella({
                 const isClickable = choosing && !coperta && (!attive || attive.has(`${row}-${col}`));
                 const isSelected = Boolean(selected) && selected.row === row && selected.col === col;
                 const nuovo = coperta && !giaCoperte.has(`${posto.seme}|${posto.valore}`);
+                // While the card for the jolly is chosen the gold is for the cards that can be chosen, not for these
+                const nomiServe = !choosing && !coperta ? serve.get(`${row}-${col}`) : undefined;
 
                 return (
                   <td key={posto.seme} className="p-0">
@@ -297,7 +305,7 @@ function Cartella({
                       onPointerCancel={choosing ? fermaPressione : undefined}
                       onContextMenu={choosing ? (event) => event.preventDefault() : undefined}
                       disabled={choosing && !isClickable}
-                      aria-label={nomeCarta(carta, coperta)}
+                      aria-label={nomeCarta(carta, coperta, nomiServe)}
                       aria-pressed={choosing ? isSelected : undefined}
                       className={`relative flex h-11 w-full items-center justify-center overflow-hidden rounded-lg bg-carta shadow-carta transition motion-reduce:transition-none disabled:cursor-default ${
                         luci.has(`${row}-${col}`)
@@ -306,6 +314,8 @@ function Cartella({
                           ? "z-10 scale-110 ring-4 ring-white"
                           : isClickable
                           ? "cursor-pointer ring-2 ring-oro hover:scale-105"
+                          : nomiServe
+                          ? "ring-2 ring-oro shadow-[0_0_14px_rgba(255,207,74,0.5)]"
                           : choosing && !coperta
                           ? "opacity-35"
                           : ""
@@ -366,6 +376,7 @@ Cartella.propTypes = {
   }),
   possibili: PropTypes.arrayOf(PropTypes.shape({ row: PropTypes.number, col: PropTypes.number })),
   destinazione: PropTypes.shape({ valore: PropTypes.string, seme: PropTypes.string }),
+  servono: PropTypes.arrayOf(PropTypes.shape({ row: PropTypes.number, col: PropTypes.number, nomi: PropTypes.arrayOf(PropTypes.string) })),
   evidenziate: PropTypes.arrayOf(PropTypes.shape({ row: PropTypes.number, col: PropTypes.number })),
   ottenute: PropTypes.arrayOf(PropTypes.string),
   onCardClick: PropTypes.func,

@@ -1,4 +1,4 @@
-import { anteprimaJolly, carteConJolly } from '../../utils/jolly.utils';
+import { anteprimaJolly, carteConJolly, statoJolly } from '../../utils/jolly.utils';
 
 const c = (valore, seme, valoreNum) => ({ valore, seme, valoreNum });
 const NUM = { Asso: 1, Due: 2, Tre: 3, Quattro: 4, Cinque: 5, Sei: 6, Sette: 7, Fante: 8, Cavallo: 9, Re: 10 };
@@ -163,5 +163,47 @@ describe('carteConJolly: which uncovered cards could be turned', () => {
     const { cartella, coperte } = sheet([k('Sei', 'Spade'), k('Asso', 'Coppe')], []);
 
     expect(carteConJolly(cartella, coperte, 'tris')).toEqual([]);
+  });
+});
+
+describe('statoJolly: what the Jolly can do on a collection', () => {
+  const base = {
+    tipo: 'tris',
+    ottenuta: false,
+    currentPlayer: { jollyUsato: false },
+    isGameFinished: false,
+    offline: false,
+    jollyBloccatoDa: null,
+    jollyPossibili: { tris: 1 },
+  };
+
+  test('where it can work: "ok"', () => {
+    expect(statoJolly(base)).toBe('ok');
+  });
+
+  test('there is no Jolly at all (null) once it is used, on a collection that is obtained, at the end of the game, and on the one that ends the game', () => {
+    expect(statoJolly({ ...base, currentPlayer: { jollyUsato: true } })).toBeNull();
+    expect(statoJolly({ ...base, ottenuta: true })).toBeNull();
+    expect(statoJolly({ ...base, isGameFinished: true })).toBeNull();
+    expect(statoJolly({ ...base, tipo: 'combocard_reale' })).toBeNull();
+  });
+
+  test('it waits, and says why: no connection, somebody else is choosing, or more than one card is missing', () => {
+    expect(statoJolly({ ...base, offline: true })).toBe('offline');
+    expect(statoJolly({ ...base, jollyBloccatoDa: 'Anna' })).toBe('bloccato');
+    expect(statoJolly({ ...base, jollyPossibili: { tris: 0 } })).toBe('nonSubito');
+  });
+
+  test('offline comes before the others, and somebody choosing before the cards that are missing', () => {
+    expect(statoJolly({ ...base, offline: true, jollyBloccatoDa: 'Anna', jollyPossibili: { tris: 0 } })).toBe('offline');
+    expect(statoJolly({ ...base, jollyBloccatoDa: 'Anna', jollyPossibili: { tris: 0 } })).toBe('bloccato');
+  });
+
+  test('without the list of what is possible nothing is held back for the cards that are missing', () => {
+    expect(statoJolly({ ...base, jollyPossibili: null })).toBe('ok');
+  });
+
+  test('a player that is not there yet has no Jolly', () => {
+    expect(statoJolly({ ...base, currentPlayer: null })).toBeNull();
   });
 });

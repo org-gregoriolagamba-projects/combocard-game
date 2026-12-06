@@ -132,11 +132,13 @@ Six parameters of the game are not constants of the code: an admin changes them 
 
 - The creator chooses when creating the game (`soundsEnabled` in `POST /api/games`, a boolean; without it the game has sounds). The choice is saved with the game and every player reads it in `GET /api/games/:gameId`. A game made before the field existed has sounds.
 - Sounds are short tones made in the browser with the Web Audio API (`frontend/src/services/soundService.js`): no file to load, no licence. They play on: a card drawn (a tone for each suit), a card drawn that is in the player's sheet (a second chime), a collection won (a fanfare for the player, a soft tone for the others), the Jolly declared and used, and the end of the game (the Combocard Reale has the sound of the end only).
-- Every player can turn the sounds off **for themselves** with the button on the sheet; the choice stays in the browser (`combocard.audio-muto`). A game created without sounds has no button.
+- Every player can turn the sounds off **for themselves** with the button under the sheet (on the row of the legend); the choice stays in the browser (`combocard.audio-muto`). A game created without sounds has no button.
 - Browsers keep audio locked until the page is touched: the first tap or key unlocks it.
 - Sound never carries information alone: every sound goes with something that is also seen on the screen.
 
 ## 🧾 The sheet (cartella)
+
+**At the top of the game (small phones).** Under the header (53 px) the strip **"A un passo"** (`AUnPasso`) says what is near without scrolling down to the collections: a pill for each collection nobody has obtained that is **one card away** ("ne manca 1") or that **only the Jolly can complete** ("col Jolly"), gold-edged; where the Jolly can work the pill is its button (44 px, "Jolly per TRIS"). Under it, "Ti servono: Cinque di Spade · Sette di Denari" names the cards of the sheet that would complete a collection (two at most, then "e altre N"), and the same cards have a **gold ring** on the sheet (named for screen readers: "Cinque di Spade, ti serve per Tris"; not while the card for the Jolly is chosen). The calculation (`utils/servono.utils.js`) asks, for every uncovered card, whether covering it would complete a collection, with the same check that lights the places of a won collection, so it is right for all five, including the sequenza and the combocard reale (where more than one card can serve). The far collections are not in the strip: they are in the panel of the collections. Nothing is shown at the end of the game. Measured on a phone of 360×640: the header went from 76 to 53 px; seven rows of the sheet are in view with the strip (as without it).
 
 The server gives each player 25 different cards in a 5x5 array. **The position in that array never matters:** every collection looks only at the values and suits of the covered cards.
 

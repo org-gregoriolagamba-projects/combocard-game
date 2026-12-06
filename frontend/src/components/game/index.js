@@ -8,6 +8,7 @@ export { default as BarraAzione } from './BarraAzione';
 export { default as CartaNapoletana } from './CartaNapoletana';
 export { default as Cartella } from './Cartella';
 export { default as CollezioniPanel } from './CollezioniPanel';
+export { default as AUnPasso } from './AUnPasso';
 export { default as ConteggioJolly } from './ConteggioJolly';
 export { default as GameScreen } from './GameScreen';
 export { default as GuidaPrimaPartita } from './GuidaPrimaPartita';

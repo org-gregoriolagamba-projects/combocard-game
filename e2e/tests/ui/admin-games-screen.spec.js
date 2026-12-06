@@ -78,7 +78,7 @@ test.describe('Admin screen: games and statistics @admin', () => {
     await expect(game).toHaveCount(0);
     await expect(playerPage.getByRole('heading', { name: 'Hall' })).toBeVisible({ timeout: 10000 });
     await expect(playerPage.getByText("La partita è stata annullata dall'amministrazione")).toBeVisible();
-    await expect(playerPage.getByText('I tuoi crediti').locator('..')).toContainText('500');
+    await expect(playerPage.getByText('I tuoi crediti').locator('xpath=ancestor::div[1]')).toContainText('500');
 
     await page.getByRole('tab', { name: 'Registro' }).click();
     await expect(page.getByRole('list', { name: 'Azioni registrate' }).first()).toContainText('ha annullato una partita in corso: «bloccata», rimborsati 200 crediti');

@@ -66,7 +66,7 @@ test.describe('Admin screen @admin', () => {
 
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByRole('list', { name: 'Utenti' })).toContainText('100 crediti');
-    await expect(playerPage.getByText('I tuoi crediti').locator('..')).toContainText('100');
+    await expect(playerPage.getByText('I tuoi crediti').locator('xpath=ancestor::div[1]')).toContainText('100');
 
     await page.getByRole('tab', { name: 'Registro' }).click();
     await expect(page.getByRole('list', { name: 'Azioni registrate' }).first()).toContainText('ha aggiunto 100 crediti al saldo di');
