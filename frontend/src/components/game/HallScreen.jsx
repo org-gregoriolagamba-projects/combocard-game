@@ -13,6 +13,7 @@ import { fetchInviti } from "../../store/slices/rigiocaSlice";
 import { fetchSettings } from "../../store/slices/settingsSlice";
 import { setScreen, addToast } from "../../store/slices/uiSlice";
 import { useEntraInPartita } from "../../hooks/useEntraInPartita";
+import { NOMI_RITMO, descrizioneRitmo } from "../../utils/ritmo.utils";
 import { Modal, Button, Input, Footer, Disclosure } from "../common";
 import Credito from "./Credito";
 import DeleteAccountDialog from "./DeleteAccountDialog";
@@ -35,7 +36,7 @@ function HallScreen() {
   const { id: playerId, name: playerName, credits: playerCredits, role } = useSelector((state) => state.player);
   const { lobbies } = useSelector((state) => state.game);
   // The limits of a game are the ones of the server: nothing is invented while they are not there
-  const { values: settings, limits, status: settingsStatus, error: settingsError } = useSelector((state) => state.settings);
+  const { values: settings, limits, ritmi, status: settingsStatus, error: settingsError } = useSelector((state) => state.settings);
   
   // Local state
   const [showCassa, setShowCassa] = useState(false);
@@ -51,6 +52,8 @@ function HallScreen() {
   const [soundsEnabled, setSoundsEnabled] = useState(true);
   // Who draws the cards: every player in turn (default) or only the creator, as in the classic game
   const [estrazione, setEstrazione] = useState("tutti");
+  // How fast the game goes: tranquillo, normale (the usual one) or veloce
+  const [ritmo, setRitmo] = useState("normale");
   const [maxPlayersTesto, setMaxPlayersTesto] = useState("");
   // A field the user has written in is not given a new starting value when the settings change
   const toccati = useRef({ crediti: false, giocatori: false });
@@ -179,12 +182,15 @@ function HallScreen() {
         maxPlayers,
         soundsEnabled,
         estrazione,
+        // Without the rhythms from the server there is no such choice, and the server gives its usual one
+        ritmo: ritmi ? ritmo : undefined,
       })).unwrap();
 
       setShowCreaPartita(false);
       setIsPrivate(false);
       setSoundsEnabled(true);
       setEstrazione("tutti");
+      setRitmo("normale");
 
       // Automatically join the created game
       await handleUniscitiPartita(result.gameId);
@@ -351,6 +357,12 @@ function HallScreen() {
                   >
                     <div className="min-w-0">
                       <p className="[overflow-wrap:anywhere] font-bold text-testo">Partita di {lobby.creatorName}</p>
+                      {/* Normale is the usual one: only the others are told */}
+                      {NOMI_RITMO[lobby.ritmo] && lobby.ritmo !== "normale" && (
+                        <span className="mt-0.5 inline-block rounded-md border border-linea-forte px-2 py-0.5 text-xs font-bold text-testo-2">
+                          Ritmo {NOMI_RITMO[lobby.ritmo].toLowerCase()}
+                        </span>
+                      )}
                       <p className="text-sm text-testo-2">
                         {lobby.playerCount}/{lobby.maxPlayers} giocatori · costa {lobby.requiredCredits} crediti
                         {mancano <= 0 && ` · te ne restano ${playerCredits - lobby.requiredCredits}`}
@@ -444,6 +456,31 @@ function HallScreen() {
                 <p>Carico i parametri di gioco…</p>
               )}
             </div>
+          )}
+          {/* The first choice: how fast the game goes. The numbers are the server's, so they are never out of date */}
+          {ritmi && (
+            <fieldset role="radiogroup" className="space-y-1">
+              <legend className="mb-1 text-testo">Ritmo del gioco</legend>
+              {Object.keys(NOMI_RITMO).map((nome) => (
+                <label key={nome} className="flex min-h-[44px] cursor-pointer items-start gap-2 py-1 text-testo">
+                  <input
+                    type="radio"
+                    name="ritmo"
+                    value={nome}
+                    checked={ritmo === nome}
+                    onChange={() => setRitmo(nome)}
+                    aria-describedby={`ritmo-${nome}`}
+                    className="mt-1 h-5 w-5 shrink-0"
+                  />
+                  <span>
+                    {NOMI_RITMO[nome]}
+                    <span id={`ritmo-${nome}`} className="block text-xs text-testo-2">
+                      {descrizioneRitmo(ritmi[nome], { conTurni: estrazione === "tutti" })}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
           )}
           <Input
             label="Crediti richiesti per partecipare"

@@ -3,6 +3,17 @@ import { render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { RegoleGioco } from '../../components/game';
 
+describe('RegoleGioco: the rhythm', () => {
+  test('says that who creates the game chooses the rhythm, with no number (they are the server\'s and can change)', () => {
+    render(<RegoleGioco />);
+
+    const testo = screen.getByText(/sceglie il ritmo/).textContent;
+    expect(testo).toMatch(/Tranquillo, Normale o Veloce/);
+    expect(testo).toMatch(/Tranquillo non ci sono i cartellini/);
+    expect(testo).not.toMatch(/\d/);
+  });
+});
+
 describe('RegoleGioco', () => {
   test('explains the game in sections: aim, how a game goes, the sheet, collections, the jolly, the end', () => {
     render(<RegoleGioco />);

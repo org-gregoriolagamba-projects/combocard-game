@@ -296,4 +296,43 @@ describe('LobbyScreen', () => {
     expect(store.getState().game.currentGameId).toBe('abc123');
     errori.mockRestore();
   });
+
+  test('says the rhythm of the game, with the wait and the limit that it plays by', () => {
+    const s = state();
+    s.game.game = { ...s.game.game, estrazione: 'tutti', ritmo: 'tranquillo', cartellini: false, settings: { drawCooldownSeconds: 15, drawTurnSeconds: 120 } };
+    gameService.getGame.mockResolvedValue(s.game.game);
+    renderWithProviders(<LobbyScreen />, { preloadedState: s });
+
+    expect(screen.getByText('Ritmo Tranquillo: una carta ogni 15 secondi, turno di 2 minuti, senza cartellini.')).toBeInTheDocument();
+  });
+
+  test('a game that is Normale says it too, and Veloce with its numbers', () => {
+    const s = state();
+    s.game.game = { ...s.game.game, estrazione: 'tutti', ritmo: 'normale', cartellini: true, settings: { drawCooldownSeconds: 8, drawTurnSeconds: 60 } };
+    gameService.getGame.mockResolvedValue(s.game.game);
+    const { unmount } = renderWithProviders(<LobbyScreen />, { preloadedState: s });
+    expect(screen.getByText('Ritmo Normale: una carta ogni 8 secondi, turno di 1 minuto, con i cartellini.')).toBeInTheDocument();
+    unmount();
+
+    const v = state();
+    v.game.game = { ...v.game.game, estrazione: 'tutti', ritmo: 'veloce', cartellini: true, settings: { drawCooldownSeconds: 5, drawTurnSeconds: 45 } };
+    gameService.getGame.mockResolvedValue(v.game.game);
+    renderWithProviders(<LobbyScreen />, { preloadedState: v });
+    expect(screen.getByText('Ritmo Veloce: una carta ogni 5 secondi, turno di 45 secondi, con i cartellini.')).toBeInTheDocument();
+  });
+
+  test('when only the creator draws it says only the wait', () => {
+    const s = state();
+    s.game.game = { ...s.game.game, estrazione: 'creatore', ritmo: 'tranquillo', cartellini: false, settings: { drawCooldownSeconds: 15, drawTurnSeconds: 120 } };
+    gameService.getGame.mockResolvedValue(s.game.game);
+    renderWithProviders(<LobbyScreen />, { preloadedState: s });
+
+    expect(screen.getByText('Ritmo Tranquillo: una carta ogni 15 secondi.')).toBeInTheDocument();
+  });
+
+  test('a game saved before the rhythm existed says nothing about it', () => {
+    renderWithProviders(<LobbyScreen />, { preloadedState: state() });
+
+    expect(screen.queryByText(/^Ritmo /)).not.toBeInTheDocument();
+  });
 });

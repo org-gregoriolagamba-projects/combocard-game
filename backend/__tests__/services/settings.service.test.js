@@ -116,6 +116,16 @@ describe('settings service', () => {
       expect(view).not.toHaveProperty('updatedAt');
     });
 
+    test('the view also says what the three rhythms of a game are, with the wait of the moment', async () => {
+      const view = await getSettingsView(store, gameState, { admin: false });
+
+      expect(view.ritmi).toEqual({
+        tranquillo: { attesaSeconds: 15, turnoSeconds: 120, cartellini: false },
+        normale: { attesaSeconds: gameState.settings.drawCooldownSeconds, turnoSeconds: config.drawTurnSeconds, cartellini: true },
+        veloce: { attesaSeconds: 5, turnoSeconds: 45, cartellini: true },
+      });
+    });
+
     test('the admin also gets when and by whom they were changed', async () => {
       await updateSettings(store, gameState, { values: { requiredCredits: 150 }, reason: 'x', actor });
 

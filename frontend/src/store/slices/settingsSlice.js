@@ -31,6 +31,8 @@ export const fetchSettings = createAsyncThunk(
 const initialState = {
   values: null,
   limits: null,
+  // The three rhythms of a game with the numbers of the moment, from the server (null if it does not say)
+  ritmi: null,
   // idle | loading | ready | error
   status: "idle",
   error: null,
@@ -62,6 +64,7 @@ const settingsSlice = createSlice({
         }
         state.values = action.payload.values;
         state.limits = action.payload.limits;
+        state.ritmi = action.payload.ritmi ?? null;
         state.status = "ready";
         state.error = null;
       })

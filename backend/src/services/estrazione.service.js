@@ -17,6 +17,7 @@ import { AppError } from "../utils/AppError.js";
 import { shuffleArray } from "../utils/card.utils.js";
 import { GAME_DEFAULTS, GAME_STATUS } from "../config/constants.js";
 import config from "../config/index.js";
+import { conCartellini } from "../config/ritmi.js";
 import { settingsOfGame } from "./settings.service.js";
 import { autoClaimCollezioni } from "./game.service.js";
 import { CREDIT_MOVEMENT, trackCredits, saveGameSafely } from "./persistence.service.js";
@@ -33,7 +34,8 @@ const contesti = new Map();
 
 // The wait between two draws: the one the game was created with (see settings.service.js)
 const attesaMs = (game) => settingsOfGame(game).drawCooldownSeconds * 1000;
-const limiteMs = () => config.drawTurnSeconds * 1000;
+// The limit of the turn of the game (its rhythm); a game saved before it existed uses the one of the server
+const limiteMs = (game) => (settingsOfGame(game).drawTurnSeconds ?? config.drawTurnSeconds) * 1000;
 
 // The turn is stopped by a pause of the jolly: it remembers when (a number) or not (null)
 const inSospeso = (turno) => typeof turno.sospesoDa === "number";
@@ -123,7 +125,7 @@ function assegnaTurno(game, ctx, { mantieniAttesa = false } = {}) {
     playerId,
     attesaFino,
     // Nobody on turn: the card is drawn by itself as soon as the wait is over
-    scadenza: playerId ? adesso + limiteMs() : attesaFino,
+    scadenza: playerId ? adesso + limiteMs(game) : attesaFino,
     sospesoDa: game.turno?.sospesoDa ?? null,
   };
   if (playerId) {
@@ -171,6 +173,10 @@ function armaTimer(game, gameId) {
 }
 
 function ammonisci(game, gameId, ctx, playerId) {
+  // Tranquillo has no cards: when the time runs out the card comes out by itself and nothing else happens
+  if (!conCartellini(game)) {
+    return;
+  }
   const giocatore = game.players.find((p) => p.id === playerId);
   if (!giocatore) {
     return;

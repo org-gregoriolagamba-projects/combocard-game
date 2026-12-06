@@ -49,6 +49,7 @@ import {
 } from "../services/estrazione.service.js";
 import { playerRoom } from "../sockets/index.js";
 import config from "../config/index.js";
+import { RITMO_PREDEFINITO, impostazioniDelRitmo } from "../config/ritmi.js";
 
 /**
  * Notify each player of a started game, with their own view of it
@@ -74,6 +75,7 @@ export const getLobby = asyncHandler(async (req, res) => {
       playerCount: g.players.length,
       maxPlayers: g.maxPlayers || settingsOfGame(g).maxPlayers,
       creatorName: g.players[0]?.name || "Unknown",
+      ritmo: g.ritmo ?? RITMO_PREDEFINITO,
     }));
 
   sendSuccess(res, lobbies);
@@ -95,7 +97,7 @@ function everyoneCanPay(game, gameState) {
  */
 export const createGame = asyncHandler(async (req, res) => {
   const { playerId } = req.auth;
-  const { requiredCredits, isPrivate, maxPlayers, soundsEnabled, estrazione } = req.body;
+  const { requiredCredits, isPrivate, maxPlayers, soundsEnabled, estrazione, ritmo = RITMO_PREDEFINITO } = req.body;
 
   const player = req.gameState.players[playerId];
   if (!player) {
@@ -131,8 +133,10 @@ export const createGame = asyncHandler(async (req, res) => {
     isPrivate: isPrivate || false,
     soundsEnabled: soundsEnabled ?? true,
     estrazione: estrazione ?? "creatore",
+    ritmo,
     maxPlayers: maxPlayers ?? settings.maxPlayers,
-    settings,
+    // The game plays by its own copy: the wait and the limit of the turn are the ones of its rhythm
+    settings: { ...settings, ...impostazioniDelRitmo(ritmo, { drawCooldownSeconds: settings.drawCooldownSeconds, drawTurnSeconds: config.drawTurnSeconds }) },
   });
 
   await saveGameSafely(req.store, req.gameState.games[gameId]);
@@ -198,6 +202,7 @@ export const rematchGame = asyncHandler(async (req, res) => {
     isPrivate: true,
     soundsEnabled: old.soundsEnabled ?? true,
     estrazione: old.estrazione ?? "creatore",
+    ritmo: old.ritmo ?? RITMO_PREDEFINITO,
     maxPlayers: old.maxPlayers,
     // The rules of the finished game, not what the admin may have changed since
     settings: settingsOfGame(old),

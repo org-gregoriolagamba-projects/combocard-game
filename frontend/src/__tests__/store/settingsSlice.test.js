@@ -12,10 +12,11 @@ import * as settingsService from '../../services/settingsService';
 
 vi.mock('../../services/settingsService');
 
-const initial = { values: null, limits: null, status: 'idle', error: null, requestId: null };
+const initial = { values: null, limits: null, ritmi: null, status: 'idle', error: null, requestId: null };
+const RITMI = { tranquillo: { attesaSeconds: 15, turnoSeconds: 120, cartellini: false }, normale: { attesaSeconds: 8, turnoSeconds: 60, cartellini: true }, veloce: { attesaSeconds: 5, turnoSeconds: 45, cartellini: true } };
 const VALUES = { minPlayers: 2, maxPlayers: 10, requiredCredits: 100, jollyHoldSeconds: 30, jollyMaxDeclarations: 3, drawCooldownSeconds: 8 };
 const LIMITS = { requiredCredits: { min: 1, max: 10000 } };
-const answer = (values = VALUES) => ({ values, limits: LIMITS, defaults: VALUES });
+const answer = (values = VALUES) => ({ values, limits: LIMITS, defaults: VALUES, ritmi: RITMI });
 // A state with the values already read, as the app has it after the first answer
 const readyState = () => {
   const loading = settingsReducer(initial, fetchSettings.pending('r0'));
@@ -29,6 +30,17 @@ describe('settingsSlice', () => {
 
   test('a request in progress is loading', () => {
     expect(settingsReducer(initial, fetchSettings.pending('r1'))).toMatchObject({ status: 'loading', requestId: 'r1' });
+  });
+
+  test('the answer also gives the three rhythms of a game, with the numbers of the moment; an answer without them leaves none', () => {
+    let state = settingsReducer(initial, fetchSettings.pending('r1'));
+    state = settingsReducer(state, fetchSettings.fulfilled(answer(), 'r1'));
+    expect(state.ritmi).toEqual(RITMI);
+
+    const senza = { values: VALUES, limits: LIMITS, defaults: VALUES };
+    let altro = settingsReducer(initial, fetchSettings.pending('r2'));
+    altro = settingsReducer(altro, fetchSettings.fulfilled(senza, 'r2'));
+    expect(altro.ritmi).toBeNull();
   });
 
   test('the answer gives the values and the limits, and the state is ready', () => {
