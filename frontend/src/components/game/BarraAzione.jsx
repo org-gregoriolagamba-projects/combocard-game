@@ -13,7 +13,7 @@
 
 import React from "react";
 import PropTypes from "prop-types";
-import { Clock, Dices, Pause, Sparkles, WifiOff } from "lucide-react";
+import { Clock, Dices, Pause, Play, Sparkles, WifiOff } from "lucide-react";
 import ConteggioJolly from "./ConteggioJolly";
 import ConteggioTurno from "./ConteggioTurno";
 
@@ -37,6 +37,9 @@ function BarraAzione({
   jollyConversione = null,
   jollyScelte = null,
   pausa = null,
+  // The pause of the creator ({ nome, mia }) or null; the creator has the button to pause (`puoPausare`) and, while it lasts, to take it up
+  inPausa = null,
+  puoPausare = false,
   // The time to choose the jolly card of the game, in seconds: the count never shows more
   durataJolly,
   variant = "bar",
@@ -47,6 +50,8 @@ function BarraAzione({
   onConfirmJolly,
   onChangeJollyCard,
   onLeave,
+  onPausa = () => {},
+  onRiprendi = () => {},
   // At the end of a game: what is offered for playing again (the button of Rigioca, or nothing when there is nobody to
   // play with). The summary is not here: it lives in the card of the end of the game (GameScreen)
   rigioca = null,
@@ -78,7 +83,7 @@ function BarraAzione({
     );
   }
 
-  const canDraw = status === "playing" && drawCooldown === 0 && !pausa && !offline;
+  const canDraw = status === "playing" && drawCooldown === 0 && !pausa && !inPausa && !offline;
   const tipo = jollyMode ? jollyMode.toUpperCase().replace("_", " ") : "";
 
   // Esc takes one step back: from the question to the choice, from the choice out of the mode
@@ -174,6 +179,31 @@ function BarraAzione({
         </p>
       )}
 
+      {inPausa?.mia ? (
+        <button
+          type="button"
+          onClick={onRiprendi}
+          disabled={offline}
+          className={`${PULSANTE} pezzo-oro flex items-center justify-center gap-2 bg-oro text-inchiostro-900 hover:bg-oro-dark disabled:cursor-not-allowed disabled:bg-notte-600 disabled:text-testo-2`}
+        >
+          <Play size={20} aria-hidden="true" />
+          Riprendi la partita
+        </button>
+      ) : (
+        <div className="flex gap-2">
+          {puoPausare && (
+            <button
+              type="button"
+              onClick={onPausa}
+              disabled={offline}
+              aria-label="Metti in pausa la partita"
+              title="Pausa"
+              className="pezzo flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-xl border-2 border-linea-forte bg-notte-700 text-testo hover:bg-notte-600 disabled:cursor-not-allowed disabled:text-testo-3"
+            >
+              <Pause size={22} aria-hidden="true" />
+            </button>
+          )}
+          <div className="min-w-0 flex-1">
       {puoEstrarre ? (
         <button
           type="button"
@@ -194,7 +224,7 @@ function BarraAzione({
                 <WifiOff size={20} aria-hidden="true" />
                 Sei offline: aspetta di ricollegarti
               </>
-            ) : pausa ? (
+            ) : pausa || inPausa ? (
               <>
                 <Pause size={20} aria-hidden="true" />
                 Estrazione in pausa
@@ -222,6 +252,9 @@ function BarraAzione({
           <span>Estrae {chiEstrae}</span>
           {turno && <ConteggioTurno {...contoProps(turno)} offline={offline} className="ml-auto text-sm" />}
         </p>
+      )}
+          </div>
+        </div>
       )}
 
       {variant === "panel" && drawCooldown > 0 && (
@@ -263,7 +296,11 @@ BarraAzione.propTypes = {
     scadenza: PropTypes.number,
     mia: PropTypes.bool,
   }),
+  inPausa: PropTypes.shape({ nome: PropTypes.string, mia: PropTypes.bool }),
+  puoPausare: PropTypes.bool,
   variant: PropTypes.oneOf(["bar", "panel"]),
+  onPausa: PropTypes.func,
+  onRiprendi: PropTypes.func,
   onDraw: PropTypes.func.isRequired,
   onCancelJolly: PropTypes.func.isRequired,
   onConfirmJolly: PropTypes.func.isRequired,

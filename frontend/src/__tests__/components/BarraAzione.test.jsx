@@ -18,6 +18,67 @@ const base = {
 };
 
 describe('BarraAzione', () => {
+  describe('the pause of the creator', () => {
+    test('the creator who can pause has a button for it, with its name, next to the main action', () => {
+      const onPausa = vi.fn();
+      render(<BarraAzione {...base} puoPausare onPausa={onPausa} />);
+
+      const bottone = screen.getByRole('button', { name: 'Metti in pausa la partita' });
+      fireEvent.click(bottone);
+
+      expect(onPausa).toHaveBeenCalledTimes(1);
+      expect(bottone.className).toMatch(/h-\[52px\] w-\[52px\]/);
+      expect(screen.getByRole('button', { name: /Estrai Carta/ })).toBeInTheDocument();
+    });
+
+    test('who cannot pause has no such button', () => {
+      render(<BarraAzione {...base} />);
+
+      expect(screen.queryByRole('button', { name: 'Metti in pausa la partita' })).not.toBeInTheDocument();
+    });
+
+    test('offline the button is off: the server is needed', () => {
+      render(<BarraAzione {...base} puoPausare offline />);
+
+      expect(screen.getByRole('button', { name: 'Metti in pausa la partita' })).toBeDisabled();
+    });
+
+    test('while the game is paused the creator has "Riprendi la partita", gold, and no draw button', () => {
+      const onRiprendi = vi.fn();
+      render(<BarraAzione {...base} inPausa={{ nome: 'Anna', mia: true }} onRiprendi={onRiprendi} />);
+
+      const riprendi = screen.getByRole('button', { name: 'Riprendi la partita' });
+      fireEvent.click(riprendi);
+
+      expect(onRiprendi).toHaveBeenCalledTimes(1);
+      expect(riprendi.className).toMatch(/pezzo-oro/);
+      expect(screen.queryByRole('button', { name: /Estrai Carta|Estrazione in pausa/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Metti in pausa la partita' })).not.toBeInTheDocument();
+    });
+
+    test('the other players cannot draw: the button says the draw is in pause, and is off', () => {
+      render(<BarraAzione {...base} inPausa={{ nome: 'Anna', mia: false }} />);
+
+      const bottone = screen.getByRole('button', { name: /Estrazione in pausa/ });
+      expect(bottone).toBeDisabled();
+      expect(screen.queryByRole('button', { name: 'Riprendi la partita' })).not.toBeInTheDocument();
+    });
+
+    test('a player who is not on turn sees who waits, not a draw button, and the count is stopped by the pause', () => {
+      render(
+        <BarraAzione
+          {...base}
+          puoEstrarre={false}
+          chiEstrae="Bruno"
+          inPausa={{ nome: 'Anna', mia: false }}
+          turno={{ scadenza: Date.now() + 30_000, sospeso: true, restanteMs: 30_000 }}
+        />,
+      );
+
+      expect(screen.getByRole('status')).toHaveTextContent('Estrae Bruno');
+    });
+  });
+
   describe('without a connection', () => {
     test('the draw button is off, and says why', () => {
       const onDraw = vi.fn();

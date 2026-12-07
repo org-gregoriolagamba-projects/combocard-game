@@ -11,6 +11,9 @@ import gameReducer, {
   startRematch,
   setJollyInCorso,
   setTurno,
+  setPausa,
+  pausaPartita,
+  riprendiPartita,
 } from '../../store/slices/gameSlice';
 import * as gameService from '../../services/gameService';
 import { logout } from '../../store/slices/playerSlice';
@@ -209,5 +212,60 @@ describe('the list of the games of the hall remembers when it was refreshed', ()
 
     expect(dopo.lobbies).toEqual([{ id: 'g1' }]);
     expect(dopo.lobbyAggiornataIl).toBe(buono.lobbyAggiornataIl);
+  });
+});
+
+describe('the pause of the creator in the game state', () => {
+  test('setPausa keeps who paused and since when with the game, and null takes it away', () => {
+    const inPausa = gameReducer(mockGameState, setPausa({ da: 123, di: 'anna' }));
+    expect(inPausa.game.pausa).toEqual({ da: 123, di: 'anna' });
+
+    expect(gameReducer(inPausa, setPausa(null)).game.pausa).toBeNull();
+  });
+
+  test('without a game it does nothing and does not break', () => {
+    const vuoto = gameReducer(undefined, setPausa({ da: 1, di: 'anna' }));
+
+    expect(vuoto.game).toBeNull();
+  });
+
+  test('pausaPartita asks the server and keeps the pause it answers', async () => {
+    gameService.pausaPartita.mockResolvedValue({ pausa: { da: 5, di: 'anna' } });
+    const store = createTestStore({ game: mockGameState });
+
+    await store.dispatch(pausaPartita({ gameId: 'g1' }));
+
+    expect(gameService.pausaPartita).toHaveBeenCalledWith('g1');
+    expect(store.getState().game.game.pausa).toEqual({ da: 5, di: 'anna' });
+  });
+
+  test('riprendiPartita asks the server and takes the pause away', async () => {
+    gameService.riprendiPartita.mockResolvedValue({ pausa: null });
+    const store = createTestStore({ game: { ...mockGameState, game: { ...mockGameState.game, pausa: { da: 5, di: 'anna' } } } });
+
+    await store.dispatch(riprendiPartita({ gameId: 'g1' }));
+
+    expect(gameService.riprendiPartita).toHaveBeenCalledWith('g1');
+    expect(store.getState().game.game.pausa).toBeNull();
+  });
+
+  test('when the server refuses, the pause stays as it was and the reason is the payload', async () => {
+    gameService.pausaPartita.mockRejectedValue(new Error('La partita è già in pausa'));
+    const store = createTestStore({ game: mockGameState });
+
+    const risposta = await store.dispatch(pausaPartita({ gameId: 'g1' }));
+
+    expect(risposta.payload).toBe('La partita è già in pausa');
+    expect(store.getState().game.game.pausa ?? null).toBeNull();
+  });
+
+  test('a refusal to resume keeps the pause', async () => {
+    gameService.riprendiPartita.mockRejectedValue(new Error('Solo il creatore può riprendere la partita'));
+    const store = createTestStore({ game: { ...mockGameState, game: { ...mockGameState.game, pausa: { da: 5, di: 'anna' } } } });
+
+    const risposta = await store.dispatch(riprendiPartita({ gameId: 'g1' }));
+
+    expect(risposta.payload).toBe('Solo il creatore può riprendere la partita');
+    expect(store.getState().game.game.pausa).toEqual({ da: 5, di: 'anna' });
   });
 });

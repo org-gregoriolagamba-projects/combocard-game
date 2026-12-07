@@ -15,6 +15,7 @@ import {
   setJollyInCorso,
   setTurno,
   clearJollyInCorso,
+  setPausa,
   updatePlayerCards,
   updatePlayerGettoni,
   clearGame,
@@ -281,6 +282,23 @@ export function useSocket() {
     };
 
     // A new turn of the draws: who draws and the times left
+    // The creator paused the game, or the game goes on: the screen says so to everybody
+    const handlePartitaInPausa = ({ di, nome }) => {
+      dispatch(setPausa({ da: Date.now(), di }));
+      if (di !== playerId) {
+        dispatch(addToast({ message: `${nome} ha messo in pausa la partita` }));
+      }
+    };
+
+    const handlePartitaRiprende = ({ motivo }) => {
+      dispatch(setPausa(null));
+      const messaggi = {
+        uscito: "Il creatore è uscito dalla partita: la partita riprende",
+        assente: "Il creatore non è più collegato: la partita riprende",
+      };
+      dispatch(addToast({ message: messaggi[motivo] ?? "La partita riprende" }));
+    };
+
     const handleTurnoEstrazione = (turno) => {
       if (turno) {
         dispatch(setTurno(turno));
@@ -384,6 +402,8 @@ export function useSocket() {
     socket.on("jollyInCorso", handleJollyInCorso);
     socket.on("jollyAnnullato", handleJollyAnnullato);
     socket.on("jollyUsato", handleJollyUsato);
+    socket.on("partitaInPausa", handlePartitaInPausa);
+    socket.on("partitaRiprende", handlePartitaRiprende);
     socket.on("turnoEstrazione", handleTurnoEstrazione);
     socket.on("ammonizione", handleAmmonizione);
     socket.on("gameFinished", handleGameFinished);
@@ -403,6 +423,8 @@ export function useSocket() {
       socket.off("jollyInCorso", handleJollyInCorso);
       socket.off("jollyAnnullato", handleJollyAnnullato);
       socket.off("jollyUsato", handleJollyUsato);
+      socket.off("partitaInPausa", handlePartitaInPausa);
+      socket.off("partitaRiprende", handlePartitaRiprende);
       socket.off("turnoEstrazione", handleTurnoEstrazione);
       socket.off("ammonizione", handleAmmonizione);
       socket.off("gameFinished", handleGameFinished);
