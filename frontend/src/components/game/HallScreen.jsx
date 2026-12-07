@@ -15,7 +15,6 @@ import { setScreen, addToast } from "../../store/slices/uiSlice";
 import { useEntraInPartita } from "../../hooks/useEntraInPartita";
 import { NOMI_RITMO, descrizioneRitmo } from "../../utils/ritmo.utils";
 import { Modal, Button, Input, Footer, Disclosure } from "../common";
-import Credito from "./Credito";
 import PilaCrediti from "./PilaCrediti";
 import DeleteAccountDialog from "./DeleteAccountDialog";
 import EmailBanner from "./EmailBanner";
@@ -277,7 +276,8 @@ function HallScreen() {
                 onClick={handleApriCassa}
                 className="flex min-h-[44px] max-w-full items-center gap-2 rounded-xl pezzo border-2 border-linea-forte bg-notte-700 px-5 py-3 max-[259px]:px-3 font-bold text-testo transition hover:bg-notte-600"
               >
-                <Credito className="h-6 w-6" />
+                {/* One lentil: the button is about taking credits, not about an amount */}
+                <PilaCrediti crediti={1} className="h-6 w-6" />
                 Prendi crediti
               </button>
             </div>

@@ -380,6 +380,12 @@ describe('HallScreen', () => {
         expect(container.querySelector('[data-livelli]')).toHaveAttribute('data-livelli', '2');
       });
 
+      test('the button "Prendi crediti" has the same lentil as the rest of the game, not an old symbol', () => {
+        renderWithProviders(<HallScreen />, { preloadedState: state() });
+
+        expect(screen.getByRole('button', { name: /Prendi crediti/ }).querySelector('[data-lenticchia]')).not.toBeNull();
+      });
+
       test('the buttons that were flat are pieces now: "Prendi crediti" and "Unisciti a Partita Privata"', () => {
         renderWithProviders(<HallScreen />, { preloadedState: state() });
 

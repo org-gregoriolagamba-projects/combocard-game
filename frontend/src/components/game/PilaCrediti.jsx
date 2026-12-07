@@ -1,7 +1,7 @@
 /**
  * PilaCrediti Component
  *
- * The credits as a pile of lentils, as high as the amount (one to four). Like `Credito` it is play money, drawn as a lentil and
+ * The credits as a pile of lentils, as high as the amount (one to four). Like the old single symbol it replaced, it is play money, drawn as a lentil and
  * never as a coin. It is only to look at: the amount is written next to it.
  */
 
