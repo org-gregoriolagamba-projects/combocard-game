@@ -1,8 +1,8 @@
 /**
  * Progress marks on the sheet
  *
- * The corner of the sheet says how near sequenza, napola and combocard reale are, in the
- * space above the row names, without moving the layout.
+ * The sheet carries no counts (SEQ 3/4, 2/3 on a row, 5/5 on a column): how near the player is says the strip "A un passo"
+ * at the top of the game. What is left to check here is that the sheet fits the screen.
  * @tags @mobile @progress
  */
 
@@ -77,26 +77,17 @@ async function withKnownSheet(page, player) {
   });
 }
 
-test.describe('Progress marks on the sheet @progress', () => {
+test.describe('The sheet without counts @progress', () => {
   for (const [width, height] of [[390, 844], [360, 740], [320, 640]]) {
-    test(`the corner says how near the figures are, on one line and not cut at ${width}px`, async ({ page, request }) => {
+    test(`the sheet shows no counts and fits at ${width}px`, async ({ page, request }) => {
       const { guest } = await startedGame(request);
       await page.setViewportSize({ width, height });
       await withKnownSheet(page, guest);
       await signIn(page, guest);
 
-      const corner = page.getByRole('table').locator('thead td').first();
-      await expect(corner).toContainText('SEQ 3/4');
-      await expect(corner).toContainText('NAPOLA 4/5');
-      await expect(corner).toContainText('REALE 3/4');
-
-      const cut = await corner.evaluate((td) => {
-        const cell = td.getBoundingClientRect();
-        return [...td.querySelectorAll('li > span[aria-hidden]')]
-          .filter((chip) => chip.getBoundingClientRect().right > cell.right + 0.5 || chip.getBoundingClientRect().height > 16)
-          .map((chip) => chip.textContent);
-      });
-      expect(cut).toEqual([]);
+      const tabella = page.getByRole('table');
+      await expect(tabella.getByRole('button', { name: /Asso di Spade/ })).toBeVisible();
+      await expect(tabella).not.toContainText(/SEQ|NAPOLA|REALE|\d\/\d/);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
       if (width >= 360) {

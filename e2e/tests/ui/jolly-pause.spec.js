@@ -89,7 +89,7 @@ test.describe('Jolly pause @jolly', () => {
     await expect(draw).toBeEnabled();
 
     // The guest declares the jolly for the tris
-    await page.getByRole('button', { name: 'Usa il Jolly per TRIS' }).click();
+    await page.getByRole('button', { name: /^Jolly per TRIS/ }).click();
     await expect(page.getByTestId('barra-azione').getByText(/Le estrazioni sono ferme: hai ancora/)).toBeVisible();
 
     // The creator sees who is choosing, and the draw waits
@@ -119,7 +119,7 @@ test.describe('Jolly pause @jolly', () => {
     await withKnownSheet(page, guest);
     await signIn(page, guest);
 
-    await page.getByRole('button', { name: 'Usa il Jolly per TRIS' }).click();
+    await page.getByRole('button', { name: /^Jolly per TRIS/ }).click();
     await expect(page.getByTestId('barra-azione').getByText(/Le estrazioni sono ferme/)).toBeVisible();
 
     await page.reload();

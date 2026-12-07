@@ -226,10 +226,14 @@ describe('GameScreen', () => {
   test('the jolly is offered only where one card is missing, and says so where it is not', () => {
     renderWithProviders(<GameScreen />, { preloadedState: stateFor('carlo') });
 
-    expect(screen.getByRole('button', { name: 'Usa il Jolly per TRIS' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: /Jolly per SCOPA: non ancora possibile/ })).toBeDisabled();
+    // The Jolly is offered at the top of the game, where one card is missing, and nowhere else
+    expect(screen.getByRole('button', { name: /^Jolly per TRIS/ })).toBeEnabled();
+    expect(screen.queryByTestId('a-un-passo-scopa')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Jolly per SCOPA/ })).not.toBeInTheDocument();
     // The Combocard Reale ends the game: the jolly has no button there
     expect(screen.queryByRole('button', { name: /Jolly per COMBOCARD REALE/ })).not.toBeInTheDocument();
+    // And the panel of the collections has no Jolly button at all
+    expect(within(screen.getByTestId('collezione-tris')).queryByRole('button')).not.toBeInTheDocument();
   });
 
   describe('the top of the game on a small phone', () => {
@@ -660,7 +664,7 @@ describe('GameScreen', () => {
       state.game.game = { ...state.game.game, jollyInCorso };
       return state;
     };
-    const startJolly = () => fireEvent.click(screen.getByRole('button', { name: 'Usa il Jolly per TRIS' }));
+    const startJolly = () => fireEvent.click(screen.getByRole('button', { name: /^Jolly per TRIS/ }));
 
     beforeEach(() => {
       Element.prototype.scrollIntoView = vi.fn();
@@ -711,9 +715,8 @@ describe('GameScreen', () => {
         expect(bottone).toBeDisabled();
       }
       expect(screen.getAllByText(/Carlo sta scegliendo il Jolly/).length).toBeGreaterThan(0);
-      expect(
-        screen.getByRole('button', { name: 'Jolly per TRIS: aspetta, Carlo sta scegliendo il Jolly' }),
-      ).toBeDisabled();
+      // While somebody else chooses, no Jolly can be started from the strip
+      expect(screen.queryByRole('button', { name: /^Jolly per / })).not.toBeInTheDocument();
     });
 
     test('the other players are told who is choosing', () => {
@@ -801,7 +804,7 @@ describe('GameScreen', () => {
   });
 
   describe('guided jolly', () => {
-    const startJolly = () => fireEvent.click(screen.getByRole('button', { name: 'Usa il Jolly per TRIS' }));
+    const startJolly = () => fireEvent.click(screen.getByRole('button', { name: /^Jolly per TRIS/ }));
     const firstCard = () => screen.getByRole('button', { name: 'Asso di Denari' });
     const confirmGroup = () => screen.getAllByRole('group', { name: 'Conferma Jolly' })[0];
 

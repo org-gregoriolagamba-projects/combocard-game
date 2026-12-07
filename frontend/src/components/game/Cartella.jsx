@@ -21,17 +21,10 @@ import PropTypes from "prop-types";
 import { Check, Sparkles } from "lucide-react";
 import Seme from "./Seme";
 import ZoomCarta from "./ZoomCarta";
-import { INCHIOSTRO_SEME, SEMI_IN_ORDINE, calcolaProgresso, giroSigillo, mappaCartella } from "../../utils";
+import { INCHIOSTRO_SEME, SEMI_IN_ORDINE, giroSigillo, mappaCartella } from "../../utils";
 
 // How long a press lasts to open the card big while the jolly is being chosen (a tap chooses it)
 const PRESSIONE_LUNGA_MS = 500;
-
-// The figures that cross rows and columns: their progress is shown in the corner of the sheet
-const FIGURE_TRASVERSALI = [
-  { tipo: "sequenza", sigla: "SEQ", nome: "Sequenza" },
-  { tipo: "napola", sigla: "NAPOLA", nome: "Napola" },
-  { tipo: "combocard_reale", sigla: "REALE", nome: "Combocard reale" },
-];
 
 const nomeCarta = (carta, coperta, serve) =>
   `${carta.valore} di ${carta.seme}${coperta ? ", coperta" : ""}${serve ? `, ti serve per ${elenco(serve)}` : ""}`;
@@ -118,7 +111,6 @@ function Cartella({
   evidenziate = [],
   // The cards that would complete a collection: [{ row, col, nomi }]. They get a ring and their name says which collection
   servono = [],
-  ottenute = [],
   onCardClick = () => {},
 }) {
   const choosing = Boolean(jollyMode) && !jollyUsato;
@@ -139,19 +131,6 @@ function Cartella({
     }, PRESSIONE_LUNGA_MS);
   };
   const righe = mappaCartella(cartella, coperte, estratte);
-  // How near each row (a tris) and each column (a scopa) is: shown on the sheet itself
-  // The count stops at the goal and goes away once the figure is won (by anyone): a tris is a row of
-  // three and a scopa a column of five, so 6/5 or 4/3 would say nothing and a won figure has no "near"
-  const perRiga = righe.map((riga) =>
-    ottenute.includes("tris") ? 0 : Math.min(riga.filter((p) => p.coperta).length, 3)
-  );
-  const perColonna = SEMI_IN_ORDINE.map((_, c) =>
-    ottenute.includes("scopa") ? 0 : Math.min(righe.filter((riga) => riga[c].coperta).length, 5)
-  );
-  // The same count as the collections panel; a figure appears when at most two cards are missing
-  const vicine = FIGURE_TRASVERSALI.filter(({ tipo }) => !ottenute.includes(tipo))
-    .map((figura) => ({ ...figura, ...calcolaProgresso({ cartella, coperte }, figura.tipo) }))
-    .filter(({ count, total }) => count > 0 && total - count <= 2);
   const luci = new Set(evidenziate.map((p) => `${p.row}-${p.col}`));
   const serve = new Map(servono.map((p) => [`${p.row}-${p.col}`, p.nomi]));
   // With the list, only the cards the jolly can turn are active; without it, every uncovered card is
@@ -180,26 +159,8 @@ function Cartella({
         </caption>
         <thead>
           <tr>
-            <td className="w-[5.6rem] p-0 align-middle max-[359px]:w-[5.4rem]">
-              {vicine.length > 0 && (
-                <ul className="flex flex-col items-start gap-px pl-0.5">
-                  {vicine.map(({ tipo, sigla, nome, count, total }) => (
-                    <li key={tipo}>
-                      <span
-                        aria-hidden="true"
-                        className={`block whitespace-nowrap rounded-sm px-0.5 text-xs font-bold leading-4 tracking-tighter ${
-                          total - count <= 1 ? "bg-oro text-inchiostro-900" : "bg-notte-600 text-testo"
-                        }`}
-                      >
-                        {`${sigla} ${count}/${total}`}
-                      </span>
-                      <span className="sr-only">{`${nome}: ${count} carte su ${total}`}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </td>
-            {SEMI_IN_ORDINE.map((seme, indiceSeme) => (
+            <td className="w-[5.6rem] p-0 align-middle max-[359px]:w-[5.4rem]" />
+            {SEMI_IN_ORDINE.map((seme) => (
               <th
                 key={seme}
                 scope="col"
@@ -209,16 +170,6 @@ function Cartella({
                 <span className={`block text-xs font-bold leading-tight tracking-tight max-[359px]:text-[11px] ${INCHIOSTRO_SEME[seme].text}`}>
                   {seme}
                 </span>
-                {perColonna[indiceSeme] >= 3 && (
-                  <span
-                    aria-hidden="true"
-                    className={`absolute right-0.5 top-0.5 rounded-sm px-1 text-xs font-bold leading-4 ${
-                      perColonna[indiceSeme] >= 5 ? "bg-oro text-inchiostro-900" : "bg-notte-600 text-testo"
-                    }`}
-                  >
-                    {perColonna[indiceSeme]}/5
-                  </span>
-                )}
               </th>
             ))}
           </tr>
@@ -233,16 +184,6 @@ function Cartella({
                   </span>
                   <span className="flex min-w-0 flex-col items-start">
                     <span className="text-[13px] font-bold leading-tight text-testo">{riga[0].valore}</span>
-                    {perRiga[indiceRiga] >= 2 && (
-                      <span
-                        aria-hidden="true"
-                        className={`rounded-sm px-1 text-xs font-bold leading-4 ${
-                          perRiga[indiceRiga] >= 3 ? "bg-oro text-inchiostro-900" : "bg-notte-600 text-testo"
-                        }`}
-                      >
-                        {perRiga[indiceRiga]}/3
-                      </span>
-                    )}
                   </span>
                 </span>
               </th>
@@ -381,7 +322,6 @@ Cartella.propTypes = {
   destinazione: PropTypes.shape({ valore: PropTypes.string, seme: PropTypes.string }),
   servono: PropTypes.arrayOf(PropTypes.shape({ row: PropTypes.number, col: PropTypes.number, nomi: PropTypes.arrayOf(PropTypes.string) })),
   evidenziate: PropTypes.arrayOf(PropTypes.shape({ row: PropTypes.number, col: PropTypes.number })),
-  ottenute: PropTypes.arrayOf(PropTypes.string),
   onCardClick: PropTypes.func,
 };
 

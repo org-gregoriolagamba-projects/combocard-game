@@ -547,7 +547,6 @@ function GameScreen() {
               destinazione={conversione}
               evidenziate={luci}
               servono={tessereConNomi(servonoPerTipo)}
-              ottenute={Object.keys(game?.collezioni ?? {}).filter((tipo) => game.collezioni[tipo]?.vinto)}
               onCardClick={handleSceglieCartaJolly}
             />
           </div>
@@ -564,15 +563,7 @@ function GameScreen() {
         </section>
 
         <div className="lg:col-start-2">
-          <CollezioniPanel
-            game={game}
-            currentPlayer={currentPlayer}
-            jollyPossibili={jollyPossibili}
-            jollyBloccatoDa={pausa && !pausaMia ? pausa.name : null}
-            onJollyMode={isGameFinished ? () => {} : handleAttivaModalitaJolly}
-            isGameFinished={isGameFinished}
-            offline={offline}
-          />
+          <CollezioniPanel game={game} currentPlayer={currentPlayer} isGameFinished={isGameFinished} />
         </div>
 
         <div className="lg:col-start-2">
