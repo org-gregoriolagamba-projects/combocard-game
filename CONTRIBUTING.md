@@ -104,7 +104,7 @@ Ogni PR deve:
 
 **Checklist consigliata:**  
  - codice testato
- - `npm run lint` verde
+ - `npm run lint` verde (senza errori **né warning**: lo script ha `--max-warnings 0`, in locale e in CI; da solo `npx eslint src` non guarda i `.jsx` del frontend, usa sempre lo script)
  - `npm test` verde
  - (se tocca flussi utente o networking) `npm run test:e2e` verde
  - nessun commit inutile (fix, debug, ecc.)

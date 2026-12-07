@@ -67,8 +67,8 @@ echo "Aree: backend=$BACKEND frontend=$FRONTEND e2e=$E2E script-CI=$CI_SCRIPTS (
 
 # 2. Lint e documenti: sempre
 step "Lint"
-npm run lint >/tmp/verifica-lint.log 2>&1 || { tail -20 /tmp/verifica-lint.log; fail "il lint ha errori"; }
-ok "lint senza errori"
+npm run lint >/tmp/verifica-lint.log 2>&1 || { tail -20 /tmp/verifica-lint.log; fail "il lint ha errori o warning (si accettano 0 warning)"; }
+ok "lint senza errori né warning"
 step "Documenti"
 node .claude/skills/controllo-documentazione-release/scripts/check-docs.mjs >/tmp/verifica-docs.log 2>&1 || { tail -15 /tmp/verifica-docs.log; fail "check-docs ha errori"; }
 ok "documenti: $(tail -1 /tmp/verifica-docs.log)"

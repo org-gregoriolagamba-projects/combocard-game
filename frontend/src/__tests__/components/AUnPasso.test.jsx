@@ -82,7 +82,8 @@ describe('AUnPasso: the collections that are near, at the top of the game', () =
   });
 
   test('without a handler for the Jolly, touching the button does nothing and does not break', () => {
-    const { onJollyMode, ...senza } = props();
+    const senza = props();
+    delete senza.onJollyMode;
     render(<AUnPasso {...senza} />);
 
     expect(() => fireEvent.click(screen.getByRole('button', { name: /Jolly per TRIS/ }))).not.toThrow();

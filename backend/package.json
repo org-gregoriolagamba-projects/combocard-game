@@ -12,7 +12,7 @@
     "test": "cross-env NODE_ENV=test RATE_LIMIT_DISABLED=true node --experimental-vm-modules node_modules/jest/bin/jest.js",
     "test:coverage": "cross-env NODE_ENV=test RATE_LIMIT_DISABLED=true node --experimental-vm-modules node_modules/jest/bin/jest.js --coverage",
     "test:watch": "cross-env NODE_ENV=test RATE_LIMIT_DISABLED=true node --experimental-vm-modules node_modules/jest/bin/jest.js --watch",
-    "lint": "eslint src",
+    "lint": "eslint src --max-warnings 0",
     "lint:fix": "eslint src --fix",
     "db:migrate": "node src/db/migrate.cli.js",
     "admin:promote": "node src/db/admin-promote.cli.js",
