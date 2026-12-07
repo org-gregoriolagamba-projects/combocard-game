@@ -357,6 +357,35 @@ export function sospendiTurno(game, gameId, fineScelta) {
   timersSospensione.set(gameId, timer);
 }
 
+/**
+ * The creator pauses the game: by turns the turn stops (no timer, the times stand still, the event says it is suspended); in the
+ * classic mode there is nothing to stop, because the wait is a deadline that the resume moves forward
+ * @param {Object} game - The game (with `game.pausa` already set)
+ */
+export function fermaPerPausa(game, gameId) {
+  const ctx = contesti.get(gameId);
+  if (!usaTurni(game) || !game.turno || inSospeso(game.turno) || !ctx) {
+    return;
+  }
+  game.turno.sospesoDa = game.pausa.da;
+  fermaTimer(gameId);
+  emettiTurno(game, gameId, ctx);
+}
+
+/**
+ * The pause is over: what was waiting (the turn, or the wait of the classic mode) has the time it had left
+ * @param {number} da - When the pause began (ms)
+ */
+export function riprendiDaPausa(game, gameId, da) {
+  if (!usaTurni(game)) {
+    if (game.attesaFino) {
+      game.attesaFino += Math.max(0, Date.now() - da);
+    }
+    return;
+  }
+  riprendiTurno(game, gameId);
+}
+
 /** The jolly is over: the time limit goes on from where it stopped */
 export function riprendiTurno(game, gameId) {
   if (!usaTurni(game)) {
@@ -390,6 +419,10 @@ export function riarmaTurni(gameState, io, getStore) {
       continue;
     }
     registraContesto(gameId, { io, gameState, getStore });
+    // The pause of the creator does survive it: the turn stays suspended and no timer is armed until it is taken up
+    if (game.pausa) {
+      continue;
+    }
     // A pause of the jolly does not survive a restart: the time limit goes on
     if (inSospeso(game.turno)) {
       const sospeso = Date.now() - game.turno.sospesoDa;

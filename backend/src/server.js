@@ -30,6 +30,7 @@ import { mountTestRoutes } from "./routes/test.routes.js";
 // Import socket handlers
 import { initializeSocketHandlers } from "./sockets/index.js";
 import { riarmaTurni } from "./services/estrazione.service.js";
+import { riarmaPause } from "./services/pausa.service.js";
 import { riarmaInviti } from "./services/rigioca.service.js";
 
 // Import persistence
@@ -184,6 +185,9 @@ const startServer = async () => {
 
   // The games drawn by turns that were in progress get their timers back
   riarmaTurni(gameState, io, () => store);
+
+  // The games that were paused by their creator stay paused, and the absence of the creator is watched again
+  riarmaPause(gameState, io, () => store);
 
   // The invitations to a rematch that are still valid get their timer back, the ones that ended are closed
   riarmaInviti(gameState, io, () => store);
