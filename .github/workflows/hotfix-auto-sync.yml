@@ -16,12 +16,12 @@ jobs:
     steps:
       # The script lives in the repository (and has tests): the workflow only runs it
       - name: Checkout main
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.base.ref }}
 
       - name: Open the pull request main -> develop
-        uses: actions/github-script@v7
+        uses: actions/github-script@v8
         with:
           # PAT con permessi repo completo: le PR aperte con il token del workflow non fanno partire la CI.
           # The client of the action is built with it, so the script does not make its own (the name `octokit`

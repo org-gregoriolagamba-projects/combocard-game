@@ -4,13 +4,22 @@ on:
   pull_request:
     types: [opened, reopened, synchronize]
 
+permissions:
+  pull-requests: write
+  issues: write
+
 jobs:
   add-hotfix-label:
     runs-on: ubuntu-latest
     steps:
       - name: Add Hotfix label
         if: startsWith(github.head_ref, 'hotfix/')
-        uses: actions-ecosystem/action-add-labels@v1
+        uses: actions/github-script@v8
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          labels: hotfix
+          script: |
+            await github.rest.issues.addLabels({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.payload.pull_request.number,
+              labels: ['hotfix'],
+            });
