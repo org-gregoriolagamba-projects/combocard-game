@@ -78,7 +78,7 @@ step "Test degli script"
 node --test .claude/skills/verifica-prima-della-pr/scripts/copertura-modifiche.test.mjs >/tmp/verifica-script.log 2>&1 || { tail -20 /tmp/verifica-script.log; fail "i test di copertura-modifiche.mjs falliscono"; }
 ok "test degli script della verifica"
 if [ "$CI_SCRIPTS" = 1 ]; then
-  { bash .github/scripts/install-playwright.test.sh && node --test .github/scripts/hotfix-sync.test.cjs .github/scripts/lockfile-glob.test.cjs; } >/tmp/verifica-ci.log 2>&1 || { tail -15 /tmp/verifica-ci.log; fail "il test degli script di CI fallisce"; }
+  { bash .github/scripts/install-playwright.test.sh && node --test .github/scripts/hotfix-sync.test.cjs .github/scripts/lockfile-glob.test.cjs .github/scripts/versioni-actions.test.cjs; } >/tmp/verifica-ci.log 2>&1 || { tail -15 /tmp/verifica-ci.log; fail "il test degli script di CI fallisce"; }
   ok "test degli script di CI"
 fi
 
