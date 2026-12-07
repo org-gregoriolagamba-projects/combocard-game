@@ -33,7 +33,7 @@ import {
   saveGameSafely,
   deleteGameSafely,
 } from "../services/persistence.service.js";
-import { SEMI_EMOJI, VALORI_NUM, GAME_DEFAULTS, GAME_STATUS } from "../config/constants.js";
+import { SEMI_EMOJI, VALORI_NUM, GAME_STATUS } from "../config/constants.js";
 import { currentSettings, settingsOfGame } from "../services/settings.service.js";
 import {
   cambiaEstrattore,

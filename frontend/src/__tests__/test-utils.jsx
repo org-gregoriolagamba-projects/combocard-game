@@ -4,6 +4,7 @@
  */
 
 import React from 'react';
+import PropTypes from 'prop-types';
 import { render } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
@@ -45,6 +46,7 @@ export function renderWithProviders(
   function Wrapper({ children }) {
     return <Provider store={store}>{children}</Provider>;
   }
+  Wrapper.propTypes = { children: PropTypes.node };
   
   return {
     store,

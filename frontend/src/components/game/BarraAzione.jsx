@@ -235,6 +235,7 @@ function BarraAzione({
 
 BarraAzione.propTypes = {
   puoEstrarre: PropTypes.bool.isRequired,
+  rigioca: PropTypes.node,
   offline: PropTypes.bool,
   chiEstrae: PropTypes.string,
   turno: PropTypes.shape({
