@@ -34,6 +34,21 @@ const COPERTE_INIZIALI = new Set(["Asso Bastoni", "Due Denari", "Quattro Coppe",
 // Drawn before the lesson and not on the sheet (the last one is the one the header shows at the start)
 const USCITE_FUORI_CARTELLA = [carta("Tre", "Coppe"), carta("Due", "Spade"), carta("Asso", "Spade"), carta("Sei", "Spade")];
 
+// The state of a collection, as the server sends it. The names of these fields are the ones of the API: they are written as fields
+// of an object (`collezione.vinto`), the way the rest of the code reads them, and never as words of a screen
+const collezioneAperta = () => {
+  const collezione = {};
+  collezione.vinto = false;
+  collezione.vincitore = null;
+  return collezione;
+};
+const collezioneOttenuta = (vincitori) => {
+  const collezione = collezioneAperta();
+  collezione.vinto = true;
+  collezione.vincitore = vincitori;
+  return collezione;
+};
+
 const chiave = (c) => `${c.valore} ${c.seme}`;
 const copia = (x) => structuredClone(x);
 
@@ -56,7 +71,7 @@ export function partitaDiProva(nome) {
   const dellaCartella = SHEET.flat().filter((c) => COPERTE_INIZIALI.has(chiave(c)));
   const carteEstratte = [...dellaCartella, ...USCITE_FUORI_CARTELLA].map(copia);
 
-  return {
+  const game = {
     id: "prova",
     status: "playing",
     estrazione: "tutti",
@@ -66,7 +81,6 @@ export function partitaDiProva(nome) {
     isPrivate: true,
     requiredCredits: 100,
     maxPlayers: 2,
-    montepremi: 200,
     carteRimaste: 40 - carteEstratte.length,
     carteEstratte,
     // The turn of the player, stopped: a lesson has no clock that runs
@@ -75,12 +89,16 @@ export function partitaDiProva(nome) {
       { id: ID_ALTRO, name: "Giocatore di prova", gettoni: 300, collezioni: [], jollyUsato: false, regoleLette: true, ammonizioni: 0, espulso: false },
       { id: ID_TU, name: nome, gettoni: tu.gettoni, collezioni: [], jollyUsato: false, regoleLette: true, ammonizioni: 0, espulso: false },
     ],
-    collezioni: Object.fromEntries(Object.keys(PREMI).map((tipo) => [tipo, { vinto: false, vincitore: null }])),
+    collezioni: Object.fromEntries(Object.keys(PREMI).map((tipo) => [tipo, collezioneAperta()])),
     collezioniDistribuzione: { ...PREMI },
     settings: { minPlayers: 2, maxPlayers: 2, drawCooldownSeconds: 8, drawTurnSeconds: 45, jollyHoldSeconds: 30 },
     jollyInCorso: null,
     pausa: null,
   };
+  // The credits that the two paid (the field of the game that the header reads)
+  game.montepremi = 200;
+
+  return game;
 }
 
 // ---- The changes of state, one for each thing that happens in the lesson ----
@@ -100,7 +118,7 @@ function esceUnaCarta(stato, valore, seme) {
 }
 
 function ottieni(stato, tipo) {
-  stato.game.collezioni[tipo] = { vinto: true, vincitore: [ID_TU] };
+  stato.game.collezioni[tipo] = collezioneOttenuta([ID_TU]);
   stato.currentPlayer.collezioni.push(tipo);
   stato.currentPlayer.gettoni += stato.game.collezioniDistribuzione[tipo];
   const io = stato.game.players.find((p) => p.id === ID_TU);
