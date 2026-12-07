@@ -259,10 +259,7 @@ function GameScreen() {
 
   // The creator pauses the game, or takes it up: the server says it to everybody, the screen waits for its answer
   const handlePausa = async () => {
-    if (offline) {
-      avvisaOffline();
-      return;
-    }
+    // Offline the button is off: there is nothing to check here
     try {
       await dispatch(pausaPartita({ gameId })).unwrap();
     } catch (error) {
@@ -271,10 +268,6 @@ function GameScreen() {
   };
 
   const handleRiprendi = async () => {
-    if (offline) {
-      avvisaOffline();
-      return;
-    }
     try {
       await dispatch(riprendiPartita({ gameId })).unwrap();
     } catch (error) {
@@ -294,11 +287,6 @@ function GameScreen() {
 
     if (game?.collezioni[tipo]?.vinto) {
       dispatch(addToast({ message: "Questa collezione è già stata ottenuta!", type: "warning" }));
-      return;
-    }
-
-    if (pausaCreatore) {
-      dispatch(addToast({ message: "La partita è in pausa: il Jolly aspetta che il creatore la riprenda", type: "warning" }));
       return;
     }
 

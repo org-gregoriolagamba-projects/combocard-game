@@ -31,6 +31,15 @@ describe('BarraAzione', () => {
       expect(screen.getByRole('button', { name: /Estrai Carta/ })).toBeInTheDocument();
     });
 
+    test('the buttons work without handlers (a bar that is only shown)', () => {
+      const { unmount } = render(<BarraAzione {...base} puoPausare />);
+      expect(() => fireEvent.click(screen.getByRole('button', { name: 'Metti in pausa la partita' }))).not.toThrow();
+      unmount();
+
+      render(<BarraAzione {...base} inPausa={{ nome: 'Anna', mia: true }} />);
+      expect(() => fireEvent.click(screen.getByRole('button', { name: 'Riprendi la partita' }))).not.toThrow();
+    });
+
     test('who cannot pause has no such button', () => {
       render(<BarraAzione {...base} />);
 

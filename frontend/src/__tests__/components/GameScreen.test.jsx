@@ -305,6 +305,24 @@ describe('GameScreen', () => {
       );
     });
 
+    test('a refusal with no words still tells the player that it did not work', async () => {
+      gameService.pausaPartita.mockRejectedValue(new Error(''));
+      const { store } = renderWithProviders(<GameScreen />, { preloadedState: stateFor('anna') });
+
+      fireEvent.click(screen.getAllByRole('button', { name: 'Metti in pausa la partita' })[0]);
+
+      await waitFor(() => expect(store.getState().ui.toasts.map((x) => x.message)).toContain('Non riesco a mettere in pausa la partita'));
+    });
+
+    test('the same when taking it up fails with no words', async () => {
+      gameService.riprendiPartita.mockRejectedValue(new Error(''));
+      const { store } = renderWithProviders(<GameScreen />, { preloadedState: inPausa('anna') });
+
+      fireEvent.click(screen.getAllByRole('button', { name: 'Riprendi la partita' })[0]);
+
+      await waitFor(() => expect(store.getState().ui.toasts.map((x) => x.message)).toContain('Non riesco a riprendere la partita'));
+    });
+
     test('the wait between two cards (classic mode) stands still during the pause: the client does not count it down', () => {
       vi.useFakeTimers();
       try {
