@@ -236,6 +236,118 @@ describe('GameScreen', () => {
     expect(within(screen.getByTestId('collezione-tris')).queryByRole('button')).not.toBeInTheDocument();
   });
 
+  describe('the pause of the creator', () => {
+    beforeEach(() => window.localStorage.setItem('combocard.guida-letta', '1'));
+    afterAll(() => window.localStorage.clear());
+
+    const inPausa = (id) => {
+      const s = stateFor(id);
+      s.game.game.pausa = { da: Date.now() - 5000, di: 'anna' };
+      return s;
+    };
+
+    test('the creator has the button, and a click pauses the game through the server', async () => {
+      gameService.pausaPartita.mockResolvedValue({ pausa: { da: Date.now(), di: 'anna' } });
+      renderWithProviders(<GameScreen />, { preloadedState: stateFor('anna') });
+
+      fireEvent.click(screen.getAllByRole('button', { name: 'Metti in pausa la partita' })[0]);
+
+      await waitFor(() => expect(gameService.pausaPartita).toHaveBeenCalledWith(expect.any(String)));
+      expect((await screen.findAllByRole('button', { name: 'Riprendi la partita' })).length).toBeGreaterThan(0);
+    });
+
+    test('another player has no button to pause', () => {
+      renderWithProviders(<GameScreen />, { preloadedState: stateFor('carlo') });
+
+      expect(screen.queryByRole('button', { name: 'Metti in pausa la partita' })).not.toBeInTheDocument();
+    });
+
+    test('while it is paused everybody reads who paused it, and what stands still', () => {
+      renderWithProviders(<GameScreen />, { preloadedState: inPausa('carlo') });
+
+      const avviso = screen.getByTestId('partita-in-pausa');
+      expect(avviso).toHaveTextContent('Partita in pausa');
+      expect(avviso).toHaveTextContent('Anna');
+      expect(avviso).toHaveTextContent('non escono carte');
+      expect(avviso).toHaveAttribute('role', 'status');
+    });
+
+    test('there is no notice when the game is not paused', () => {
+      renderWithProviders(<GameScreen />, { preloadedState: stateFor('carlo') });
+
+      expect(screen.queryByTestId('partita-in-pausa')).not.toBeInTheDocument();
+    });
+
+    test('the creator takes the game up with "Riprendi la partita"', async () => {
+      gameService.riprendiPartita.mockResolvedValue({ pausa: null });
+      renderWithProviders(<GameScreen />, { preloadedState: inPausa('anna') });
+
+      fireEvent.click(screen.getAllByRole('button', { name: 'Riprendi la partita' })[0]);
+
+      await waitFor(() => expect(gameService.riprendiPartita).toHaveBeenCalledWith(expect.any(String)));
+      await waitFor(() => expect(screen.queryByTestId('partita-in-pausa')).not.toBeInTheDocument());
+    });
+
+    test('the others cannot take it up', () => {
+      renderWithProviders(<GameScreen />, { preloadedState: inPausa('carlo') });
+
+      expect(screen.queryByRole('button', { name: 'Riprendi la partita' })).not.toBeInTheDocument();
+    });
+
+    test('if the server refuses to pause, the player is told in words', async () => {
+      gameService.pausaPartita.mockRejectedValue(new Error('Un giocatore sta scegliendo il Jolly: aspetta qualche secondo'));
+      const { store } = renderWithProviders(<GameScreen />, { preloadedState: stateFor('anna') });
+
+      fireEvent.click(screen.getAllByRole('button', { name: 'Metti in pausa la partita' })[0]);
+
+      await waitFor(() =>
+        expect(store.getState().ui.toasts.map((x) => x.message)).toContain('Un giocatore sta scegliendo il Jolly: aspetta qualche secondo'),
+      );
+    });
+
+    test('a refusal with no words still tells the player that it did not work', async () => {
+      gameService.pausaPartita.mockRejectedValue(new Error(''));
+      const { store } = renderWithProviders(<GameScreen />, { preloadedState: stateFor('anna') });
+
+      fireEvent.click(screen.getAllByRole('button', { name: 'Metti in pausa la partita' })[0]);
+
+      await waitFor(() => expect(store.getState().ui.toasts.map((x) => x.message)).toContain('Non riesco a mettere in pausa la partita'));
+    });
+
+    test('the same when taking it up fails with no words', async () => {
+      gameService.riprendiPartita.mockRejectedValue(new Error(''));
+      const { store } = renderWithProviders(<GameScreen />, { preloadedState: inPausa('anna') });
+
+      fireEvent.click(screen.getAllByRole('button', { name: 'Riprendi la partita' })[0]);
+
+      await waitFor(() => expect(store.getState().ui.toasts.map((x) => x.message)).toContain('Non riesco a riprendere la partita'));
+    });
+
+    test('the wait between two cards (classic mode) stands still during the pause: the client does not count it down', () => {
+      vi.useFakeTimers();
+      try {
+        const s = inPausa('anna');
+        s.game.drawCooldown = 6;
+        const { store } = renderWithProviders(<GameScreen />, { preloadedState: s });
+
+        act(() => vi.advanceTimersByTime(3100));
+
+        expect(store.getState().game.drawCooldown).toBe(6);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    test('at the end of the game there is nothing to pause, and no notice', () => {
+      const s = inPausa('anna');
+      s.game.game.status = 'finished';
+      renderWithProviders(<GameScreen />, { preloadedState: s });
+
+      expect(screen.queryByRole('button', { name: 'Metti in pausa la partita' })).not.toBeInTheDocument();
+      expect(screen.queryByTestId('partita-in-pausa')).not.toBeInTheDocument();
+    });
+  });
+
   describe('the top of the game on a small phone', () => {
     // The usual sheet makes the tris only with the Jolly (no Sei di Denari on it). Here the sixth card is the one the tris lacks:
     // two Sei covered and the third one on the sheet, still to cover

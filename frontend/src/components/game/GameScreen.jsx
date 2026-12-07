@@ -18,9 +18,11 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { DoorOpen } from "lucide-react";
+import { DoorOpen, Pause } from "lucide-react";
 import {
   drawCard,
+  pausaPartita,
+  riprendiPartita,
   playJolly,
   declareJolly,
   releaseJolly,
@@ -135,17 +137,21 @@ function GameScreen() {
   const pausaScadenza = pausa?.scadenza;
   const pausaTipo = pausa?.tipo;
   const pausaMia = Boolean(pausa) && pausaDi === playerId;
+  // The pause of the creator (not the one of the Jolly): the game is stopped until he takes it up
+  const pausaCreatore = game?.status === "playing" ? game.pausa ?? null : null;
+  const nomeCreatore = game?.players?.find((p) => p.id === pausaCreatore?.di)?.name ?? game?.players?.[0]?.name ?? "";
+  const puoPausare = isCreator && game?.status === "playing" && !pausaCreatore && !pausa;
   const durataJolly = game?.settings?.jollyHoldSeconds;
 
-  // Handle draw cooldown timer
+  // Handle draw cooldown timer: it stands still while the creator has the game paused (the server keeps the wait)
   useEffect(() => {
-    if (drawCooldown > 0) {
+    if (drawCooldown > 0 && !pausaCreatore) {
       const timer = setTimeout(() => {
         dispatch(decrementDrawCooldown());
       }, 1000);
       return () => clearTimeout(timer);
     }
-  }, [drawCooldown, dispatch]);
+  }, [drawCooldown, pausaCreatore, dispatch]);
 
   // The pause ends by itself: the server lets the draws go on, and so does the screen
   useEffect(() => {
@@ -248,6 +254,24 @@ function GameScreen() {
       await dispatch(drawCard({ gameId })).unwrap();
     } catch (error) {
       dispatch(addToast({ message: error || "Errore estrazione carta", type: "error" }));
+    }
+  };
+
+  // The creator pauses the game, or takes it up: the server says it to everybody, the screen waits for its answer
+  const handlePausa = async () => {
+    // Offline the button is off: there is nothing to check here
+    try {
+      await dispatch(pausaPartita({ gameId })).unwrap();
+    } catch (error) {
+      dispatch(addToast({ message: error || "Non riesco a mettere in pausa la partita", type: "error" }));
+    }
+  };
+
+  const handleRiprendi = async () => {
+    try {
+      await dispatch(riprendiPartita({ gameId })).unwrap();
+    } catch (error) {
+      dispatch(addToast({ message: error || "Non riesco a riprendere la partita", type: "error" }));
     }
   };
 
@@ -406,6 +430,10 @@ function GameScreen() {
       jollyConversione={conversione}
       jollyScelte={carteJolly.length}
       pausa={pausa ? { nome: pausa.name, scadenza: pausa.scadenza, mia: pausaMia } : null}
+      inPausa={pausaCreatore ? { nome: nomeCreatore, mia: pausaCreatore.di === playerId } : null}
+      puoPausare={puoPausare}
+      onPausa={handlePausa}
+      onRiprendi={handleRiprendi}
       onDraw={handleEstraiCarta}
       onCancelJolly={esciDaJolly}
       onConfirmJolly={handleConfermaJolly}
@@ -497,6 +525,22 @@ function GameScreen() {
       </header>
 
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-3 p-2 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-4 lg:p-6">
+        {/* The creator has paused the game: everybody reads it, and what stands still */}
+        {pausaCreatore && !isGameFinished && (
+          <div
+            data-testid="partita-in-pausa"
+            role="status"
+            className="flex items-start gap-3 rounded-xl border-2 border-linea-forte bg-notte-700 p-3 text-testo lg:col-span-2"
+          >
+            <Pause size={20} aria-hidden="true" className="mt-0.5 shrink-0 text-testo" />
+            <p className="min-w-0 text-sm [text-wrap:pretty]">
+              <strong className="titolo block text-base">Partita in pausa</strong>
+              {pausaCreatore.di === playerId
+                ? "Hai fermato la partita: non escono carte e il tempo dei turni è fermo. Riprendi quando sei pronto."
+                : `${nomeCreatore} ha fermato la partita: non escono carte e il tempo dei turni è fermo. Riparte quando la riprende.`}
+            </p>
+          </div>
+        )}
         {/* How near the player is to each collection, with the Jolly to hand: no scrolling down to the collections */}
         {!isGameFinished && (
           <div className="lg:col-span-2">
@@ -505,7 +549,7 @@ function GameScreen() {
               currentPlayer={currentPlayer}
               servonoPerTipo={servonoPerTipo}
               jollyPossibili={jollyPossibili}
-              jollyBloccatoDa={pausa && !pausaMia ? pausa.name : null}
+              jollyBloccatoDa={pausaCreatore ? nomeCreatore : pausa && !pausaMia ? pausa.name : null}
               offline={offline}
               isGameFinished={isGameFinished}
               onJollyMode={handleAttivaModalitaJolly}
