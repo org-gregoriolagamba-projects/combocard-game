@@ -7,7 +7,7 @@ I numeri sotto sono quelli dell'ultima verifica (versione 3.5.0) e cambiano a og
 | Livello | Strumento | Test (3.5.0) | Comando |
 |---------|-----------|--------------|---------|
 | Backend | Jest | 1376 (con il database) | `npm run test:backend` |
-| Frontend | Vitest + Testing Library | 1515 | `npm run test:frontend` |
+| Frontend | Vitest + Testing Library | 1571 | `npm run test:frontend` |
 | End-to-end | Playwright | 305 per progetto | `npm run test:e2e` |
 
 Senza `TEST_DATABASE_URL` i test del backend che hanno bisogno di PostgreSQL vengono saltati, quindi il totale è più basso.
