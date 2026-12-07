@@ -298,6 +298,8 @@ export function gameViewFor(game, playerId) {
     settings: settingsOfGame(game),
     // Whether who lets the time run out gets yellow and red cards (not in Tranquillo): the clients say it, they do not work it out
     cartellini: conCartellini(game),
+    // The pause of the creator: since when and who (not whether he is connected)
+    pausa: game.pausa ? { da: game.pausa.da, di: game.pausa.di } : null,
     // A choice that has run out of time is already over, whoever reads the game
     jollyInCorso: jollyInCorso && jollyInCorso.scadenza > Date.now() ? jollyInCorso : null,
     carteRimaste: mazzo.length,
