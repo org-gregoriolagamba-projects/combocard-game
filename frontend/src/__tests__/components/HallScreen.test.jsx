@@ -393,6 +393,12 @@ describe('HallScreen', () => {
         expect(nota).toHaveAttribute('role', 'status');
       });
 
+      test('one minute is "1 minuto"', () => {
+        renderWithProviders(<HallScreen />, { preloadedState: conElenco(70) });
+
+        expect(screen.getByTestId('elenco-vecchio')).toHaveTextContent('Elenco non aggiornato da 1 minuto:');
+      });
+
       test('over a minute it says it in minutes', () => {
         renderWithProviders(<HallScreen />, { preloadedState: conElenco(130) });
 

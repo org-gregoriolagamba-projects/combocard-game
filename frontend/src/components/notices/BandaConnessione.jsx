@@ -48,7 +48,7 @@ function BandaConnessione() {
       return undefined;
     }
     const radice = document.documentElement;
-    const misura = () => radice.style.setProperty("--banda-h", `${banda.current?.offsetHeight ?? 0}px`);
+    const misura = () => radice.style.setProperty("--banda-h", `${banda.current.offsetHeight}px`);
     misura();
     const osservatore = typeof ResizeObserver === "function" ? new ResizeObserver(misura) : null;
     osservatore?.observe(banda.current);

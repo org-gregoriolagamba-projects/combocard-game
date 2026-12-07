@@ -34,4 +34,8 @@ describe('statoInvitati: how the invitations of a rematch stand, for the lobby',
   test('a game saved without the end of the invitation never says it is over', () => {
     expect(statoInvitati(partita({ scadenzaInvito: undefined }), ora)).toMatchObject({ scaduto: false, minuti: null });
   });
+
+  test('a game that has no list of players yet counts nobody as in', () => {
+    expect(statoInvitati({ invitati: ['b'], scadenzaInvito: ora + 60_000 }, ora)).toMatchObject({ mancano: 1, entrati: 0 });
+  });
 });

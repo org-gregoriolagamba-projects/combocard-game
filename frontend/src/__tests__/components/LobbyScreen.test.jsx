@@ -104,6 +104,18 @@ describe('LobbyScreen', () => {
       expect(screen.getByTestId('invitati')).toHaveTextContent('Aspettiamo 1 giocatore invitato');
     });
 
+    test('one minute left, and one invited: "ha ancora 1 minuto"', () => {
+      renderWithProviders(<LobbyScreen />, { preloadedState: rigiocata(['p2'], { scadenzaInvito: Date.now() + 20_000 }) });
+
+      expect(screen.getByTestId('invitati')).toHaveTextContent('ha ancora 1 minuto per entrare');
+    });
+
+    test('a rematch saved without the end of the invitation says who is missing, with no time', () => {
+      renderWithProviders(<LobbyScreen />, { preloadedState: rigiocata(['p2', 'p3'], { scadenzaInvito: undefined }) });
+
+      expect(screen.getByTestId('invitati')).toHaveTextContent('Aspettiamo 2 giocatori invitati.');
+    });
+
     test('with everybody in it says so', () => {
       const s = rigiocata(['p2']);
       s.game.game.players = [{ id: 'p1', name: 'Anna' }, { id: 'p2', name: 'Bruno' }];
