@@ -38,7 +38,8 @@ for (const [pacchetto, riferimento] of [
 }
 
 test("no document says that the project is MIT", () => {
-  for (const doc of ["README.md", "CONTRIBUTING.md", "PRODUCT.md", "DESIGN.md", "docs/GAME_DESIGN.md"]) {
+  // Only the documents of the repository: PRODUCT.md is local to the author (excluded from git) and is not there in CI
+for (const doc of ["README.md", "CONTRIBUTING.md", "DESIGN.md", "docs/GAME_DESIGN.md"]) {
     assert.ok(!/\bMIT\b/.test(leggi(doc)), `${doc} mentions MIT`);
   }
 });
