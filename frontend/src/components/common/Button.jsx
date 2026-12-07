@@ -16,10 +16,10 @@ function Button({
   className = "",
   ...props
 }) {
-  const baseClasses = "min-h-[44px] font-bold rounded-xl transition shadow-md disabled:cursor-not-allowed disabled:border-transparent disabled:bg-notte-600 disabled:text-testo-3";
+  const baseClasses = "min-h-[44px] font-bold rounded-xl pezzo disabled:cursor-not-allowed disabled:border-transparent disabled:bg-notte-600 disabled:text-testo-3";
   
   const variantClasses = {
-    primary: "bg-oro text-inchiostro-900 hover:bg-oro-dark",
+    primary: "pezzo-oro bg-oro text-inchiostro-900 hover:bg-oro-dark",
     secondary: "border border-linea-forte bg-notte-700 text-testo hover:bg-notte-600",
     danger: "bg-coppe text-inchiostro-900 hover:bg-errore-dark",
     outline: "border-2 border-linea-forte bg-notte-700 text-testo hover:bg-notte-600",

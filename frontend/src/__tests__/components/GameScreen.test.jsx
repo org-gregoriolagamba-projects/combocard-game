@@ -316,12 +316,43 @@ describe('GameScreen', () => {
       expect(screen.getByText('Tuoi')).toBeInTheDocument();
     });
 
+    test('in the header the pot and the credits are piles of lentils, as high as their amounts', () => {
+      const state = stateFor('carlo');
+      state.game.game.montepremi = 450;
+      state.game.currentPlayer = { ...state.game.currentPlayer, gettoni: 60 };
+      const { container } = renderWithProviders(<GameScreen />, { preloadedState: state });
+
+      const pile = [...container.querySelectorAll('header dl [data-livelli]')].map((p) => p.getAttribute('data-livelli'));
+      expect(pile).toEqual(['3', '1']);
+    });
+
+    test('with no card drawn yet the header has the pile and the words, and no second empty place beside it', () => {
+      const { container } = renderWithProviders(<GameScreen />, { preloadedState: stateFor('carlo') });
+
+      // The pile of the deck is the only one outside the pot and the credits
+      const fuoriDaDl = [...container.querySelectorAll('header [data-livelli]')].filter((p) => !p.closest('dl'));
+      expect(fuoriDaDl).toHaveLength(1);
+      expect(container.querySelectorAll('header [data-livelli]')).toHaveLength(3);
+      expect(container.querySelectorAll('header [class*="border-dashed"]')).toHaveLength(0);
+    });
+
     test('a game that does not say how many cards are left shows 0 in the header', () => {
       const state = stateFor('carlo');
       delete state.game.game.carteRimaste;
       renderWithProviders(<GameScreen />, { preloadedState: state });
 
       expect(screen.getByText(/0 carte rimaste/)).toBeInTheDocument();
+    });
+
+    test('the header has the pile of the deck, as thick as the cards left, and the card drawn lies tilted', () => {
+      const state = stateFor('carlo', { ultimaCartaEstratta: { valore: 'Re', seme: 'Coppe', emoji: '' } });
+      state.game.game.carteRimaste = 25;
+      const { container } = renderWithProviders(<GameScreen />, { preloadedState: state });
+
+      const mazzo = container.querySelector('header [data-livelli]');
+      expect(mazzo).toHaveAttribute('data-livelli', '3');
+      const inclinata = container.querySelector('header [data-carta-uscita]');
+      expect(inclinata.className).toMatch(/-rotate-/);
     });
 
     test('the header says the card on one line and how many are left under it', () => {
@@ -331,6 +362,8 @@ describe('GameScreen', () => {
       const carta = screen.getByText('di Coppe').parentElement;
       expect(carta).toHaveTextContent('Re di Coppe');
       const rimaste = screen.getByText(/carte rimaste/);
+      // The words are for who reads the screen: the number is on the pile
+      expect(rimaste.className).toMatch(/sr-only/);
       expect(carta.compareDocumentPosition(rimaste) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
   });

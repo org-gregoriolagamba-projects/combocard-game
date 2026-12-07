@@ -36,9 +36,10 @@ import Cartella from "./Cartella";
 import CartaNapoletana from "./CartaNapoletana";
 import CollezioniPanel from "./CollezioniPanel";
 import AUnPasso from "./AUnPasso";
+import Mazzo from "./Mazzo";
+import PilaCrediti from "./PilaCrediti";
 import PlayersList from "./PlayersList";
 import GuidaPrimaPartita from "./GuidaPrimaPartita";
-import Credito from "./Credito";
 import RivelazioneCarta from "./RivelazioneCarta";
 import StoricoCarte from "./StoricoCarte";
 import PulsanteSuoni from "./PulsanteSuoni";
@@ -423,23 +424,22 @@ function GameScreen() {
       {vittoriaRecente && <Coriandoli id={vittoriaRecente.tipo} />}
       {/* The header stays on top: the last card, the prize pool, the credits, the way out */}
       <header className="sticky top-0 z-30 border-b border-linea-forte bg-notte-800/95 shadow-lg">
-        <div className="mx-auto flex max-w-7xl items-center gap-3 px-3 py-1 max-[259px]:flex-wrap">
-          <div className="flex min-w-0 flex-1 items-center gap-2.5 max-[259px]:basis-full">
+        <div className="mx-auto flex max-w-7xl items-center gap-2 px-2.5 py-1 min-[360px]:gap-3 min-[360px]:px-3 max-[259px]:flex-wrap">
+          <div className="flex min-w-0 flex-1 items-center gap-2 max-[259px]:basis-full">
+            {/* The deck as a pile that gets thinner, and the card drawn lying next to it, a little tilted, with its shadow */}
+            <Mazzo rimaste={game?.carteRimaste ?? 0} />
             {ultimaCartaEstratta ? (
-              <CartaNapoletana
-                key={`${ultimaCartaEstratta.seme}-${ultimaCartaEstratta.valore}`}
-                valore={ultimaCartaEstratta.valore}
-                seme={ultimaCartaEstratta.seme}
-                className="h-11 w-auto shrink-0 animate-estrai rounded-[3px] border border-linea-forte shadow-md"
-              />
-            ) : (
-              <span
-                aria-hidden="true"
-                className="flex h-11 w-[25px] shrink-0 items-center justify-center rounded-[3px] border-2 border-dashed border-linea-forte"
-              />
-            )}
+              <span data-carta-uscita className="shrink-0 -rotate-3 drop-shadow-[0_4px_5px_rgba(0,0,0,0.65)]">
+                <CartaNapoletana
+                  key={`${ultimaCartaEstratta.seme}-${ultimaCartaEstratta.valore}`}
+                  valore={ultimaCartaEstratta.valore}
+                  seme={ultimaCartaEstratta.seme}
+                  className="h-11 w-auto animate-estrai rounded-[3px] border border-linea-forte"
+                />
+              </span>
+            ) : null}
             <div className="min-w-0">
-              {/* The card on one line, and how many are left under it: the header is 52 px, not 76 */}
+              {/* The card on one line: the header is 53 px, not 76 */}
               {ultimaCartaEstratta ? (
                 <p className="titolo truncate text-[17px] leading-tight text-testo" aria-live="polite">
                   {ultimaCartaEstratta.valore}{" "}
@@ -450,22 +450,23 @@ function GameScreen() {
               ) : (
                 <p className="truncate text-sm font-bold leading-tight text-testo-2">Nessuna carta</p>
               )}
-              <p className="text-xs font-bold leading-tight tabular-nums text-testo-2">
-                <span className="sr-only">Ultima carta. </span>
+              {/* The number is on the pile; the words are for who reads the screen, and the header stays on one line */}
+              <p className="sr-only">
+                <span>Ultima carta. </span>
                 {game?.carteRimaste ?? 0} carte rimaste
               </p>
             </div>
           </div>
 
           {/* The pot and the credits side by side, with short words on the screen and the full names for who reads it */}
-          <dl className="flex shrink-0 gap-3 text-right">
+          <dl className="flex shrink-0 gap-2 text-right min-[360px]:gap-3">
             <div>
               <dt className="text-[11px] leading-none text-testo-2">
                 <span className="sr-only">Crediti in palio</span>
                 <span aria-hidden="true">In palio</span>
               </dt>
               <dd className="titolo flex items-center justify-end gap-1 text-base leading-tight text-testo">
-                <Credito />
+                <PilaCrediti crediti={inPalio} />
                 {inPalio}
               </dd>
             </div>
@@ -478,7 +479,7 @@ function GameScreen() {
                 key={currentPlayer.gettoni}
                 className="titolo flex animate-conta items-center justify-end gap-1 text-base leading-tight text-testo"
               >
-                <Credito />
+                <PilaCrediti crediti={currentPlayer.gettoni} />
                 {currentPlayer.gettoni}
               </dd>
             </div>

@@ -37,14 +37,34 @@ body {
 }
 
 @layer components {
-  /* The table: a dark ground with a soft glow from the top */
+  /* The table: a dark ground with a soft glow from the top, and a grain on it: a tile of 160 px made in the browser (no file),
+     at 6% alpha so the small text on it keeps its contrast */
   .tavolo {
     background-color: #070b1f;
     background-image:
       radial-gradient(120% 55% at 50% -12%, var(--tinta), transparent 62%),
-      radial-gradient(90% 40% at 50% 112%, rgba(35, 47, 102, 0.55), transparent 70%);
+      radial-gradient(90% 40% at 50% 112%, rgba(35, 47, 102, 0.55), transparent 70%),
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .6  0 0 0 0 .7  0 0 0 0 1  0 0 0 0.06 0'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
+    background-size: auto, auto, 160px 160px;
     background-attachment: fixed;
     transition: --tinta 900ms ease;
+  }
+
+  /* A piece you press: an edge below that goes down 3 px under the finger. A disabled one is flat */
+  .pezzo {
+    --pezzo-bordo: #05081a;
+    box-shadow: 0 4px 0 var(--pezzo-bordo), 0 8px 10px -4px rgba(0, 0, 0, 0.6);
+    transition: transform 80ms, box-shadow 80ms, background-color 150ms;
+  }
+  .pezzo:active:not(:disabled) {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 var(--pezzo-bordo), 0 3px 5px -3px rgba(0, 0, 0, 0.6);
+  }
+  .pezzo:disabled {
+    box-shadow: none;
+  }
+  .pezzo-oro {
+    --pezzo-bordo: #b88a0f;
   }
 
   /* A surface on the table: solid night blue, a hairline, a light on the top edge */
@@ -52,7 +72,7 @@ body {
     background-color: #0f1737;
     border: 1px solid #2a356b;
     border-radius: 20px;
-    box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.8), 0 8px 0 -4px #05081a, inset 0 1px 0 rgba(255, 255, 255, 0.06);
   }
 
   /* The title voice */

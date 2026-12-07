@@ -21,7 +21,7 @@ import PropTypes from "prop-types";
 import { Check, Sparkles } from "lucide-react";
 import Seme from "./Seme";
 import ZoomCarta from "./ZoomCarta";
-import { INCHIOSTRO_SEME, SEMI_IN_ORDINE, calcolaProgresso, mappaCartella } from "../../utils";
+import { INCHIOSTRO_SEME, SEMI_IN_ORDINE, calcolaProgresso, giroSigillo, mappaCartella } from "../../utils";
 
 // How long a press lasts to open the card big while the jolly is being chosen (a tap chooses it)
 const PRESSIONE_LUNGA_MS = 500;
@@ -73,7 +73,7 @@ FaccioCarta.propTypes = {
 };
 
 // The seal that closes a drawn card: a badge in the ink of the suit, with a ring that spreads once
-function Sigillo({ seme, nuovo }) {
+function Sigillo({ seme, nuovo, giro = 0 }) {
   return (
     <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-lg bg-notte-950/50">
       <span className="absolute right-1 top-1/2 -mt-3 flex h-6 w-6 items-center justify-center">
@@ -81,10 +81,12 @@ function Sigillo({ seme, nuovo }) {
           <span className={`absolute inset-0 rounded-full ${INCHIOSTRO_SEME[seme].bg} animate-onda`} />
         )}
         <span
-          className={`relative flex h-6 w-6 items-center justify-center rounded-full ${INCHIOSTRO_SEME[seme].bg} text-inchiostro-900 shadow-[0_0_14px_var(--sigillo)] ${
+          data-fagiolo
+          className={`relative flex h-6 w-6 items-center justify-center rounded-full text-inchiostro-900 shadow-[0_3px_4px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.5)] ${
             nuovo ? "animate-sigillo" : ""
           }`}
-          style={{ "--sigillo": SIGILLO_ALONE[seme] }}
+          // The `rotate` property, not `transform`: the animation of the new seal moves `transform` and would straighten it
+          style={{ background: FAGIOLO[seme], rotate: `${giro}deg` }}
         >
           <Check size={15} strokeWidth={3.5} />
         </span>
@@ -93,14 +95,15 @@ function Sigillo({ seme, nuovo }) {
   );
 }
 
-const SIGILLO_ALONE = {
-  Denari: "rgba(255, 207, 74, 0.7)",
-  Coppe: "rgba(255, 106, 85, 0.7)",
-  Spade: "rgba(111, 151, 255, 0.7)",
-  Bastoni: "rgba(61, 220, 151, 0.7)",
+// A bean: the ink of the suit, lit from the top left, darker at the edge
+const FAGIOLO = {
+  Denari: "radial-gradient(circle at 32% 28%, #ffe8a3, #ffcf4a 55%, #b88a0f)",
+  Coppe: "radial-gradient(circle at 32% 28%, #ffb3a8, #ff6a55 55%, #b8402f)",
+  Spade: "radial-gradient(circle at 32% 28%, #c3d4ff, #6f97ff 55%, #3f62c4)",
+  Bastoni: "radial-gradient(circle at 32% 28%, #a8f0cf, #3ddc97 55%, #1f9a66)",
 };
 
-Sigillo.propTypes = { seme: PropTypes.string.isRequired, nuovo: PropTypes.bool };
+Sigillo.propTypes = { seme: PropTypes.string.isRequired, nuovo: PropTypes.bool, giro: PropTypes.number };
 
 function Cartella({
   cartella,
@@ -329,7 +332,7 @@ function Cartella({
                         </span>
                       )}
 
-                      {coperta && <Sigillo seme={carta.seme} nuovo={nuovo} />}
+                      {coperta && <Sigillo seme={carta.seme} nuovo={nuovo} giro={giroSigillo(row, col)} />}
                     </button>
                   </td>
                 );

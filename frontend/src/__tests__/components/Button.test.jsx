@@ -7,6 +7,22 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import Button from '../../components/common/Button';
 
 describe('Button', () => {
+  describe('a piece that is pressed', () => {
+    test.each(['primary', 'secondary', 'danger', 'outline'])('the %s button has the edge of a piece (pezzo)', (variant) => {
+      render(<Button variant={variant}>Premi</Button>);
+
+      expect(screen.getByRole('button').className).toMatch(/\bpezzo\b/);
+    });
+
+    test('only the gold one has the gold edge', () => {
+      const { rerender } = render(<Button variant="primary">Premi</Button>);
+      expect(screen.getByRole('button').className).toMatch(/\bpezzo-oro\b/);
+
+      rerender(<Button variant="secondary">Premi</Button>);
+      expect(screen.getByRole('button').className).not.toMatch(/pezzo-oro/);
+    });
+  });
+
   test('renders button with children', () => {
     render(<Button>Click me</Button>);
     

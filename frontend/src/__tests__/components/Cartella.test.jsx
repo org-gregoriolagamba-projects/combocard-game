@@ -8,6 +8,33 @@ const carta = { valore: 'Asso', seme: 'Spade', emoji: '⚔️', valoreNum: 1 };
 const griglia = [[carta]];
 
 describe('Cartella', () => {
+  describe('the seal is a bean', () => {
+    const due = [[carta, { ...carta, valore: 'Due' }]];
+
+    test('a covered card has a bean with the light and the shadow of an object, and it is tilted', () => {
+      const { container } = render(<Cartella cartella={due} coperte={[[true, false]]} />);
+
+      const fagiolo = container.querySelector('[data-fagiolo]');
+      expect(fagiolo).not.toBeNull();
+      expect(fagiolo.style.background).toMatch(/radial-gradient/);
+      expect(fagiolo.getAttribute('style')).toMatch(/rotate: -?[0-9.]+deg/);
+    });
+
+    test('a card that is not covered has no bean', () => {
+      const { container } = render(<Cartella cartella={due} coperte={[[false, false]]} />);
+
+      expect(container.querySelector('[data-fagiolo]')).toBeNull();
+    });
+
+    test('two covered places lie at different angles', () => {
+      const { container } = render(<Cartella cartella={due} coperte={[[true, true]]} />);
+
+      const angoli = [...container.querySelectorAll('[data-fagiolo]')].map((f) => f.getAttribute('style').match(/rotate: (-?[0-9.]+)deg/)[1]);
+      expect(angoli).toHaveLength(2);
+      expect(angoli[0]).not.toBe(angoli[1]);
+    });
+  });
+
   test('without optional props it renders, and a click does nothing', () => {
     render(<Cartella cartella={griglia} coperte={[[false]]} />);
 

@@ -68,7 +68,7 @@ function TerminiGate() {
               type="button"
               onClick={conferma}
               disabled={!dichiarato}
-              className="mt-4 min-h-[52px] w-full rounded-xl bg-oro px-6 py-3 font-bold text-inchiostro-900 shadow-md transition hover:bg-oro-dark disabled:cursor-not-allowed disabled:bg-notte-600 disabled:text-testo-3"
+              className="mt-4 min-h-[52px] w-full rounded-xl pezzo pezzo-oro bg-oro px-6 py-3 font-bold text-inchiostro-900 hover:bg-oro-dark disabled:cursor-not-allowed disabled:bg-notte-600 disabled:text-testo-3"
             >
               Accetto e continuo
             </button>

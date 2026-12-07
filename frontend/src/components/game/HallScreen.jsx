@@ -16,6 +16,7 @@ import { useEntraInPartita } from "../../hooks/useEntraInPartita";
 import { NOMI_RITMO, descrizioneRitmo } from "../../utils/ritmo.utils";
 import { Modal, Button, Input, Footer, Disclosure } from "../common";
 import Credito from "./Credito";
+import PilaCrediti from "./PilaCrediti";
 import DeleteAccountDialog from "./DeleteAccountDialog";
 import EmailBanner from "./EmailBanner";
 import InvitiRigioca from "./InvitiRigioca";
@@ -268,13 +269,13 @@ function HallScreen() {
               <div className="sm:text-right">
                 <p className="text-sm text-testo-2">I tuoi crediti</p>
                 <p className="titolo flex items-center gap-2 text-2xl text-testo sm:text-3xl">
-                  <Credito className="h-6 w-6" />
+                  <PilaCrediti crediti={playerCredits} className="h-6 w-6" />
                   {playerCredits}
                 </p>
               </div>
               <button
                 onClick={handleApriCassa}
-                className="flex min-h-[44px] max-w-full items-center gap-2 rounded-xl border-2 border-linea-forte bg-notte-700 px-5 py-3 max-[259px]:px-3 font-bold text-testo transition hover:bg-notte-600"
+                className="flex min-h-[44px] max-w-full items-center gap-2 rounded-xl pezzo border-2 border-linea-forte bg-notte-700 px-5 py-3 max-[259px]:px-3 font-bold text-testo transition hover:bg-notte-600"
               >
                 <Credito className="h-6 w-6" />
                 Prendi crediti
@@ -285,7 +286,7 @@ function HallScreen() {
           <div className="mt-4 grid grid-cols-1 gap-3 border-t-2 border-linea pt-4 sm:grid-cols-2">
             <button
               onClick={handleApriCreaPartita}
-              className="flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-oro px-6 py-3 font-bold text-inchiostro-900 shadow-md transition hover:bg-oro-dark"
+              className="flex min-h-[52px] items-center justify-center gap-2 rounded-xl pezzo pezzo-oro bg-oro px-6 py-3 font-bold text-inchiostro-900 hover:bg-oro-dark"
             >
               <Plus size={22} aria-hidden="true" />
               Crea Nuova Partita
@@ -295,7 +296,7 @@ function HallScreen() {
                 setPrivateError(null);
                 setShowJoinPrivate(true);
               }}
-              className="min-h-[52px] rounded-xl border-2 border-linea-forte bg-notte-700 px-6 py-3 font-bold text-testo transition hover:bg-notte-600"
+              className="min-h-[52px] rounded-xl pezzo border-2 border-linea-forte bg-notte-700 px-6 py-3 font-bold text-testo transition hover:bg-notte-600"
             >
               Unisciti a Partita Privata
             </button>
@@ -381,7 +382,7 @@ function HallScreen() {
                     <button
                       onClick={() => handleUniscitiPartita(lobby.id)}
                       disabled={mancano > 0}
-                      className="min-h-[44px] shrink-0 rounded-lg border-2 border-linea-forte bg-notte-700 px-4 py-2 max-[259px]:px-2 font-bold text-testo transition hover:bg-notte-600 disabled:cursor-not-allowed disabled:border-transparent disabled:text-testo-3 disabled:bg-notte-600"
+                      className="min-h-[44px] shrink-0 rounded-lg pezzo border-2 border-linea-forte bg-notte-700 px-4 py-2 max-[259px]:px-2 font-bold text-testo transition hover:bg-notte-600 disabled:cursor-not-allowed disabled:border-transparent disabled:text-testo-3 disabled:bg-notte-600"
                     >
                       Unisciti
                     </button>
@@ -420,7 +421,7 @@ function HallScreen() {
                 key={amount}
                 type="button"
                 onClick={() => setCreditiTesto(String(Math.min(10000, creditiDaPrendere + amount)))}
-                className="min-h-[44px] rounded-lg border-2 border-linea-forte bg-notte-700 py-2 text-sm font-bold text-testo transition hover:bg-notte-600"
+                className="min-h-[44px] rounded-lg pezzo border-2 border-linea-forte bg-notte-700 py-2 text-sm font-bold text-testo transition hover:bg-notte-600"
               >
                 +{amount}
               </button>
