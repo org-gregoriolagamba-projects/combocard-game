@@ -719,6 +719,7 @@ export function createMemoryStore({ drawCooldownSeconds } = {}) {
     },
     recordCreditsTaken: async () => {},
     recordRulesAccepted: async () => {},
+    recordTutorialSeen: async () => {},
     recordTermsAccepted: async () => {},
     saveGame: async () => {},
     deleteGame: async () => {},
@@ -912,7 +913,7 @@ export function createPostgresStore(pool, { retryDelayMs = DEFAULT_RETRY_DELAY_M
      */
     async loadState() {
       const [playerRows, gameRows] = await Promise.all([
-        pool.query("SELECT id, name, credits, created_at, rules_accepted_at, terms_accepted_at, terms_version FROM players WHERE deleted_at IS NULL"),
+        pool.query("SELECT id, name, credits, created_at, rules_accepted_at, tutorial_seen_at, terms_accepted_at, terms_version FROM players WHERE deleted_at IS NULL"),
         pool.query("SELECT state FROM games WHERE status <> 'finished'"),
       ]);
 
@@ -924,6 +925,7 @@ export function createPostgresStore(pool, { retryDelayMs = DEFAULT_RETRY_DELAY_M
           credits: Number(row.credits),
           currentGameId: null,
           regoleAccettateIl: row.rules_accepted_at ? row.rules_accepted_at.toISOString() : null,
+          tutorialVistoIl: row.tutorial_seen_at ? row.tutorial_seen_at.toISOString() : null,
           terminiAccettatiIl: row.terms_accepted_at ? row.terms_accepted_at.toISOString() : null,
           terminiVersione: row.terms_version ?? null,
           createdAt: row.created_at.toISOString(),
@@ -1884,6 +1886,18 @@ export function createPostgresStore(pool, { retryDelayMs = DEFAULT_RETRY_DELAY_M
     async recordRulesAccepted(playerId, isoDate) {
       await pool.query(
         "UPDATE players SET rules_accepted_at = $2, updated_at = now() WHERE id = $1",
+        [playerId, isoDate],
+      );
+    },
+
+    /**
+     * Save that a player saw (finished or skipped) the tutorial
+     * @param {string} playerId - Player ID
+     * @param {string} isoDate - When it was seen
+     */
+    async recordTutorialSeen(playerId, isoDate) {
+      await pool.query(
+        "UPDATE players SET tutorial_seen_at = $2, updated_at = now() WHERE id = $1",
         [playerId, isoDate],
       );
     },

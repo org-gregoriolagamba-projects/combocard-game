@@ -1223,6 +1223,26 @@ describeWithDb('PostgreSQL store', () => {
     });
   });
 
+  describe('the tutorial seen', () => {
+    const seen = async (id = 'p1') => (await pool.query('SELECT tutorial_seen_at FROM players WHERE id = $1', [id])).rows[0].tutorial_seen_at;
+
+    test('a player of before the migration has not seen it (NULL): the tutorial is for them too', async () => {
+      await store.createAccount(player, { username: 'Anna', usernameKey: 'anna', passwordHash: 'hash' });
+
+      expect(await seen()).toBeNull();
+    });
+
+    test('recordTutorialSeen updates the row, and loadState brings the date back', async () => {
+      await store.createAccount(player, { username: 'Anna', usernameKey: 'anna', passwordHash: 'hash' });
+
+      await store.recordTutorialSeen('p1', '2026-12-08T10:00:00.000Z');
+
+      expect((await seen()).toISOString()).toBe('2026-12-08T10:00:00.000Z');
+      const { players } = await createPostgresStore(pool).loadState();
+      expect(players.p1.tutorialVistoIl).toBe('2026-12-08T10:00:00.000Z');
+    });
+  });
+
   describe('acceptance of the terms', () => {
     const accepted = { ...player, terminiAccettatiIl: '2026-11-22T10:00:00.000Z', terminiVersione: '2026-1' };
     const columns = async (id = 'p1') => {

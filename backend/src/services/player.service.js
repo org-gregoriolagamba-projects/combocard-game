@@ -33,6 +33,8 @@ export function registerPlayer(gameState, playerName, { termsVersion = TERMS_VER
     currentGameId: null,
     // When the player confirmed that they read the rules; null until then
     regoleAccettateIl: null,
+    // When the player saw the tutorial (finished or skipped); null until then, also for the players of before it existed
+    tutorialVistoIl: null,
     // When the player accepted the terms of use, and which version of the texts; null until then
     terminiAccettatiIl: termsVersion ? new Date().toISOString() : null,
     terminiVersione: termsVersion ?? null,
@@ -88,6 +90,20 @@ export function acceptRules(gameState, playerId) {
   const player = getPlayer(gameState, playerId);
   if (!player.regoleAccettateIl) {
     player.regoleAccettateIl = new Date().toISOString();
+  }
+  return player;
+}
+
+/**
+ * Mark that the player saw the tutorial. Only the first time counts.
+ * @param {Object} gameState - Global game state
+ * @param {string} playerId - Player ID
+ * @returns {Object} Updated player
+ */
+export function markTutorialSeen(gameState, playerId) {
+  const player = getPlayer(gameState, playerId);
+  if (!player.tutorialVistoIl) {
+    player.tutorialVistoIl = new Date().toISOString();
   }
   return player;
 }
