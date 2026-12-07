@@ -373,6 +373,21 @@ describe('HallScreen', () => {
       expect(screen.getByRole('button', { name: 'Unisciti' })).toBeDisabled();
     });
 
+    describe('the pieces of the Hall', () => {
+      test('the credits are a pile of lentils as high as the amount (100 credits: two)', () => {
+        const { container } = renderWithProviders(<HallScreen />, { preloadedState: state(100) });
+
+        expect(container.querySelector('[data-livelli]')).toHaveAttribute('data-livelli', '2');
+      });
+
+      test('the buttons that were flat are pieces now: "Prendi crediti" and "Unisciti a Partita Privata"', () => {
+        renderWithProviders(<HallScreen />, { preloadedState: state() });
+
+        expect(screen.getByRole('button', { name: /Prendi crediti/ }).className).toMatch(/\bpezzo\b/);
+        expect(screen.getByRole('button', { name: /Unisciti a Partita Privata/ }).className).toMatch(/\bpezzo\b/);
+      });
+    });
+
     describe('the exit from the account', () => {
       test('is an icon at the right of the title "Hall", above the credits, and not in "Il tuo account" any more', () => {
         renderWithProviders(<HallScreen />, { preloadedState: state() });

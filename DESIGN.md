@@ -194,12 +194,13 @@ The sheet is a real table: a 5.6 rem row-head column plus four equal suit column
 
 Tonal layering with one soft shadow vocabulary; no blur anywhere.
 
-- **Surface** (`0 18px 40px -18px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.06)`): panels and dialogs: depth plus a light on the top edge.
+- **Surface** (`0 18px 40px -18px rgba(0,0,0,0.8), 0 8px 0 -4px #05081a, inset 0 1px 0 rgba(255,255,255,0.06)`): panels and dialogs: depth, a thin lip under it like the edge of a piece, and a light on the top edge.
 - **Card** (`0 10px 24px -8px rgba(0,0,0,0.7)`): ivory tiles lift off the table.
 - **Halo** (`0 0 0 1px rgba(255,255,255,0.08), 0 8px 30px -6px var(--alone, rgba(255,207,74,0.45))`): the win toast; the reveal uses `0 0 80px 10px` in the suit ink; seals glow with `0 0 14px` in their ink.
 - Header uses `shadow-lg`; the action bar a `0 -6px 16px` upward shadow.
 - **Piece** (`.pezzo`: `0 4px 0 #05081a, 0 8px 10px -4px rgba(0,0,0,0.6)`; `.pezzo-oro` makes the edge `#b88a0f`): the buttons you press (`Button`, the action bar, the main buttons of the Hall, the terms and the rules). The edge below is part of the shadow, so the layout does not change; pressed, the button goes down 3 px and the edge shrinks to 1 px; disabled, it is flat.
 - **Bean** (the seal on a covered card, `data-fagiolo`): a 24 px disc lit from the top left (a radial gradient from a light to a dark tone of the suit ink), with a drop shadow and a small tilt from -8 to 8 degrees that depends only on the place (`giroSigillo`), so it never changes between two draws. The tilt uses the `rotate` property: the animation of the new seal moves `transform` and would straighten it.
+- **Pile of credits** (`PilaCrediti`): the credits as lentils piled, one under 100 credits, two under 300, three under 600, four from there (`livelliPila`); with none, one faded lentil. It is decoration (the amount is written beside it) and has the size of the single lentil it replaces, so the header stays 53 px. It is play money: a lentil, never a coin.
 - **Pile of the deck** (`Mazzo`): one layer for every ten cards left (four at most), with the number on the top layer; with no cards left, an empty dashed place.
 - **Grain** (on `.tavolo`): a 160 px tile of fractal noise made by the browser (SVG in the CSS, no file) at 6% alpha, under the glow. It lowers the contrast of the smallest text (`testo-3`) from 6.55 to 6.05 at worst, still above 4.5.
 

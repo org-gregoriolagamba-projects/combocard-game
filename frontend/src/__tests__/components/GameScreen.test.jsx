@@ -316,10 +316,23 @@ describe('GameScreen', () => {
       expect(screen.getByText('Tuoi')).toBeInTheDocument();
     });
 
+    test('in the header the pot and the credits are piles of lentils, as high as their amounts', () => {
+      const state = stateFor('carlo');
+      state.game.game.montepremi = 450;
+      state.game.currentPlayer = { ...state.game.currentPlayer, gettoni: 60 };
+      const { container } = renderWithProviders(<GameScreen />, { preloadedState: state });
+
+      const pile = [...container.querySelectorAll('header dl [data-livelli]')].map((p) => p.getAttribute('data-livelli'));
+      expect(pile).toEqual(['3', '1']);
+    });
+
     test('with no card drawn yet the header has the pile and the words, and no second empty place beside it', () => {
       const { container } = renderWithProviders(<GameScreen />, { preloadedState: stateFor('carlo') });
 
-      expect(container.querySelectorAll('header [data-livelli]')).toHaveLength(1);
+      // The pile of the deck is the only one outside the pot and the credits
+      const fuoriDaDl = [...container.querySelectorAll('header [data-livelli]')].filter((p) => !p.closest('dl'));
+      expect(fuoriDaDl).toHaveLength(1);
+      expect(container.querySelectorAll('header [data-livelli]')).toHaveLength(3);
       expect(container.querySelectorAll('header [class*="border-dashed"]')).toHaveLength(0);
     });
 

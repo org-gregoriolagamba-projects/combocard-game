@@ -27,6 +27,10 @@ describe('the CSS of the pieces', () => {
     expect(regola('.pezzo-oro')).toMatch(/--pezzo-bordo:\s*#b88a0f/);
   });
 
+  test('.superficie has a thin lip under it, like the edge of a piece, besides its shadow', () => {
+    expect(regola('.superficie {')).toMatch(/box-shadow:[^;]*0 8px 0 -4px #05081a/);
+  });
+
   test('.tavolo has a grain that is a quiet layer: small tile, very low alpha, no new file to load', () => {
     const tavolo = regola('.tavolo {');
     expect(tavolo).toMatch(/feTurbulence/);

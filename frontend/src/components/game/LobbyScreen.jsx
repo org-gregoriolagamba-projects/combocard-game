@@ -149,7 +149,7 @@ function LobbyScreen() {
             </div>
             <button
               onClick={handleTornaAllaHall}
-              className="flex min-h-[44px] shrink-0 items-center gap-2 self-start rounded-lg border-2 border-linea-forte bg-notte-700 px-4 py-2 font-bold text-testo transition hover:bg-notte-600"
+              className="flex min-h-[44px] shrink-0 items-center gap-2 self-start rounded-lg pezzo border-2 border-linea-forte bg-notte-700 px-4 py-2 font-bold text-testo transition hover:bg-notte-600"
             >
               <ArrowLeft size={18} aria-hidden="true" />
               Lascia la partita
@@ -167,7 +167,7 @@ function LobbyScreen() {
                 type="button"
                 onClick={handleCopiaCodice}
                 aria-label="Copia il codice della partita"
-                className="inline-flex min-h-[44px] max-w-full items-center gap-2 rounded-lg border-2 border-linea-forte bg-notte-700 px-4 font-bold text-testo hover:bg-notte-600 max-[259px]:px-2 [overflow-wrap:anywhere]"
+                className="inline-flex min-h-[44px] max-w-full items-center gap-2 rounded-lg pezzo border-2 border-linea-forte bg-notte-700 px-4 font-bold text-testo hover:bg-notte-600 max-[259px]:px-2 [overflow-wrap:anywhere]"
               >
                 <Copy size={18} aria-hidden="true" />
                 Copia codice
