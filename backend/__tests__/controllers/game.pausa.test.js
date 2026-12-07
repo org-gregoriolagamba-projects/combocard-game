@@ -15,11 +15,12 @@ import {
   drawCard,
   leaveGame,
   startJollyChoice,
+  useJolly,
   pausaPartita,
   riprendiPartita,
 } from '../../src/controllers/game.controller.js';
 import { riarmaTurni } from '../../src/services/estrazione.service.js';
-import { riarmaPause } from '../../src/services/pausa.service.js';
+import { riarmaPause, finePausa, fermaPause } from '../../src/services/pausa.service.js';
 import { gameViewFor } from '../../src/services/game.service.js';
 import { registerPlayer, takeCredits, acceptRules } from '../../src/services/player.service.js';
 import { createMemoryStore } from '../../src/db/store.js';
@@ -89,6 +90,7 @@ describe('the pause of the creator', () => {
   });
 
   afterEach(() => {
+    fermaPause();
     jest.useRealTimers();
   });
 
@@ -148,6 +150,12 @@ describe('the pause of the creator', () => {
       await call(startJollyChoice, players[1].id, { params: { gameId }, body: { tipo: 'tris' } });
 
       await expect(pausa(gameId)).rejects.toMatchObject({ statusCode: 409 });
+    });
+
+    test('taking up a game that does not exist is a 404', async () => {
+      await newGame(['Anna', 'Carlo']);
+
+      await expect(riprendi('nessuna')).rejects.toMatchObject({ statusCode: 404 });
     });
 
     test('taking it up: only the creator, and only when there is a pause', async () => {
@@ -251,6 +259,31 @@ describe('the pause of the creator', () => {
     });
   });
 
+  describe('the jolly in the other ways in', () => {
+    test('using the jolly directly is refused during the pause too', async () => {
+      const { gameId } = await newGame(['Anna', 'Carlo']);
+      await pausa(gameId);
+
+      await expect(
+        call(useJolly, players[1].id, { params: { gameId }, body: { tipo: 'tris', row: 0, col: 0 } }),
+      ).rejects.toMatchObject({ statusCode: 409 });
+    });
+  });
+
+  describe('a game that has not drawn yet', () => {
+    test('in the classic mode, paused and taken up before the first card, there is no wait to move', async () => {
+      const { gameId, game } = await newGame(['Anna', 'Carlo'], {});
+      expect(game.attesaFino ?? null).toBeNull();
+      await pausa(gameId);
+      await avanza(60 * 1000);
+
+      await riprendi(gameId);
+
+      expect(game.pausa).toBeNull();
+      expect(game.attesaFino ?? null).toBeNull();
+    });
+  });
+
   describe('how it ends', () => {
     test('when the creator leaves the game the pause is over at once, and the game goes on with who is left', async () => {
       const { gameId, game } = await newGame(['Anna', 'Carlo', 'Dora']);
@@ -312,6 +345,44 @@ describe('the pause of the creator', () => {
       expect(game.pausa).not.toBeNull();
     });
 
+    test('a game that ends during the pause stops the watch of the creator: nothing is resumed afterwards', async () => {
+      const { gameId, game } = await newGame(['Anna', 'Carlo']);
+      await pausa(gameId);
+      game.status = 'finished';
+
+      await avanza(30 * 1000);
+
+      expect(jest.getTimerCount()).toBe(0);
+      expect(eventsNamed('partitaRiprende')).toHaveLength(0);
+    });
+
+    test('ending a pause twice (the creator and the five minutes at the same moment) ends it once', async () => {
+      const { gameId, game } = await newGame(['Anna', 'Carlo']);
+      await pausa(gameId);
+      const ctx = { io, gameState, getStore: () => store };
+
+      await finePausa(game, gameId, ctx, 'creatore');
+      await finePausa(game, gameId, ctx, 'assente');
+
+      expect(eventsNamed('partitaRiprende')).toEqual([{ gameId, motivo: 'creatore' }]);
+    });
+
+    test('if the end of an absence cannot be announced the error is logged and the watch goes on', async () => {
+      const { gameId, game } = await newGame(['Anna', 'Carlo']);
+      await pausa(gameId);
+      online.delete(players[0].id);
+      const errore = jest.spyOn(console, 'error').mockImplementation(() => {});
+      const to = io.to;
+      io.to = () => ({ emit: (evento) => { if (evento === 'partitaRiprende') throw new Error('rete'); } });
+
+      await avanza(CINQUE_MINUTI + 30 * 1000);
+
+      expect(errore).toHaveBeenCalledWith(expect.stringContaining('Could not end the pause'));
+      errore.mockRestore();
+      io.to = to;
+      expect(game.pausa ?? null).toBeNull();
+    });
+
     test('a creator who stays connected can keep the pause for an hour', async () => {
       const { gameId, game } = await newGame(['Anna', 'Carlo']);
       await pausa(gameId);
@@ -356,6 +427,17 @@ describe('the pause of the creator', () => {
       await riprendi(gameId);
       expect(salvati.at(-1).pausa).toBeNull();
       spia.mockRestore();
+    });
+
+    test('after a restart a game that is no longer in progress is not watched', async () => {
+      const { game } = await newGame(['Anna', 'Carlo']);
+      game.pausa = { da: Date.now(), di: players[0].id, assenteDal: null };
+      game.status = 'finished';
+      const prima = jest.getTimerCount();
+
+      riarmaPause(gameState, io, () => store);
+
+      expect(jest.getTimerCount()).toBe(prima);
     });
 
     test('after a restart the game is still paused: the turn is not armed, and the absence of the creator is watched again', async () => {
