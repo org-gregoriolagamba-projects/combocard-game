@@ -155,6 +155,8 @@ const initialState = {
   
   // Lobby
   lobbies: [],
+  // When the list of the hall was last refreshed: a refresh that fails leaves it, so the screen can say the list is old
+  lobbyAggiornataIl: null,
   
   // Loading/Error
   isLoading: false,
@@ -266,6 +268,7 @@ const gameSlice = createSlice({
       .addCase(fetchLobby.fulfilled, (state, action) => {
         state.isLoading = false;
         state.lobbies = action.payload;
+        state.lobbyAggiornataIl = Date.now();
       })
       .addCase(fetchLobby.rejected, (state, action) => {
         state.isLoading = false;

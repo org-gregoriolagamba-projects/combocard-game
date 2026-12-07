@@ -423,7 +423,7 @@ function GameScreen() {
       <RivelazioneCarta carta={ultimaCartaEstratta} />
       {vittoriaRecente && <Coriandoli id={vittoriaRecente.tipo} />}
       {/* The header stays on top: the last card, the prize pool, the credits, the way out */}
-      <header className="sticky top-0 z-30 border-b border-linea-forte bg-notte-800/95 shadow-lg">
+      <header className="sticky top-[var(--banda-h,0px)] z-30 border-b border-linea-forte bg-notte-800/95 shadow-lg">
         <div className="mx-auto flex max-w-7xl items-center gap-2 px-2.5 py-1 min-[360px]:gap-3 min-[360px]:px-3 max-[259px]:flex-wrap">
           <div className="flex min-w-0 flex-1 items-center gap-2 max-[259px]:basis-full">
             {/* The deck as a pile that gets thinner, and the card drawn lying next to it, a little tilted, with its shadow */}

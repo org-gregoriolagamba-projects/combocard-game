@@ -12,7 +12,7 @@ import { setScreen, addToast } from "../../store/slices/uiSlice";
 import { fetchPlayer } from "../../store/slices/playerSlice";
 import { gameService } from "../../services";
 import { Button } from "../common";
-import { copyText } from "../../utils";
+import { copyText, statoInvitati } from "../../utils";
 import { linkInvito, testoInvito } from "../../utils/codicePartita";
 import { NOMI_RITMO, descrizioneRitmo } from "../../utils/ritmo.utils";
 import RegoleLink from "./RegoleLink";
@@ -21,6 +21,8 @@ function LobbyScreen() {
   const dispatch = useDispatch();
   const { id: playerId, name: playerName } = useSelector((state) => state.player);
   const { currentGameId: gameId, game } = useSelector((state) => state.game);
+  // A rematch: who of the invited is not in yet (the lobby is redrawn at every poll, so the minutes are up to date)
+  const invitati = statoInvitati(game);
 
   // Polling to update lobby state
   useEffect(() => {
@@ -158,6 +160,19 @@ function LobbyScreen() {
           <p className="-mt-2 mb-4 text-sm text-testo-2 [text-wrap:pretty]">
             Uscire ora non costa niente: la quota d&apos;ingresso si paga quando la partita parte.
           </p>
+          {invitati && (
+            <p data-testid="invitati" role="status" className="mb-4 text-sm font-bold text-testo [text-wrap:pretty]">
+              {invitati.mancano === 0
+                ? "Sono entrati tutti gli invitati."
+                : invitati.scaduto
+                ? "L\u2019invito è scaduto: chi non è entrato resta fuori."
+                : `Aspettiamo ${invitati.mancano} ${invitati.mancano === 1 ? "giocatore invitato" : "giocatori invitati"}${
+                    invitati.minuti === null
+                      ? "."
+                      : `: ${invitati.mancano === 1 ? "ha" : "hanno"} ancora ${invitati.minuti} ${invitati.minuti === 1 ? "minuto" : "minuti"} per entrare.`
+                  }`}
+            </p>
+          )}
 
           <div className="mb-4 border-y-2 border-linea py-4">
             <p className="text-sm font-bold text-testo-2">Codice partita</p>

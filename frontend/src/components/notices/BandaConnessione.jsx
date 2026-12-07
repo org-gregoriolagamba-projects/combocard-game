@@ -5,10 +5,11 @@
  * only then. "Connessione persa, riprovo…" (with the number of the attempt) while the socket tries again by
  * itself; after 30 seconds "Non riesco a ricollegarmi" and the button "Ricollegati". It waits two seconds
  * before showing a lapse: a moment without network is not worth a banner. Nothing is shown to somebody who is
- * not logged in (there is no connection to lose).
+ * not logged in (there is no connection to lose). It stays in view (sticky, above the sticky header of the game) and says its
+ * height to the page in `--banda-h`, so that header sticks under it and not behind it.
  */
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import { WifiOff } from "lucide-react";
 import socketService from "../../services/socketService";
@@ -38,9 +39,26 @@ function BandaConnessione() {
     return () => clearTimeout(timer);
   }, [stato, dal]);
 
-  const visibile = stato !== "ok" && dal !== null && ora >= dal + RITARDO_MS;
+  const visibile = Boolean(playerId) && stato !== "ok" && dal !== null && ora >= dal + RITARDO_MS;
+  const banda = useRef(null);
 
-  if (!playerId || !visibile) {
+  // The height of the banner, for whatever sticks to the top under it; with no banner the page has no space to give
+  useLayoutEffect(() => {
+    if (!visibile) {
+      return undefined;
+    }
+    const radice = document.documentElement;
+    const misura = () => radice.style.setProperty("--banda-h", `${banda.current.offsetHeight}px`);
+    misura();
+    const osservatore = typeof ResizeObserver === "function" ? new ResizeObserver(misura) : null;
+    osservatore?.observe(banda.current);
+    return () => {
+      osservatore?.disconnect();
+      radice.style.removeProperty("--banda-h");
+    };
+  }, [visibile]);
+
+  if (!visibile) {
     return null;
   }
 
@@ -48,8 +66,9 @@ function BandaConnessione() {
 
   return (
     <p
+      ref={banda}
       role="status"
-      className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b-2 border-oro-dark bg-oro px-4 py-2 text-sm font-bold text-inchiostro-900 [overflow-wrap:anywhere]"
+      className="sticky top-0 z-40 flex flex-wrap items-center gap-x-3 gap-y-1 border-b-2 border-oro-dark bg-oro px-4 py-2 text-sm font-bold text-inchiostro-900 [overflow-wrap:anywhere]"
     >
       <WifiOff size={18} aria-hidden="true" className="shrink-0" />
       <span className="min-w-0 flex-1">
