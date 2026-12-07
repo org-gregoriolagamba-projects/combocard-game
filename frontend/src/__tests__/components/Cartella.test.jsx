@@ -2,7 +2,6 @@ import React from 'react';
 import { render, screen, fireEvent, within, act } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { Cartella } from '../../components/game';
-import { calcolaProgresso } from '../../utils';
 
 const carta = { valore: 'Asso', seme: 'Spade', emoji: '⚔️', valoreNum: 1 };
 const griglia = [[carta]];
