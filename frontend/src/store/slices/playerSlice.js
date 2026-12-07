@@ -117,6 +117,18 @@ export const acceptRules = createAsyncThunk(
   }
 );
 
+// The tutorial was seen (finished or skipped): the server remembers it. A failure is silent: it is offered again at the next access
+export const segnaTutorialVisto = createAsyncThunk(
+  "player/tutorialVisto",
+  async (playerId, { rejectWithValue }) => {
+    try {
+      return await playerService.tutorialVisto(playerId);
+    } catch (error) {
+      return rejectWithValue(error.message);
+    }
+  }
+);
+
 export const acceptTerms = createAsyncThunk(
   "player/acceptTerms",
   async (playerId, { rejectWithValue }) => {
@@ -179,6 +191,8 @@ const applyPlayer = (
   state.credits = player.credits;
   state.currentGameId = player.currentGameId;
   state.regoleAccettateIl = player.regoleAccettateIl ?? null;
+  // When the player saw the tutorial; null if never; undefined if the server does not say (an old one): then it is never shown by itself
+  state.tutorialVistoIl = player.tutorialVistoIl;
   state.terminiDaAccettare = player.terminiDaAccettare === true;
 };
 
@@ -274,6 +288,10 @@ const playerSlice = createSlice({
       .addCase(fetchPlayer.rejected, (state, action) => {
         state.isLoading = false;
         state.error = action.payload;
+      })
+      // The tutorial seen
+      .addCase(segnaTutorialVisto.fulfilled, (state, action) => {
+        state.tutorialVistoIl = action.payload.tutorialVistoIl;
       })
       // Rules confirmation
       .addCase(acceptRules.pending, (state) => {

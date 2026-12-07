@@ -68,9 +68,11 @@ export function uniqueEmail(base = 'player') {
  * @param {Object} [options]
  * @param {boolean} [options.acceptRules=true] - Confirm the rules too: a game does not start for a
  *   player who has not. Pass false to test what happens to a new player.
+ * @param {boolean} [options.tutorialSeen=true] - Say that the tutorial was seen: a new player gets it at the first access in the hall,
+ *   on top of the screen, and the tests that are about something else must not find it in the way. Pass false to test it.
  * @returns {Promise<Object>} Player, with `token` and ready-to-use `headers`
  */
-export async function registerPlayer(request, apiUrl, base, { acceptRules = true } = {}) {
+export async function registerPlayer(request, apiUrl, base, { acceptRules = true, tutorialSeen = true } = {}) {
   const email = uniqueEmail(base);
   const response = await request.post(`${apiUrl}/api/auth/register`, {
     data: { username: uniqueUsername(base), password: PASSWORD, email, ...TERMS },
@@ -90,7 +92,25 @@ export async function registerPlayer(request, apiUrl, base, { acceptRules = true
     }
   }
 
+  if (tutorialSeen) {
+    const seen = await request.post(`${apiUrl}/api/players/${player.id}/tutorial-seen`, { headers });
+    if (!seen.ok()) {
+      throw new Error(`Tutorial seen failed: ${seen.status()} ${await seen.text()}`);
+    }
+  }
+
   return { ...player, token: accessToken, headers, email };
+}
+
+/**
+ * Close the tutorial that a new player finds in the hall (the sign-ups through the form reach it): skip it, if it is there
+ * @param {Page} page - Playwright page, in the hall
+ */
+export async function saltaIlTutorial(page) {
+  const salta = page.getByRole('button', { name: 'Salta il tutorial' });
+  await salta.waitFor({ state: 'visible', timeout: 10000 });
+  await salta.click();
+  await salta.waitFor({ state: 'hidden' });
 }
 
 /**

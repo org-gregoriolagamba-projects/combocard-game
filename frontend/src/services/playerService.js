@@ -28,6 +28,16 @@ export const acceptRules = async (playerId) => {
 };
 
 /**
+ * The player saw the tutorial (finished or skipped): the server remembers it, once
+ * @param {string} playerId - Player ID
+ * @returns {Promise} { success, tutorialVistoIl }
+ */
+export const tutorialVisto = async (playerId) => {
+  const response = await api.post(`/players/${playerId}/tutorial-seen`);
+  return response.data;
+};
+
+/**
  * Accept the terms of use, with the version of the texts the app shows
  * @param {string} playerId - Player ID
  * @returns {Promise} { success, terminiAccettatiIl, terminiVersione }
