@@ -7,7 +7,7 @@
 
 import { jest } from '@jest/globals';
 import { tutorialVisto, getPlayer } from '../../src/controllers/player.controller.js';
-import { registerPlayer } from '../../src/services/player.service.js';
+import { registerPlayer, markTutorialSeen } from '../../src/services/player.service.js';
 import { createMemoryStore } from '../../src/db/store.js';
 
 describe('tutorial-seen', () => {
@@ -75,5 +75,14 @@ describe('tutorial-seen', () => {
 
   test('an unknown player is a 404', async () => {
     await expect(call(tutorialVisto, 'nessuno')).rejects.toMatchObject({ statusCode: 404 });
+  });
+
+  test('the service keeps the first date when it is asked twice (the controller does not even call it again)', () => {
+    markTutorialSeen(gameState, anna.id);
+    jest.setSystemTime(new Date('2026-12-09T10:00:00Z'));
+
+    const player = markTutorialSeen(gameState, anna.id);
+
+    expect(player.tutorialVistoIl).toBe('2026-12-08T10:00:00.000Z');
   });
 });
