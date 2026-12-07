@@ -28,5 +28,6 @@
     "testing",
     "automation",
     "combocard"
-  ]
+  ],
+  "license": "SEE LICENSE IN ../LICENSE"
 }

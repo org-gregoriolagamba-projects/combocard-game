@@ -76,5 +76,6 @@
     "engine.io-client": {
       "ws": "^8.23.0"
     }
-  }
+  },
+  "license": "SEE LICENSE IN ../LICENSE"
 }
