@@ -10,6 +10,7 @@ import React from "react";
 import PropTypes from "prop-types";
 import { useSelector } from "react-redux";
 import { riepilogoFine } from "../../utils/finePartita.utils";
+import PilaCrediti from "./PilaCrediti";
 
 // "Tris", "Tris e Scopa", "Tris, Sequenza e Napola"
 const elenco = (voci) => (voci.length > 1 ? `${voci.slice(0, -1).join(", ")} e ${voci[voci.length - 1]}` : voci[0]);
@@ -28,7 +29,10 @@ function RiepilogoFine({ game }) {
       <p className="text-base font-bold text-testo">
         {ottenute.length > 0 ? `Hai ottenuto ${elenco(ottenute)}.` : "Non hai ottenuto collezioni."}
       </p>
-      <p>Ora hai {ora} crediti.</p>
+      <p className="flex items-center gap-1.5">
+        <PilaCrediti crediti={ora} />
+        <span>Ora hai {ora} crediti.</span>
+      </p>
       {/* Whoever completed it is told in the ink of the obtained (as "Ottenuta da" in the collections), in bold only the player */}
       {reale && (
         <p className={reale.io ? "font-bold text-bastoni" : undefined}>

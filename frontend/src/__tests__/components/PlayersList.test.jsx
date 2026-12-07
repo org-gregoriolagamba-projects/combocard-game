@@ -10,6 +10,17 @@ const game = (players, turno = null) => ({
 
 const riga = (nome) => screen.getByText(new RegExp(`^${nome}`)).closest('li');
 
+describe('PlayersList: the credits of each player are lentils', () => {
+  test('each player has the pile of lentils of their own credits, as in the header', () => {
+    render(<PlayersList game={game([{ id: 'a', name: 'Anna', gettoni: 450 }, { id: 'b', name: 'Bruno', gettoni: 40 }])} currentPlayerId="a" />);
+
+    const pile = (nome) => riga(nome).querySelector('[data-livelli]');
+    expect(pile('Anna')).toHaveAttribute('data-livelli', '3');
+    expect(pile('Bruno')).toHaveAttribute('data-livelli', '1');
+    expect(riga('Anna')).toHaveTextContent('450');
+  });
+});
+
 describe('PlayersList and the cards of discipline', () => {
   test('a player with no warning shows no card', () => {
     render(<PlayersList game={game([{ id: 'a', name: 'Anna' }])} currentPlayerId="a" />);

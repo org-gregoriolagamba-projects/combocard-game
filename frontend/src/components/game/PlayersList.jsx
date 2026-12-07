@@ -9,7 +9,7 @@ import React from "react";
 import PropTypes from "prop-types";
 import { Sparkles } from "lucide-react";
 import { Disclosure } from "../common";
-import Credito from "./Credito";
+import PilaCrediti from "./PilaCrediti";
 
 const NOME_COLLEZIONE = (col) => col.toUpperCase().replace("_", " ");
 
@@ -41,7 +41,7 @@ function PlayersList({ game = null, currentPlayerId = null }) {
                   )}
                 </p>
                 <p className="flex items-center gap-1 text-sm font-bold tabular-nums text-testo">
-                  <Credito />
+                  <PilaCrediti crediti={player.gettoni} />
                   {player.gettoni}
                 </p>
               </div>
