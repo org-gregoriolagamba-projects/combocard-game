@@ -2,6 +2,7 @@ import gameReducer, {
   clearJollyInCorso,
   createGame,
   declareJolly,
+  fetchLobby,
   drawCard,
   joinGame,
   joinGameByCode,
@@ -190,5 +191,23 @@ describe('the wait after a draw, from the settings of the game', () => {
         expect(stato).toMatchObject({ currentGameId: 'nuova', game: { id: 'nuova' }, ultimaCartaEstratta: null, jollyMode: null });
       }
     });
+  });
+});
+
+describe('the list of the games of the hall remembers when it was refreshed', () => {
+  test('a list that arrives is stamped with the time', () => {
+    const prima = Date.now();
+    const state = gameReducer(undefined, fetchLobby.fulfilled([{ id: 'g1' }]));
+
+    expect(state.lobbyAggiornataIl).toBeGreaterThanOrEqual(prima);
+    expect(state.lobbies).toEqual([{ id: 'g1' }]);
+  });
+
+  test('a refresh that fails keeps the old list and the old time: the screen can say it is old', () => {
+    const buono = gameReducer(undefined, fetchLobby.fulfilled([{ id: 'g1' }]));
+    const dopo = gameReducer(buono, fetchLobby.rejected(null, 'x', undefined, 'rete'));
+
+    expect(dopo.lobbies).toEqual([{ id: 'g1' }]);
+    expect(dopo.lobbyAggiornataIl).toBe(buono.lobbyAggiornataIl);
   });
 });

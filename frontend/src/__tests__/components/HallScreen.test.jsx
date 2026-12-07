@@ -373,6 +373,33 @@ describe('HallScreen', () => {
       expect(screen.getByRole('button', { name: 'Unisciti' })).toBeDisabled();
     });
 
+    describe('a list that is not refreshed says so', () => {
+      const conElenco = (secondiFa) => ({
+        ...state(),
+        game: { ...state().game, lobbies: [], lobbyAggiornataIl: Date.now() - secondiFa * 1000 },
+      });
+
+      test('a list refreshed a moment ago says nothing', () => {
+        renderWithProviders(<HallScreen />, { preloadedState: conElenco(2) });
+
+        expect(screen.queryByTestId('elenco-vecchio')).not.toBeInTheDocument();
+      });
+
+      test('a list that has not been refreshed for a while says how long, and that the connection may be slow', () => {
+        renderWithProviders(<HallScreen />, { preloadedState: conElenco(25) });
+
+        const nota = screen.getByTestId('elenco-vecchio');
+        expect(nota).toHaveTextContent('Elenco non aggiornato da 25 secondi');
+        expect(nota).toHaveAttribute('role', 'status');
+      });
+
+      test('over a minute it says it in minutes', () => {
+        renderWithProviders(<HallScreen />, { preloadedState: conElenco(130) });
+
+        expect(screen.getByTestId('elenco-vecchio')).toHaveTextContent('Elenco non aggiornato da 2 minuti');
+      });
+    });
+
     describe('the pieces of the Hall', () => {
       test('the credits are a pile of lentils as high as the amount (100 credits: two)', () => {
         const { container } = renderWithProviders(<HallScreen />, { preloadedState: state(100) });

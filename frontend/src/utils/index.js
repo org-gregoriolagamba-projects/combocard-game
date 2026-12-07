@@ -12,3 +12,4 @@ export { anteprimaJolly, carteConJolly, statoJolly } from "./jolly.utils";
 export { servono, tessereCheServono, tessereConNomi } from "./servono.utils";
 export { celleVincenti } from "./vincite.utils";
 export { livelliMazzo, giroSigillo, livelliPila } from "./pezzi.utils";
+export { statoInvitati } from "./invitati.utils";

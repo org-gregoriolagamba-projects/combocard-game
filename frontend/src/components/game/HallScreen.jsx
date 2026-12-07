@@ -31,10 +31,20 @@ const numero = (testo) => (/^\d+$/.test(testo) ? parseInt(testo, 10) : NaN);
 const creditiIniziali = (settings, limits, playerCredits) =>
   String(Math.max(limits.requiredCredits.min, Math.min(settings.requiredCredits, playerCredits)));
 
+// After how many seconds without a refresh the list of the games says it is old (it is refreshed every three)
+const SECONDI_ELENCO_VECCHIO = 10;
+
 function HallScreen() {
   const dispatch = useDispatch();
   const { id: playerId, name: playerName, credits: playerCredits, role } = useSelector((state) => state.player);
-  const { lobbies } = useSelector((state) => state.game);
+  const { lobbies, lobbyAggiornataIl } = useSelector((state) => state.game);
+  // A clock for the age of the list: a list that is no longer refreshed does not change the state, so nothing else would redraw it
+  const [ora, setOra] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setOra(Date.now()), 2000);
+    return () => clearInterval(timer);
+  }, []);
+  const secondiVecchio = lobbyAggiornataIl ? Math.floor((ora - lobbyAggiornataIl) / 1000) : 0;
   // The limits of a game are the ones of the server: nothing is invented while they are not there
   const { values: settings, limits, ritmi, status: settingsStatus, error: settingsError } = useSelector((state) => state.settings);
   
@@ -349,6 +359,16 @@ function HallScreen() {
         {/* Games waiting for players */}
         <section className="superficie p-4 sm:p-6">
           <h2 className="titolo mb-3 text-xl text-testo sm:text-2xl">Partite in attesa</h2>
+          {/* The list is refreshed every three seconds: if it is not, it may not be true any more */}
+          {secondiVecchio >= SECONDI_ELENCO_VECCHIO && (
+            <p role="status" data-testid="elenco-vecchio" className="mb-3 text-sm font-bold text-testo-2 [text-wrap:pretty]">
+              Elenco non aggiornato da{" "}
+              {secondiVecchio < 60
+                ? `${secondiVecchio} secondi`
+                : `${Math.floor(secondiVecchio / 60)} ${Math.floor(secondiVecchio / 60) === 1 ? "minuto" : "minuti"}`}
+              : la connessione potrebbe essere lenta.
+            </p>
+          )}
 
           {lobbies.length === 0 ? (
             <p className="py-6 text-center text-testo-2 [text-wrap:pretty]">

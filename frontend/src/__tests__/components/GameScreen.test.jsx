@@ -320,6 +320,12 @@ describe('GameScreen', () => {
       expect(screen.getByText('Tuoi')).toBeInTheDocument();
     });
 
+    test('the header sticks under the banner of the connection, not behind it', () => {
+      const { container } = renderWithProviders(<GameScreen />, { preloadedState: stateFor('carlo') });
+
+      expect(container.querySelector('header').className).toContain('top-[var(--banda-h,0px)]');
+    });
+
     test('in the header the pot and the credits are piles of lentils, as high as their amounts', () => {
       const state = stateFor('carlo');
       state.game.game.montepremi = 450;
