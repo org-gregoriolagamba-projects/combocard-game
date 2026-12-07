@@ -203,15 +203,12 @@ test.describe('Game screen on a phone @mobile', () => {
     const { guest } = await startedGame(request);
     await signIn(page, guest);
 
-    // Each row shows its progress or its winner; the only control it can have is the jolly.
-    // A collection may already be won after a few random draws, so the jolly is not a given.
+    // Each row shows its progress or its winner and has no control: the Jolly starts from the strip at the top of the game
     for (const tipo of ['tris', 'sequenza', 'scopa', 'napola', 'combocard_reale']) {
       const row = page.getByTestId(`collezione-${tipo}`);
       await expect(row).toBeVisible();
       await expect(row).toContainText(/Premio \d+/);
-      for (const button of await row.getByRole('button').all()) {
-        await expect(button).toHaveAccessibleName(/^(Usa il Jolly per |Jolly per .*: non ancora possibile)/);
-      }
+      await expect(row.getByRole('button')).toHaveCount(0);
     }
   });
 
@@ -270,10 +267,10 @@ test.describe('Game screen on a phone @mobile', () => {
     // Step 0: nothing can be tapped until a collection is chosen. The jolly is offered only
     // where one card is missing: with this sheet that is the tris, not the scopa
     await expect(page.locator('button[aria-pressed]:not([disabled])')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /Jolly per SCOPA: non ancora possibile/ })).toBeDisabled();
+    await expect(page.getByTestId('a-un-passo-scopa')).toHaveCount(0);
 
     // The collection: the page goes to the sheet and the bar explains what to do
-    await page.getByRole('button', { name: 'Usa il Jolly per TRIS' }).click();
+    await page.getByRole('button', { name: /^Jolly per TRIS/ }).click();
     const mode = page.getByRole('group', { name: 'Modalità Jolly' });
     await expect(mode).toContainText('Jolly per TRIS: tocca una carta evidenziata (5)');
     await expect(page.getByRole('button', { name: 'Annulla' })).toBeFocused();

@@ -232,123 +232,23 @@ describe('Cartella', () => {
     });
   });
 
-  describe('the sheet shows how near a figure is', () => {
-    const sei = (seme) => ({ valore: 'Sei', seme, valoreNum: 6 });
-    const tre = (seme) => ({ valore: 'Tre', seme, valoreNum: 3 });
-
-    test('a row with two covered cards of one value shows 2/3, a tris being three', () => {
-      render(<Cartella cartella={[[sei('Spade'), sei('Coppe'), tre('Spade')]]} coperte={[[true, true, false]]} />);
-
-      const riga = screen.getByRole('rowheader', { name: /Sei/ });
-      expect(riga).toHaveTextContent('2/3');
-      expect(screen.getByRole('rowheader', { name: /Tre/ })).not.toHaveTextContent('/3');
-    });
-
-    test('a column with three covered cards of one suit shows 3/5, a scopa being five', () => {
-      const carte = [['Asso', 1], ['Due', 2], ['Tre', 3], ['Re', 10]].map(([valore, valoreNum]) => ({ valore, seme: 'Spade', valoreNum }));
-      render(<Cartella cartella={[carte]} coperte={[[true, true, true, false]]} />);
-
-      expect(screen.getByRole('columnheader', { name: /Spade/ })).toHaveTextContent('3/5');
-      expect(screen.getByRole('columnheader', { name: /Coppe/ })).not.toHaveTextContent('/5');
-    });
-  });
-
-  describe('the counts of rows and columns stop at the goal and go away once the figure is won', () => {
-    const sei = ['Spade', 'Coppe', 'Denari', 'Bastoni'].map((seme) => ({ valore: 'Sei', seme, valoreNum: 6 }));
-    const sei_coppe = ['Asso', 'Due', 'Tre', 'Quattro', 'Cinque', 'Sei'].map((valore, i) => ({ valore, seme: 'Coppe', valoreNum: i + 1 }));
-
-    test('six covered cards of one suit show 5/5, never 6/5', () => {
-      render(<Cartella cartella={[sei_coppe]} coperte={[sei_coppe.map(() => true)]} />);
-
-      const colonna = screen.getByRole('columnheader', { name: /Coppe/ });
-      expect(colonna).toHaveTextContent('5/5');
-      expect(colonna).not.toHaveTextContent('6/5');
-    });
-
-    test('once the scopa is won the columns show no count', () => {
-      render(<Cartella cartella={[sei_coppe]} coperte={[sei_coppe.map(() => true)]} ottenute={['scopa']} />);
-
-      expect(screen.getByRole('columnheader', { name: /Coppe/ })).not.toHaveTextContent('/5');
-    });
-
-    test('four covered cards of one value show 3/3, never 4/3', () => {
-      render(<Cartella cartella={[sei]} coperte={[[true, true, true, true]]} />);
-
-      const riga = screen.getByRole('rowheader', { name: /Sei/ });
-      expect(riga).toHaveTextContent('3/3');
-      expect(riga).not.toHaveTextContent('4/3');
-    });
-
-    test('once the tris is won the rows show no count', () => {
-      render(<Cartella cartella={[sei]} coperte={[[true, true, true, true]]} ottenute={['tris']} />);
-
-      expect(screen.getByRole('rowheader', { name: /Sei/ })).not.toHaveTextContent('/3');
-    });
-
-    test('a count of a figure not yet won is still shown', () => {
-      render(<Cartella cartella={[sei]} coperte={[[true, true, false, false]]} ottenute={['scopa']} />);
-
-      expect(screen.getByRole('rowheader', { name: /Sei/ })).toHaveTextContent('2/3');
-    });
-  });
-
-  describe('the corner of the sheet shows how near the figures across the rows are', () => {
+  describe('the sheet carries no counts of how near a figure is (the strip "A un passo" and the collections panel say it)', () => {
     const spade = (valore, valoreNum) => ({ valore, seme: 'Spade', valoreNum });
-    // The fourth value of the window is on the sheet (a combination that is not completely on the sheet is not counted)
-    const sequenza3 = [spade('Asso', 1), spade('Due', 2), spade('Tre', 3), spade('Quattro', 4)];
+    const sei = (seme) => ({ valore: 'Sei', seme, valoreNum: 6 });
 
-    test('three consecutive values covered show SEQ 3/4 and REALE 3/4 when they are of one suit', () => {
-      render(<Cartella cartella={[sequenza3]} coperte={[[true, true, true, false]]} />);
-
-      expect(screen.getByText('SEQ 3/4')).toBeInTheDocument();
-      expect(screen.getByText('REALE 3/4')).toBeInTheDocument();
-      expect(screen.getByText('Sequenza: 3 carte su 4')).toBeInTheDocument();
-      expect(screen.getByText('Combocard reale: 3 carte su 4')).toBeInTheDocument();
-    });
-
-    test('a tris and a single of another value show NAPOLA 4/5', () => {
-      const sei = (seme) => ({ valore: 'Sei', seme, valoreNum: 6 });
-      // The pair can only come from a value with two cards on the sheet: the second Re is not covered yet
-      const re = (seme) => ({ valore: 'Re', seme, valoreNum: 10 });
-      const cartella = [[sei('Spade'), sei('Coppe'), sei('Denari'), re('Spade'), re('Coppe')]];
-      render(<Cartella cartella={cartella} coperte={[[true, true, true, true, false]]} />);
-
-      expect(screen.getByText('NAPOLA 4/5')).toBeInTheDocument();
-    });
-
-    test('a figure that is still far is not shown', () => {
-      render(<Cartella cartella={[sequenza3]} coperte={[[true, false, false, false]]} />);
-
-      expect(screen.queryByText(/^SEQ /)).not.toBeInTheDocument();
-      expect(screen.queryByText(/NAPOLA/)).not.toBeInTheDocument();
-      expect(screen.queryByText(/REALE/)).not.toBeInTheDocument();
-    });
-
-    test('a figure already won is not shown, the others are', () => {
-      render(<Cartella cartella={[sequenza3]} coperte={[[true, true, true, false]]} ottenute={['sequenza']} />);
-
-      expect(screen.queryByText(/^SEQ /)).not.toBeInTheDocument();
-      expect(screen.getByText('REALE 3/4')).toBeInTheDocument();
-    });
-
-    test('the numbers are the ones of the collections panel, on a full sheet', () => {
-      const valori = ['Asso', 'Due', 'Tre', 'Quattro', 'Cinque', 'Sei', 'Sette', 'Fante', 'Cavallo', 'Re'];
-      const mazzo = ['Spade', 'Coppe', 'Denari', 'Bastoni'].flatMap((seme) =>
-        valori.map((valore, i) => ({ valore, seme, valoreNum: i + 1 })),
+    test('no count on the rows, the columns or the corner, however many cards are covered', () => {
+      const sequenza = [spade('Asso', 1), spade('Due', 2), spade('Tre', 3), spade('Quattro', 4)];
+      const { container } = render(
+        <Cartella
+          cartella={[sequenza, [sei('Spade'), sei('Coppe'), sei('Denari'), sei('Bastoni')]]}
+          coperte={[[true, true, true, false], [true, true, true, true]]}
+        />,
       );
-      const venticinque = mazzo.slice(0, 25);
-      const cartella = Array.from({ length: 5 }, (_, r) => venticinque.slice(r * 5, r * 5 + 5));
-      const coperte = cartella.map((riga, r) => riga.map((_, c) => (r * 5 + c) % 3 !== 0));
-      render(<Cartella cartella={cartella} coperte={coperte} />);
 
-      const giocatore = { cartella, coperte };
-      const attese = [['SEQ', 'sequenza'], ['NAPOLA', 'napola'], ['REALE', 'combocard_reale']];
-      attese.forEach(([nome, tipo]) => {
-        const { count, total } = calcolaProgresso(giocatore, tipo);
-        const testo = `${nome} ${count}/${total}`;
-        if (total - count <= 2) expect(screen.getByText(testo)).toBeInTheDocument();
-        else expect(screen.queryByText(new RegExp(`^${nome} `))).not.toBeInTheDocument();
-      });
+      expect(screen.queryByText(/^SEQ |NAPOLA|REALE/)).not.toBeInTheDocument();
+      expect(container.querySelector('thead')).not.toHaveTextContent(/\d\/\d/);
+      expect(container.querySelector('tbody')).not.toHaveTextContent(/\d\/\d/);
+      expect(screen.queryByText(/carte su \d/)).not.toBeInTheDocument();
     });
   });
 

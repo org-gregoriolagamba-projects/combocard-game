@@ -173,7 +173,6 @@ A night-blue ground with warm-white text, one gold voice for action, and four su
 - **Subtitle** (800, 16-18 px): "Come si gioca", rule section headings.
 - **Body** (400, 14 px, 1.625, pretty wrap): rules text, guide lines, hints; muted `testo-2`.
 - **Label** (700, 13 px): column heads, row value names, header caption; 12 px for header terms ("Montepremi", "I tuoi crediti").
-- **Tab** (700, 11 px): progress tabs `n/3` and `n/5`; the jolly tag is 10 px.
 
 ### Named Rules
 **The Two Voices Rule.** Bricolage only for titles and numbers; running text and controls stay in the system sans.
@@ -220,7 +219,7 @@ Soft but not bubbly: surfaces 20 px, buttons and inputs 12 px, card tiles 8 px, 
 - **Disabled:** `notte-600` fill, `testo-3` text, no border.
 
 ### The Sheet (Cartella)
-The signature object. Header row: suit art plus suit name in its ink on a soft tint, 13 px. Each row: a numbered disc (1-10), the value name, and a progress tab. Each cell is an ivory tile with the card itself: a 54 px print of the real 1875 card (`h-10`, from `public/carte-mini/`) on the left and, on the right, the number of its row (1-10, the same as the row disc) in a dark ink; the 15 places not held are dashed empties (drawn-but-not-held shows a small dot). When a held card is drawn a **seal** closes it: the tile dims under `notte-950` at 50% and a 24 px round badge in the suit ink with a check replaces the number on the right, with a one-time spreading ring (`onda`) and pop (`sigillo`) the first time only. **Progress tabs:** `n/3` on a row from 2 covered, `n/5` on a column from 3 covered; `notte-600` while open, gold with dark text when complete. Only tris and scopa are shown as progress. Jolly choice: eligible tiles get a 2 px gold ring, the picked one a white ring; the rest drop to 35% opacity. Winning cells are lit with a 4 px gold ring and gold glow. The jolly tile wears a "JOLLY" or "USATO" gold tag.
+The signature object. Header row: suit art plus suit name in its ink on a soft tint, 13 px. Each row: a numbered disc (1-10) and the value name. Each cell is an ivory tile with the card itself: a 54 px print of the real 1875 card (`h-10`, from `public/carte-mini/`) on the left and, on the right, the number of its row (1-10, the same as the row disc) in a dark ink; the 15 places not held are dashed empties (drawn-but-not-held shows a small dot). When a held card is drawn a **seal** closes it: the tile dims under `notte-950` at 50% and a 24 px round badge in the suit ink with a check replaces the number on the right, with a one-time spreading ring (`onda`) and pop (`sigillo`) the first time only. **No counts on the sheet:** the old progress tabs (`n/3` on a row, `n/5` on a column, `SEQ`/`NAPOLA`/`REALE` in the corner) are gone; the strip "A un passo" and the collections panel say how near the player is. Jolly choice: eligible tiles get a 2 px gold ring, the picked one a white ring; the rest drop to 35% opacity. Winning cells are lit with a 4 px gold ring and gold glow. The jolly tile wears a "JOLLY" or "USATO" gold tag.
 
 ### Collection figures
 Tiny SVG maps (4 columns x 6 rows of 7 px squares): filled places ivory (gold for combocard reale), empty ones dashed `testo-3`. Each has `role="img"` and an Italian label.
@@ -287,8 +286,7 @@ The guide strip ("Come si gioca") is a `notte-700` panel with a 2 px hairline, t
 
 ## Known limits and drift (not canonized)
 
-- Tris and scopa are marked as progress tabs on their row and column; sequenza, napola and combocard reale are marked in the corner of the sheet (`SEQ`, `NAPOLA`, `REALE`, 11 px, gold when one card is missing), only while at most two cards are missing and nobody has won them. The corner keeps the height of the suit header: the labels never wrap.
-- The sheet legend is 13 px and the progress tabs 11 px (the jolly tag 10 px): below comfortable reading size on a phone.
+- The sheet legend is 13 px (the jolly tag in the strip 12 px): below comfortable reading size on a phone.
 - Gold buttons rely on dark text for contrast; white text on gold would fail.
 - The 1875 card art is vintage on purpose against the modern UI.
 - The lobby code is set in Bricolage; whether `l` and `1` are distinguishable was not re-checked.
