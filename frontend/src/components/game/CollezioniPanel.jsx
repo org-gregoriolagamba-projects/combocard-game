@@ -4,13 +4,13 @@
  * The five collections as information: the shape each one draws on the sheet,
  * how close the player is, the prize, and who won it. The server awards a
  * collection by itself as soon as it is complete, so there is nothing to
- * claim: the only action is the jolly, offered only where it can work.
+ * claim, and the Jolly starts from the strip "A un passo" at the top of the game: here there are no buttons.
  */
 
 import React from "react";
 import PropTypes from "prop-types";
 import { Sparkles } from "lucide-react";
-import { calcolaProgresso, statoJolly } from "../../utils";
+import { calcolaProgresso } from "../../utils";
 import { Disclosure } from "../common";
 import FiguraCollezione from "./FiguraCollezione";
 import RegoleGioco from "./RegoleGioco";
@@ -36,11 +36,7 @@ const nomiVincitori = (game, collezione) => {
 function CollezioniPanel({
   game = null,
   currentPlayer = null,
-  jollyPossibili = null,
-  jollyBloccatoDa = null,
-  onJollyMode,
   isGameFinished = false,
-  offline = false,
 }) {
   return (
     <div className="superficie p-4 lg:p-6">
@@ -63,14 +59,12 @@ function CollezioniPanel({
           const vicina = progresso.total - progresso.count === 1;
           // The jolly never ends a game: it has no place on the collection that does
           const chiudeLaPartita = tipo === "combocard_reale";
-          // What it can do here (the same answer as the strip at the top of the game): null, or why it waits, or "ok"
-          const stato = statoJolly({ tipo, ottenuta, currentPlayer, isGameFinished, offline, jollyBloccatoDa, jollyPossibili });
 
           return (
             <li
               key={tipo}
               data-testid={`collezione-${tipo}`}
-              className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 max-[359px]:grid-cols-[auto_minmax(0,1fr)] border-t-2 border-linea py-3 first:border-t-0 first:pt-0"
+              className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 border-t-2 border-linea py-3 first:border-t-0 first:pt-0"
             >
               <FiguraCollezione tipo={tipo} className="h-14 w-11" />
 
@@ -110,45 +104,6 @@ function CollezioniPanel({
                 )}
               </div>
 
-              {stato &&
-                (stato === "offline" ? (
-                  <button
-                    type="button"
-                    disabled
-                    aria-label={`Jolly per ${label}: sei offline, aspetta di ricollegarti`}
-                    className="min-h-[44px] min-w-[64px] max-[359px]:col-span-2 rounded-lg border-2 border-dashed border-linea px-3 text-sm font-bold text-testo-3"
-                  >
-                    Jolly
-                  </button>
-                ) : stato === "bloccato" ? (
-                  <button
-                    type="button"
-                    disabled
-                    aria-label={`Jolly per ${label}: aspetta, ${jollyBloccatoDa} sta scegliendo il Jolly`}
-                    className="min-h-[44px] min-w-[64px] max-[359px]:col-span-2 rounded-lg border-2 border-dashed border-linea px-3 text-sm font-bold text-testo-3"
-                  >
-                    Jolly
-                  </button>
-                ) : stato === "nonSubito" ? (
-                  <button
-                    type="button"
-                    disabled
-                    aria-label={`Jolly per ${label}: non ancora possibile, ti manca più di una carta`}
-                    className="min-h-[44px] min-w-[64px] max-[359px]:col-span-2 rounded-lg border-2 border-dashed border-linea px-3 text-sm font-bold text-testo-3"
-                  >
-                    Jolly
-                  </button>
-                ) : (
-                  // Not gold: the one gold of the screen is the main action (draw, rematch); the Jolly is one use in the whole game
-                  <button
-                    type="button"
-                    aria-label={`Usa il Jolly per ${label}`}
-                    onClick={() => onJollyMode(tipo)}
-                    className="min-h-[44px] min-w-[64px] max-[359px]:col-span-2 rounded-lg border-2 border-linea-forte bg-notte-700 px-3 text-sm font-bold text-testo transition hover:bg-notte-600"
-                  >
-                    Jolly
-                  </button>
-                ))}
             </li>
           );
         })}
@@ -178,12 +133,7 @@ CollezioniPanel.propTypes = {
     coperte: PropTypes.arrayOf(PropTypes.arrayOf(PropTypes.bool)),
     cartella: PropTypes.array,
   }),
-  jollyPossibili: PropTypes.object,
-  jollyBloccatoDa: PropTypes.string,
-  onJollyMode: PropTypes.func.isRequired,
   isGameFinished: PropTypes.bool,
-  // Without a connection the Jolly cannot be declared: the button is off
-  offline: PropTypes.bool,
 };
 
 export default CollezioniPanel;

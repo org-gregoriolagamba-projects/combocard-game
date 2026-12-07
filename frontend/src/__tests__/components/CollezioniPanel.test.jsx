@@ -23,52 +23,18 @@ const renderPanel = (props = {}) =>
     <CollezioniPanel
       game={baseGame()}
       currentPlayer={player()}
-      onJollyMode={() => {}}
       isGameFinished={false}
       {...props}
     />,
   );
 
 describe('CollezioniPanel', () => {
-  test('while another player chooses the jolly, the jolly button waits and says why', () => {
-    const onJollyMode = vi.fn();
-    renderPanel({ jollyBloccatoDa: 'Anna', onJollyMode });
+  test('has no Jolly button: the Jolly starts from the strip "A un passo" at the top of the game', () => {
+    renderPanel();
 
-    const bottone = within(row('tris')).getByRole('button', { name: 'Jolly per TRIS: aspetta, Anna sta scegliendo il Jolly' });
-    fireEvent.click(bottone);
-
-    expect(bottone).toBeDisabled();
-    expect(onJollyMode).not.toHaveBeenCalled();
-  });
-
-  test('offline the jolly button is off, and says why', () => {
-    const onJollyMode = vi.fn();
-    renderPanel({ offline: true, onJollyMode });
-
-    const bottone = within(row('tris')).getByRole('button', { name: 'Jolly per TRIS: sei offline, aspetta di ricollegarti' });
-    fireEvent.click(bottone);
-
-    expect(bottone).toBeDisabled();
-    expect(onJollyMode).not.toHaveBeenCalled();
-  });
-
-  test('without a pause the jolly button is active as usual', () => {
-    renderPanel({ jollyBloccatoDa: null });
-
-    expect(within(row('tris')).getByRole('button', { name: 'Usa il Jolly per TRIS' })).toBeEnabled();
-  });
-
-  test('the Jolly that can be used is not gold: gold is for the one main action of the screen, the Jolly is a quiet button that is still unlike the off ones', () => {
-    renderPanel({ jollyPossibili: { tris: 1, sequenza: 0, scopa: 0, napola: 0 } });
-
-    const attivo = screen.getByRole('button', { name: 'Usa il Jolly per TRIS' });
-    expect(attivo.className).not.toMatch(/bg-oro/);
-    expect(attivo.className).not.toMatch(/border-dashed/);
-    expect(attivo.className).toMatch(/border-2/);
-    // The ones that cannot be used now are dashed and dimmed
-    const spento = screen.getByRole('button', { name: /^Jolly per SCOPA: non ancora possibile/ });
-    expect(spento.className).toMatch(/border-dashed/);
-    expect(spento.className).toMatch(/text-testo-3/);
+    expect(screen.queryByRole('button', { name: /Jolly per|Usa il Jolly/ })).not.toBeInTheDocument();
+    // The only buttons left are the ones that open the rules
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([expect.stringMatching(/Come si gioca/)]);
   });
 
   test('lists the five collections, each with its prize', () => {
@@ -94,24 +60,12 @@ describe('CollezioniPanel', () => {
     expect(names.some((n) => /^🎯|^TRIS$|rivendic/i.test(n))).toBe(false);
   });
 
-  test('the jolly button names its collection and starts the jolly for it', () => {
-    const onJollyMode = vi.fn();
-    renderPanel({ onJollyMode });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Usa il Jolly per TRIS' }));
-
-    expect(screen.getAllByRole('button', { name: /^Usa il Jolly per / })).toHaveLength(4);
-    expect(onJollyMode).toHaveBeenCalledWith('tris');
-  });
-
-  test('a won collection says who won it, and has no jolly button', () => {
+  test('a won collection says who won it', () => {
     const game = baseGame();
     game.collezioni.tris = { vinto: true, vincitore: 'anna' };
     renderPanel({ game });
 
     expect(row('tris')).toHaveTextContent('Ottenuta da Anna');
-    expect(screen.queryByRole('button', { name: 'Usa il Jolly per TRIS' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Usa il Jolly per SEQUENZA' })).toBeInTheDocument();
   });
 
   test('when several players win it together, it names them all', () => {
@@ -130,17 +84,10 @@ describe('CollezioniPanel', () => {
     expect(row('napola')).toHaveTextContent('Ottenuta da un giocatore');
   });
 
-  test('once the jolly is used there are no jolly buttons, and the panel says so', () => {
+  test('once the jolly is used the panel says so', () => {
     renderPanel({ currentPlayer: player({ jollyUsato: true }) });
 
-    expect(screen.queryByRole('button', { name: /^Usa il Jolly per / })).not.toBeInTheDocument();
     expect(screen.getByText(/Jolly usato/)).toBeInTheDocument();
-  });
-
-  test('a finished game offers no jolly', () => {
-    renderPanel({ isGameFinished: true });
-
-    expect(screen.queryByRole('button', { name: /^Usa il Jolly per / })).not.toBeInTheDocument();
   });
 
   test('the progress is read in words, not only seen in colour', () => {
@@ -157,37 +104,13 @@ describe('CollezioniPanel', () => {
   });
 
   describe('the jolly says when it can work', () => {
-    test('is offered only for the collections where it can complete one card', () => {
-      renderPanel({ jollyPossibili: { tris: 3, sequenza: 0, scopa: 0, napola: 0, combocard_reale: 0 } });
-
-      expect(within(row('tris')).getByRole('button', { name: 'Usa il Jolly per TRIS' })).toBeEnabled();
-      expect(
-        within(row('sequenza')).getByRole('button', { name: /Jolly per SEQUENZA: non ancora possibile/ }),
-      ).toBeDisabled();
-    });
-
-    test('a disabled jolly cannot start the mode', () => {
-      const onJollyMode = vi.fn();
-      renderPanel({ onJollyMode, jollyPossibili: { tris: 0, sequenza: 0, scopa: 0, napola: 0, combocard_reale: 0 } });
-
-      fireEvent.click(within(row('tris')).getByRole('button', { name: /non ancora possibile/ }));
-
-      expect(onJollyMode).not.toHaveBeenCalled();
-    });
-
-    test('the Combocard Reale has no jolly button: it ends the game, and the row says so', () => {
+    test('the Combocard Reale says that the jolly does not count there: it ends the game', () => {
       renderPanel();
 
-      expect(within(row('combocard_reale')).queryByRole('button', { name: /Jolly/ })).not.toBeInTheDocument();
       expect(row('combocard_reale')).toHaveTextContent('Qui il Jolly non vale: chiude la partita.');
       expect(row('tris')).not.toHaveTextContent('Qui il Jolly non vale');
     });
 
-    test('without the list every other jolly is offered, as before', () => {
-      renderPanel();
-
-      expect(within(row('scopa')).getByRole('button', { name: 'Usa il Jolly per SCOPA' })).toBeEnabled();
-    });
   });
 
   test('each collection says its rule in words and draws its shape', () => {
