@@ -240,6 +240,15 @@ describe('the pause of the creator in the game state', () => {
     expect(store.getState().game.game).toBeNull();
   });
 
+  test('an answer of the server with no pause in it is a game that is not paused', async () => {
+    gameService.pausaPartita.mockResolvedValue({});
+    const store = createTestStore({ game: { ...mockGameState, game: { ...mockGameState.game, pausa: { da: 1, di: 'anna' } } } });
+
+    await store.dispatch(pausaPartita({ gameId: 'g1' }));
+
+    expect(store.getState().game.game.pausa).toBeNull();
+  });
+
   test('pausaPartita asks the server and keeps the pause it answers', async () => {
     gameService.pausaPartita.mockResolvedValue({ pausa: { da: 5, di: 'anna' } });
     const store = createTestStore({ game: mockGameState });
