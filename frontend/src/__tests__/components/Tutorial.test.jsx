@@ -165,20 +165,68 @@ describe('Tutorial: the practice game on the real screen', () => {
     expect(onFine).toHaveBeenCalledWith({ completato: false });
   });
 
-  test('the focus starts on "Avanti" and the tab key stays inside the dialog', () => {
+  test('the focus starts on "Avanti"', () => {
     const { avanti } = apri();
-    expect(avanti()).toHaveFocus();
 
+    expect(avanti()).toHaveFocus();
+  });
+
+  test('the tab key stays on the card of the lesson: from the last button it goes to the first, and back with Shift', () => {
+    const { avanti } = apri();
     const salta = screen.getByRole('button', { name: 'Salta il tutorial' });
+
+    avanti().focus();
+    fireEvent.keyDown(avanti(), { key: 'Tab' });
+    expect(salta).toHaveFocus();
+
+    fireEvent.keyDown(salta, { key: 'Tab', shiftKey: true });
+    expect(avanti()).toHaveFocus();
+  });
+
+  test('inside the card the tab key goes on as usual, and the other keys do nothing', () => {
+    const { avanti, onFine } = apri();
+    const salta = screen.getByRole('button', { name: 'Salta il tutorial' });
+
+    // Tab on the first button and Shift+Tab on the last are the usual way through the card: nothing is moved by hand
     salta.focus();
     fireEvent.keyDown(salta, { key: 'Tab' });
-    expect(screen.getByRole('button', { name: 'Indietro' })).not.toHaveFocus();
-    expect(document.activeElement.closest('[role="dialog"]')).not.toBeNull();
+    expect(document.activeElement).toBe(salta);
+    avanti().focus();
+    fireEvent.keyDown(avanti(), { key: 'Tab', shiftKey: true });
+    expect(avanti()).toHaveFocus();
+    fireEvent.keyDown(avanti(), { key: 'a' });
+
+    expect(onFine).not.toHaveBeenCalled();
+  });
+
+  test('at the last step the first button is "Indietro" (there is no "Salta")', () => {
+    const { avanti } = apri();
+    vai(avanti, 8);
 
     const indietro = screen.getByRole('button', { name: 'Indietro' });
     indietro.focus();
     fireEvent.keyDown(indietro, { key: 'Tab', shiftKey: true });
-    expect(document.activeElement.closest('[role="dialog"]')).not.toBeNull();
+
+    expect(screen.getByRole('button', { name: 'Inizia a giocare' })).toHaveFocus();
+  });
+
+  test('the card of the lesson goes to the side of the screen that has more room beside what is lit', async () => {
+    const originale = Element.prototype.getBoundingClientRect;
+    // What is lit is low on the screen: the card goes to the top
+    Element.prototype.getBoundingClientRect = () => ({ top: 500, bottom: 700, left: 0, right: 100, width: 100, height: 200, x: 0, y: 500 });
+    try {
+      apri();
+
+      await waitFor(() => expect(screen.getByRole('dialog', { name: 'Questa è la tua cartella' }).querySelector('.top-3')).not.toBeNull());
+    } finally {
+      Element.prototype.getBoundingClientRect = originale;
+    }
+  });
+
+  test('where nothing is lit yet the card is at the bottom (the usual place)', () => {
+    apri();
+
+    expect(screen.getByRole('dialog').querySelector('.bottom-3')).not.toBeNull();
   });
 
   test('every step lights up its parts of the real screen (one hole of the dark for each)', async () => {

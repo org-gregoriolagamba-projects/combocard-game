@@ -83,15 +83,14 @@ function Tutorial({ nome, onFine }) {
   // The parts of the real screen that the step lights up: measured, and measured again when the screen moves or changes
   const misura = useCallback(() => {
     const dentro = schermo.current;
-    if (!dentro) return;
     const trovati = passo.bersagli.map((selettore) => dentro.querySelector(selettore)).filter(Boolean);
     const rettangoli = trovati.map((el) => el.getBoundingClientRect());
     setBuchi(
       rettangoli.map((r) => ({ x: r.left - MARGINE, y: r.top - MARGINE, w: r.width + MARGINE * 2, h: r.height + MARGINE * 2 })),
     );
     // The card of the step goes to the side of the screen that has more room beside everything that is lit
-    const sopra = rettangoli.length ? Math.max(0, Math.min(...rettangoli.map((r) => r.top))) : 0;
-    const sotto = rettangoli.length ? Math.max(0, window.innerHeight - Math.max(...rettangoli.map((r) => r.bottom))) : window.innerHeight;
+    const sopra = Math.max(0, Math.min(window.innerHeight, ...rettangoli.map((r) => r.top)));
+    const sotto = Math.max(0, window.innerHeight - Math.max(0, ...rettangoli.map((r) => r.bottom)));
     setInAlto(sopra > sotto);
   }, [passo]);
 
@@ -132,8 +131,7 @@ function Tutorial({ nome, onFine }) {
     }
     if (event.key !== "Tab") return;
     // The focus stays on the card of the lesson
-    const attivabili = [...(scheda.current?.querySelectorAll("button:not(:disabled)") ?? [])];
-    if (attivabili.length === 0) return;
+    const attivabili = [...scheda.current.querySelectorAll("button:not(:disabled)")];
     const primo = attivabili[0];
     const ultimoAttivabile = attivabili[attivabili.length - 1];
     if (event.shiftKey && document.activeElement === primo) {
