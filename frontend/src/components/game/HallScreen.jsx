@@ -6,7 +6,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { DoorOpen, GraduationCap, History, Plus, ShieldCheck } from "lucide-react";
+import { DoorOpen, Download, GraduationCap, History, Plus, Share2, ShieldCheck } from "lucide-react";
 import { takeCredits, logout, segnaTutorialVisto } from "../../store/slices/playerSlice";
 import { fetchLobby, createGame, joinGame, joinGameByCode } from "../../store/slices/gameSlice";
 import { fetchInviti } from "../../store/slices/rigiocaSlice";
@@ -14,7 +14,11 @@ import { fetchSettings } from "../../store/slices/settingsSlice";
 import { setScreen, addToast } from "../../store/slices/uiSlice";
 import { useEntraInPartita } from "../../hooks/useEntraInPartita";
 import { NOMI_RITMO, descrizioneRitmo } from "../../utils/ritmo.utils";
+import { condividi } from "../../utils/condividi.utils";
+import { linkApp, testoInvitoApp } from "../../utils/codicePartita";
 import { Modal, Button, Input, Footer, Disclosure } from "../common";
+import InfoDialog from "../common/InfoDialog";
+import { useInstallaApp } from "../../hooks/useInstallaApp";
 import PilaCrediti from "./PilaCrediti";
 import DeleteAccountDialog from "./DeleteAccountDialog";
 import EmailBanner from "./EmailBanner";
@@ -86,6 +90,19 @@ function HallScreen() {
   // before it existed), once in a visit; and when the player asks for it, without changing what the server remembers
   const tutorialVistoIl = useSelector((state) => state.player.tutorialVistoIl);
   const [tutorial, setTutorial] = useState(null);
+  // "Installa": the dialog where the app is installed. The link is there only where there is something to install.
+  const { modo: modoInstallazione } = useInstallaApp();
+  const [infoAperto, setInfoAperto] = useState(false);
+
+  // The invitation to download the app: the sheet of the phone, or the text and the link copied. Closing the sheet is not an error.
+  const invitaAmici = async () => {
+    const esito = await condividi({ titolo: "ComboCard", testo: testoInvitoApp(), url: linkApp(window.location.origin) });
+    if (esito === "copiato") {
+      dispatch(addToast({ message: "Invito copiato: incollalo dove vuoi", type: "success" }));
+    } else if (esito === "non-copiato") {
+      dispatch(addToast({ message: "Non riesco a copiare: manda agli amici l'indirizzo del sito", type: "error" }));
+    }
+  };
   const tutorialProposto = useRef(false);
   useEffect(() => {
     if (!tutorialProposto.current && daMostrare(tutorialVistoIl)) {
@@ -282,16 +299,28 @@ function HallScreen() {
               </h1>
               <p className="break-words text-testo-2">Benvenuto, {playerName}!</p>
             </div>
-            {/* The same door as the exit from a game: it asks before leaving */}
-            <button
-              type="button"
-              onClick={() => setConfermaEsci(true)}
-              aria-label="Esci dall'account"
-              title="Esci dall'account"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-linea-forte bg-notte-700 text-testo transition hover:bg-notte-600"
-            >
-              <DoorOpen size={22} aria-hidden="true" />
-            </button>
+            <div className="flex shrink-0 gap-2">
+              {/* The invitation to download the app: only an icon, so the hall does not change */}
+              <button
+                type="button"
+                onClick={invitaAmici}
+                aria-label="Invita gli amici a scaricare l'app"
+                title="Invita gli amici a scaricare l'app"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-linea-forte bg-notte-700 text-testo transition hover:bg-notte-600"
+              >
+                <Share2 size={22} aria-hidden="true" />
+              </button>
+              {/* The same door as the exit from a game: it asks before leaving */}
+              <button
+                type="button"
+                onClick={() => setConfermaEsci(true)}
+                aria-label="Esci dall'account"
+                title="Esci dall'account"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-linea-forte bg-notte-700 text-testo transition hover:bg-notte-600"
+              >
+                <DoorOpen size={22} aria-hidden="true" />
+              </button>
+            </div>
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t-2 border-linea pt-3">
             <div className="flex flex-wrap items-center gap-3">
@@ -350,6 +379,16 @@ function HallScreen() {
               <GraduationCap size={18} aria-hidden="true" />
               Tutorial
             </button>
+            {modoInstallazione && (
+              <button
+                type="button"
+                onClick={() => setInfoAperto(true)}
+                className="flex min-h-[44px] max-w-full items-center gap-2 rounded-lg px-3 text-sm font-bold text-testo underline decoration-2 underline-offset-4 hover:text-oro"
+              >
+                <Download size={18} aria-hidden="true" />
+                Installa
+              </button>
+            )}
             {/* Only an admin sees the way in: the server refuses everybody else anyway */}
             {role === "admin" ? (
               <button
@@ -650,6 +689,7 @@ function HallScreen() {
       </Modal>
 
       {tutorial && <Tutorial nome={playerName} onFine={chiudiTutorial} />}
+      {infoAperto && <InfoDialog onClose={() => setInfoAperto(false)} />}
 
       {showDelete && <DeleteAccountDialog onClose={() => setShowDelete(false)} />}
 
