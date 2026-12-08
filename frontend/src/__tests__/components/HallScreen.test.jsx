@@ -676,18 +676,60 @@ describe('HallScreen', () => {
         expect(screen.getByLabelText('Codice Partita')).toHaveValue('AB-999-ZZ');
       });
 
-      test('the code is shown in its format while it is typed, in capitals, with the hyphens', () => {
+      test('while it is typed the field is NOT rewritten: what the keyboard gives stays as it is (a keyboard that is composing loses characters if the page changes the text under it)', () => {
         renderWithProviders(<HallScreen />, { preloadedState: state() });
         openJoin();
         const field = screen.getByLabelText('Codice Partita');
 
-        fireEvent.change(field, { target: { value: 'ab1' } });
-        expect(field).toHaveValue('AB-1');
-        fireEvent.change(field, { target: { value: 'AB 123 cd' } });
-        expect(field).toHaveValue('AB-123-CD');
+        // The characters one by one, as a phone keyboard gives them: no hyphen is put in, no capital, nothing is cut
+        for (const scritto of ['a', 'ab', 'ab1', 'ab12', 'ab123', 'ab123c', 'ab123cd']) {
+          fireEvent.change(field, { target: { value: scritto } });
+          expect(field).toHaveValue(scritto);
+        }
+      });
+
+      test('the capitals are only to the eye (a style), and the field is set for a code: no correction, no suggestions, no capital by itself', () => {
+        renderWithProviders(<HallScreen />, { preloadedState: state() });
+        openJoin();
+        const field = screen.getByLabelText('Codice Partita');
+
+        expect(field.className).toContain('uppercase');
         expect(field).toHaveAttribute('placeholder', 'AB-123-CD');
         expect(field).toHaveAttribute('autocapitalize', 'characters');
         expect(field).toHaveAttribute('autocomplete', 'off');
+        expect(field).toHaveAttribute('autocorrect', 'off');
+        expect(field).toHaveAttribute('spellcheck', 'false');
+        expect(field).toHaveAttribute('enterkeyhint', 'go');
+        // The code of a game is 7 characters (9 with the hyphens), the id of before 36: no tighter limit than that
+        expect(field).toHaveAttribute('maxlength', '36');
+      });
+
+      test('when the player leaves the field the code takes its format: capitals and hyphens', () => {
+        renderWithProviders(<HallScreen />, { preloadedState: state() });
+        openJoin();
+        const field = screen.getByLabelText('Codice Partita');
+        fireEvent.change(field, { target: { value: 'ab 123 cd' } });
+
+        fireEvent.blur(field);
+
+        expect(field).toHaveValue('AB-123-CD');
+      });
+
+      test('a pasted code takes its format at once (a paste is not typing: no keyboard is composing)', () => {
+        renderWithProviders(<HallScreen />, { preloadedState: state() });
+        openJoin();
+        const field = screen.getByLabelText('Codice Partita');
+
+        fireEvent.paste(field, { clipboardData: { getData: () => ' ab123cd ' } });
+
+        expect(field).toHaveValue('AB-123-CD');
+      });
+
+      test('the code of an invitation link is shown in its format when the dialog opens', async () => {
+        window.sessionStorage.setItem('combocard.codice-invito', 'ab123cd');
+        renderWithProviders(<HallScreen />, { preloadedState: state() });
+
+        expect(await screen.findByLabelText('Codice Partita')).toHaveValue('AB-123-CD');
       });
 
       test('with the right code the player gets in and goes to the lobby of the game the answer names', async () => {
