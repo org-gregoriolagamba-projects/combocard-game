@@ -135,6 +135,40 @@ describe('the events of the jolly pause', () => {
       expect(toasts(store)).toContain('Anna ha messo in pausa la partita');
     });
 
+    test('the pause has its sound for everybody, the creator who paused too (it confirms the click); and it follows the rules of the sounds (it is the service that decides)', () => {
+      for (const chi of ['carlo', 'anna']) {
+        vi.mocked(suona).mockClear();
+        const { emit, unmount } = arrange(chi);
+
+        emit('partitaInPausa', { gameId: 'g1', di: 'anna', nome: 'Anna' });
+
+        expect(suona).toHaveBeenCalledTimes(1);
+        expect(suona).toHaveBeenCalledWith('pausa');
+        unmount();
+      }
+    });
+
+    test.each(['creatore', 'uscito', 'assente'])('the resume (%s) has its sound for everybody', (motivo) => {
+      const { emit } = arrange('carlo');
+      emit('partitaInPausa', { gameId: 'g1', di: 'anna', nome: 'Anna' });
+      vi.mocked(suona).mockClear();
+
+      emit('partitaRiprende', { gameId: 'g1', motivo });
+
+      expect(suona).toHaveBeenCalledTimes(1);
+      expect(suona).toHaveBeenCalledWith('ripresa');
+    });
+
+    test('a screen opened on a game already paused stays quiet: only the events of the moment have a sound', () => {
+      vi.mocked(suona).mockClear();
+      const { store } = arrange('carlo');
+      act(() => {
+        store.dispatch(setGame({ ...mockGameState.game, pausa: { da: Date.now(), di: 'anna' } }));
+      });
+
+      expect(suona).not.toHaveBeenCalled();
+    });
+
     test('the creator who paused has the game paused without a notice for himself', () => {
       const { store, emit } = arrange('anna');
 

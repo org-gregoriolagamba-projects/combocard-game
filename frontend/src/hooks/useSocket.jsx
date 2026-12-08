@@ -285,6 +285,8 @@ export function useSocket() {
     // The creator paused the game, or the game goes on: the screen says so to everybody
     const handlePartitaInPausa = ({ di, nome }) => {
       dispatch(setPausa({ da: Date.now(), di }));
+      // Everybody hears it, the creator who paused too (it confirms the click); the service decides if the game has sounds and if the player muted
+      suona("pausa");
       if (di !== playerId) {
         dispatch(addToast({ message: `${nome} ha messo in pausa la partita` }));
       }
@@ -292,6 +294,7 @@ export function useSocket() {
 
     const handlePartitaRiprende = ({ motivo }) => {
       dispatch(setPausa(null));
+      suona("ripresa");
       const messaggi = {
         uscito: "Il creatore è uscito dalla partita: la partita riprende",
         assente: "Il creatore non è più collegato: la partita riprende",

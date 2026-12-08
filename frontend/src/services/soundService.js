@@ -27,6 +27,9 @@ const MELODIE = {
   sirena: [[960, 0, 0.25, "square"], [770, 0.25, 0.25, "square"], [960, 0.5, 0.25, "square"], [770, 0.75, 0.25, "square"], [960, 1, 0.45, "square"]],
   // The whistle: two short high tones
   ammonizione: [[1400, 0, 0.12, "square"], [1400, 0.16, 0.22, "square"]],
+  // The creator pauses the game (three soft notes that go down, long enough to be noticed) and the game goes on (three that go up)
+  pausa: [[698.46, 0, 0.22, "triangle"], [523.25, 0.22, 0.22, "triangle"], [392, 0.44, 0.55, "triangle"]],
+  ripresa: [[440, 0, 0.14, "sine"], [587.33, 0.14, 0.14, "sine"], [880, 0.28, 0.4, "sine"]],
   fine: [[523.25, 0, 0.2, "triangle"], [659.25, 0.2, 0.2, "triangle"], [783.99, 0.4, 0.2, "triangle"], [1046.5, 0.6, 0.7, "triangle"]],
 };
 
