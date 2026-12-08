@@ -22,6 +22,15 @@ async function signIn(page, player) {
 }
 
 test.describe('Invitation to the app @invita', () => {
+  test('the link of the invitation opens "Info e contatti" before any login, and the address goes back clean', async ({ page }) => {
+    await page.goto('/?installa=1');
+
+    await expect(page.getByRole('dialog', { name: 'Info e contatti' })).toBeVisible({ timeout: 15000 });
+    expect(new URL(page.url()).search).toBe('');
+    await page.getByRole('button', { name: /chiudi/i }).first().click();
+    await expect(page.getByRole('dialog', { name: 'Info e contatti' })).toBeHidden();
+  });
+
   test('hands the phone the text and the address of the site, with nothing of the player', async ({ page, request }) => {
     await page.addInitScript(() => {
       window.__condiviso = null;
@@ -41,7 +50,7 @@ test.describe('Invitation to the app @invita', () => {
     expect(dato.title).toBe('ComboCard');
     expect(dato.text).toMatch(/^Scarica ComboCard/);
     expect(dato.text).toMatch(/schermata Home/);
-    expect(dato.url).toBe(`${new URL(page.url()).origin}/`);
+    expect(dato.url).toBe(`${new URL(page.url()).origin}/?installa=1`);
     expect(JSON.stringify(dato)).not.toContain(player.name);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
@@ -64,6 +73,6 @@ test.describe('Invitation to the app @invita', () => {
     await expect(page.getByText(/Invito copiato/)).toBeVisible();
     const copiato = await page.evaluate(() => window.__copiato);
     expect(copiato).toContain('Scarica ComboCard');
-    expect(copiato).toContain(`${new URL(page.url()).origin}/`);
+    expect(copiato).toContain(`${new URL(page.url()).origin}/?installa=1`);
   });
 });

@@ -78,11 +78,19 @@ export function cancellaCodiceInvito() {
 }
 
 /**
- * The link of the invitation to the app: the address of the site, with nothing added (no name, no tracking)
+ * The link of the invitation to the app: the site, which opens "Info e contatti" where the app is installed. Nothing else is added
+ * (no name, no tracking).
  * @param {string} origine - The address of the site
  * @returns {string} The link
  */
-export const linkApp = (origine) => `${origine}/`;
+export const linkApp = (origine) => `${origine}/?installa=1`;
+
+/**
+ * Does the address ask for the dialog "Info e contatti" (the link of the invitation to the app)?
+ * @param {string} [ricerca] - window.location.search
+ * @returns {boolean}
+ */
+export const chiedeInstallazione = (ricerca) => new URLSearchParams(ricerca ?? "").has("installa");
 
 /**
  * The text of the invitation to download the app (the same for everybody). ComboCard is an installable app: the link opens the

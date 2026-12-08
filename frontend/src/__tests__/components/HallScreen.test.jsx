@@ -61,7 +61,7 @@ describe('HallScreen', () => {
       await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
       const dato = share.mock.calls[0][0];
       expect(dato.title).toBe('ComboCard');
-      expect(dato.url).toBe(`${window.location.origin}/`);
+      expect(dato.url).toBe(`${window.location.origin}/?installa=1`);
       expect(dato.text).toMatch(/^Scarica ComboCard/);
       expect(dato.text).toMatch(/crediti di gioco/);
       expect(JSON.stringify(dato)).not.toMatch(/Anna|p1/);
@@ -87,7 +87,7 @@ describe('HallScreen', () => {
 
       fireEvent.click(await screen.findByRole('button', { name: /Invita gli amici/ }));
 
-      await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining(`${window.location.origin}/`)));
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining(`${window.location.origin}/?installa=1`)));
       await waitFor(() => expect(store.getState().ui.toasts.at(-1).message).toMatch(/invito copiato/i));
     });
 

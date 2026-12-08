@@ -20,10 +20,11 @@ import { HomePage } from "./pages";
 import { HallScreen, LobbyScreen, GameScreen, RegoleScreen, ChangePasswordScreen, StoricoScreen } from "./components/game";
 import { AdminScreen } from "./components/admin";
 import { LoadingSpinner } from "./components/common";
+import InfoDialog from "./components/common/InfoDialog";
 import { InformativaScreen, TerminiScreen, TerminiGate } from "./components/legal";
 import { AggiornamentoApp, AvvisoBanner, BandaConnessione, ManutenzioneScreen } from "./components/notices";
 import { fetchStatus } from "./store/slices/noticeSlice";
-import { codiceDaUrl, salvaCodiceInvito } from "./utils/codicePartita";
+import { chiedeInstallazione, codiceDaUrl, salvaCodiceInvito } from "./utils/codicePartita";
 
 // How often a visitor without a session asks again whether the maintenance is over
 const STATUS_REFRESH_MS = 30000;
@@ -47,13 +48,16 @@ function AppContent() {
   // Initialize socket connection
   useSocket();
 
+  // The link of the invitation to the app (?installa=1) opens "Info e contatti", where it is installed: before any login too
+  const [infoDaLink, setInfoDaLink] = useState(() => chiedeInstallazione(window.location.search));
+
   // An invitation in the link (?codice=AB-123-CD) waits for the login, and the address goes back clean
   useEffect(() => {
     const codice = codiceDaUrl(window.location.search);
     if (codice) {
       salvaCodiceInvito(codice);
     }
-    if (new URLSearchParams(window.location.search).has("codice")) {
+    if (new URLSearchParams(window.location.search).has("codice") || chiedeInstallazione(window.location.search)) {
       window.history.replaceState(null, "", window.location.pathname + window.location.hash);
     }
   }, []);
@@ -177,6 +181,7 @@ function AppContent() {
       <AggiornamentoApp />
       <AvvisoBanner />
       {renderMain()}
+      {infoDaLink && <InfoDialog onClose={() => setInfoDaLink(false)} />}
     </>
   );
 }
