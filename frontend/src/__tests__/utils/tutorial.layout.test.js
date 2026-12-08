@@ -57,6 +57,18 @@ describe('posizionaFumetto: where the bubble of the lesson goes', () => {
     expect(p.y).toBeGreaterThan(testata.h);
   });
 
+  test('when only the header is lit the bubble stays beside it; with several parts the arrow goes to the main one whatever their order', () => {
+    const solaTestata = posizionaFumetto({ ...desktop, buchi: [{ x: 1000, y: 0, w: 200, h: 56 }] });
+    expect(solaTestata.lato).toBe('sinistra');
+
+    const piccola = { x: 100, y: 300, w: 40, h: 40 };
+    const grande = { x: 100, y: 100, w: 200, h: 400 };
+    const a = posizionaFumetto({ ...desktop, buchi: [piccola, grande] });
+    const b = posizionaFumetto({ ...desktop, buchi: [grande, piccola] });
+    expect(a).toEqual(b);
+    expect(a.x).toBeGreaterThan(grande.x + grande.w);
+  });
+
   test('never covers what is lit when there is a place that does not', () => {
     const buchi = [
       { x: 169, y: 61, w: 102, h: 44 },
