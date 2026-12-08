@@ -607,7 +607,11 @@ function GameScreen({ demo = false }) {
             {game?.soundsEnabled !== false && <PulsanteSuoni className="-my-2 shrink-0" />}
           </div>
 
-          {!isGameFinished && <div className="mt-3 hidden lg:block">{azione("panel")}</div>}
+          {!isGameFinished && (
+            <div data-testid="azione-pannello" className="mt-3 hidden lg:block">
+              {azione("panel")}
+            </div>
+          )}
         </section>
 
         <div className="lg:col-start-2">
