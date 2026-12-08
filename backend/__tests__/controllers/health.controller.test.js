@@ -118,6 +118,17 @@ describe('maintenance in the health check and the public status', () => {
     }
   });
 
+  test('with no state at all the status says nothing is published and the reports are off', () => {
+    const prima = mailConfig.supportEmail;
+    try {
+      mailConfig.supportEmail = '';
+
+      expect(answer(publicStatus, undefined)).toEqual({ maintenance: null, announcement: null, segnalazioni: false });
+    } finally {
+      mailConfig.supportEmail = prima;
+    }
+  });
+
   test('with nothing published the status has nothing', () => {
     expect(answer(publicStatus, { announcement: { active: false }, maintenance: { active: false } })).toMatchObject({ maintenance: null, announcement: null });
   });
