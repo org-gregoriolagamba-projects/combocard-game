@@ -5,7 +5,6 @@ import {
   testoInvito,
   testoInvitoApp,
   linkApp,
-  chiedeInstallazione,
   salvaCodiceInvito,
   leggiCodiceInvito,
   cancellaCodiceInvito,
@@ -85,19 +84,8 @@ describe('the code that is waiting for the login', () => {
 });
 
 describe('the invitation to the app', () => {
-  test('the link opens the site on "Info e contatti", where the app is installed, with nothing else added (no tracking, no name)', () => {
-    expect(linkApp('https://combocard.example')).toBe('https://combocard.example/?installa=1');
-  });
-
-  test.each([
-    ['?installa=1', true],
-    ['?installa', true],
-    ['?codice=AB-123-CD&installa=1', true],
-    ['', false],
-    ['?codice=AB-123-CD', false],
-    [undefined, false],
-  ])('the link of the invitation is recognised: %s', (ricerca, atteso) => {
-    expect(chiedeInstallazione(ricerca)).toBe(atteso);
+  test('the link is the home page of the site, with nothing added (no tracking, no name)', () => {
+    expect(linkApp('https://combocard.example')).toBe('https://combocard.example/');
   });
 
   test('the text invites to download the app (not to a game) and says how: open the link and add it to the Home screen; the credits are play money; no name, no prize, no money', () => {

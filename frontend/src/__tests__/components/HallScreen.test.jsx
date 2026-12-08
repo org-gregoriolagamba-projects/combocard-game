@@ -13,6 +13,12 @@ vi.mock('../../services/gameService');
 vi.mock('../../services/playerService');
 vi.mock('../../services/settingsService');
 vi.mock('../../services/authService');
+// What the app can do now to be installed (null: nothing, as in a browser that cannot, or the app already open as an app)
+const installabile = vi.hoisted(() => ({ modo: null }));
+vi.mock('../../hooks/useInstallaApp', () => {
+  const useInstallaApp = () => ({ modo: installabile.modo, installa: vi.fn() });
+  return { useInstallaApp, default: useInstallaApp };
+});
 
 const state = (credits = 100, settings = readySettings) => ({
   player: { id: 'p1', name: 'Anna', credits },
@@ -36,6 +42,39 @@ describe('HallScreen', () => {
   beforeEach(() => {
     gameService.getLobby.mockResolvedValue([]);
     serve();
+  });
+
+  describe('"Installa"', () => {
+    afterEach(() => {
+      installabile.modo = null;
+    });
+
+    test.each(['prompt', 'ios'])('where the app can be installed (%s) the hall has a link "Installa" that opens "Info e contatti"', async (modo) => {
+      installabile.modo = modo;
+      renderWithProviders(<HallScreen />, { preloadedState: state() });
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Installa' }));
+
+      expect(await screen.findByRole('dialog', { name: 'Info e contatti' })).toBeInTheDocument();
+    });
+
+    test('where it cannot (or it is already installed) there is no link: nothing to offer', async () => {
+      renderWithProviders(<HallScreen />, { preloadedState: state() });
+      await screen.findByRole('button', { name: /Invita gli amici/ });
+
+      expect(screen.queryByRole('button', { name: 'Installa' })).not.toBeInTheDocument();
+    });
+
+    test('the dialog can be closed', async () => {
+      installabile.modo = 'ios';
+      renderWithProviders(<HallScreen />, { preloadedState: state() });
+      fireEvent.click(await screen.findByRole('button', { name: 'Installa' }));
+      const dialogo = await screen.findByRole('dialog', { name: 'Info e contatti' });
+
+      fireEvent.click(within(dialogo).getByRole('button', { name: /chiudi/i }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Info e contatti' })).not.toBeInTheDocument());
+    });
   });
 
   describe('"Invita gli amici"', () => {
@@ -64,7 +103,7 @@ describe('HallScreen', () => {
       await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
       const dato = share.mock.calls[0][0];
       expect(dato.title).toBe('ComboCard');
-      expect(dato.url).toBe(`${window.location.origin}/?installa=1`);
+      expect(dato.url).toBe(`${window.location.origin}/`);
       expect(dato.text).toMatch(/^Scarica ComboCard/);
       expect(dato.text).toMatch(/crediti di gioco/);
       expect(JSON.stringify(dato)).not.toMatch(/Anna|p1/);
@@ -90,7 +129,7 @@ describe('HallScreen', () => {
 
       fireEvent.click(await screen.findByRole('button', { name: /Invita gli amici/ }));
 
-      await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining(`${window.location.origin}/?installa=1`)));
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining(`${window.location.origin}/`)));
       await waitFor(() => expect(store.getState().ui.toasts.at(-1).message).toMatch(/invito copiato/i));
     });
 

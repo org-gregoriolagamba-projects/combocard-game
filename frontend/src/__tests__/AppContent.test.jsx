@@ -49,42 +49,6 @@ describe('AppContent: an invitation in the link', () => {
   });
 });
 
-describe('AppContent: the link of the invitation to the app', () => {
-  beforeEach(() => {
-    authService.restoreSession.mockResolvedValue(null);
-    gameService.getLobby.mockResolvedValue([]);
-  });
-  afterEach(() => {
-    window.history.replaceState(null, '', '/');
-  });
-
-  test('?installa=1 opens "Info e contatti" (where the app is installed), even before the login, and the address goes back clean', async () => {
-    window.history.replaceState(null, '', '/?installa=1');
-
-    renderWithProviders(<AppContent />, { preloadedState: preloaded(null, 'home') });
-
-    expect(await screen.findByRole('dialog', { name: 'Info e contatti' })).toBeInTheDocument();
-    expect(window.location.search).toBe('');
-  });
-
-  test('it can be closed, and it does not come back', async () => {
-    window.history.replaceState(null, '', '/?installa=1');
-    renderWithProviders(<AppContent />, { preloadedState: preloaded(null, 'home') });
-    await screen.findByRole('dialog', { name: 'Info e contatti' });
-
-    fireEvent.click(screen.getByRole('button', { name: /chiudi/i }));
-
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Info e contatti' })).not.toBeInTheDocument());
-  });
-
-  test('without it the dialog is closed', async () => {
-    renderWithProviders(<AppContent />, { preloadedState: preloaded(null, 'home') });
-    await waitFor(() => expect(authService.restoreSession).toHaveBeenCalled());
-
-    expect(screen.queryByRole('dialog', { name: 'Info e contatti' })).not.toBeInTheDocument();
-  });
-});
-
 describe('AppContent: the rules come first', () => {
   beforeEach(() => {
     authService.restoreSession.mockResolvedValue(null);

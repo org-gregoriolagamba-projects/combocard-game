@@ -3,6 +3,8 @@
  *
  * The hall has "Invita gli amici a scaricare l'app": the phone gets a short text (download ComboCard, open the link, add it to the Home
  * screen) and the address of the site, with nothing of the player. Where the phone cannot share, the text and the link are copied.
+ * The link of the invitation is the home page of the site. Where the app can be installed (Android with the invitation of the browser,
+ * iOS with the steps of Safari) the hall has "Installa", which opens "Info e contatti".
  * @tags @mobile @invita
  */
 
@@ -21,15 +23,30 @@ async function signIn(page, player) {
   await expect(page.getByRole('heading', { name: 'Hall' })).toBeVisible({ timeout: 15000 });
 }
 
-test.describe('Invitation to the app @invita', () => {
-  test('the link of the invitation opens "Info e contatti" before any login, and the address goes back clean', async ({ page }) => {
-    await page.goto('/?installa=1');
+test.describe('Installa @invita', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1' });
 
-    await expect(page.getByRole('dialog', { name: 'Info e contatti' })).toBeVisible({ timeout: 15000 });
-    expect(new URL(page.url()).search).toBe('');
-    await page.getByRole('button', { name: /chiudi/i }).first().click();
-    await expect(page.getByRole('dialog', { name: 'Info e contatti' })).toBeHidden();
+  test('where the app can be installed (iOS: the steps of Safari) the hall has "Installa", which opens "Info e contatti"', async ({ page, request }) => {
+    const player = await registerPlayer(request, API_URL, 'Amico');
+    await signIn(page, player);
+
+    await page.getByRole('button', { name: 'Installa' }).click();
+
+    const dialogo = page.getByRole('dialog', { name: 'Info e contatti' });
+    await expect(dialogo).toBeVisible();
+    await expect(dialogo.getByText(/Aggiungi a Home/).first()).toBeVisible();
   });
+});
+
+test.describe('Invitation to the app @invita', () => {
+  test('the hall has no "Installa" where there is nothing to install (a desktop browser without the invitation)', async ({ page, request }) => {
+    const player = await registerPlayer(request, API_URL, 'Amico');
+    await signIn(page, player);
+
+    await expect(page.getByRole('button', { name: "Invita gli amici a scaricare l'app" })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Installa' })).toHaveCount(0);
+  });
+
 
   test('hands the phone the text and the address of the site, with nothing of the player', async ({ page, request }) => {
     await page.addInitScript(() => {
@@ -50,7 +67,7 @@ test.describe('Invitation to the app @invita', () => {
     expect(dato.title).toBe('ComboCard');
     expect(dato.text).toMatch(/^Scarica ComboCard/);
     expect(dato.text).toMatch(/schermata Home/);
-    expect(dato.url).toBe(`${new URL(page.url()).origin}/?installa=1`);
+    expect(dato.url).toBe(`${new URL(page.url()).origin}/`);
     expect(JSON.stringify(dato)).not.toContain(player.name);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
@@ -88,6 +105,6 @@ test.describe('Invitation to the app @invita', () => {
     await expect(page.getByText(/Invito copiato/)).toBeVisible();
     const copiato = await page.evaluate(() => window.__copiato);
     expect(copiato).toContain('Scarica ComboCard');
-    expect(copiato).toContain(`${new URL(page.url()).origin}/?installa=1`);
+    expect(copiato).toContain(`${new URL(page.url()).origin}/`);
   });
 });
