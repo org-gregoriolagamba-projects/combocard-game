@@ -81,7 +81,7 @@ function HallScreen() {
     cancellaCodiceInvito();
   }, []);
   const [showJoinPrivate, setShowJoinPrivate] = useState(Boolean(invito));
-  const [privateGameCode, setPrivateGameCode] = useState(invito ?? "");
+  const [privateGameCode, setPrivateGameCode] = useState(formattaCodice(invito ?? ""));
   const [createErrors, setCreateErrors] = useState({});
   const [privateError, setPrivateError] = useState(null);
   const [showDelete, setShowDelete] = useState(false);
@@ -269,7 +269,9 @@ function HallScreen() {
 
   // A wrong code stays in the dialog, in its field, with what was typed
   const handleUniscitiPrivata = async () => {
-    const codice = privateGameCode.trim();
+    // What was typed is put in its format now (while typing the field is left alone: see the field)
+    const codice = formattaCodice(privateGameCode);
+    setPrivateGameCode(codice);
     if (!codice) {
       setPrivateError("Inserisci il codice della partita");
       return;
@@ -671,12 +673,24 @@ function HallScreen() {
             label="Codice Partita"
             type="text"
             value={privateGameCode}
+            // The text is NOT rewritten while it is typed: a phone keyboard that is composing loses or doubles the characters if the page
+            // changes the text under it (it showed at the 3rd-4th character, where the first hyphen went in). The capitals are a style;
+            // the format (capitals, hyphens) is given when the player leaves the field, pastes or confirms.
             onChange={(e) => {
-              setPrivateGameCode(formattaCodice(e.target.value));
+              setPrivateGameCode(e.target.value);
+              setPrivateError(null);
+            }}
+            onBlur={() => setPrivateGameCode((scritto) => formattaCodice(scritto))}
+            onPaste={(e) => {
+              e.preventDefault();
+              setPrivateGameCode(formattaCodice(e.clipboardData.getData("text")));
               setPrivateError(null);
             }}
             error={privateError ?? undefined}
             placeholder="AB-123-CD"
+            className="uppercase"
+            maxLength={36}
+            enterKeyHint="go"
             autoCapitalize="characters"
             autoComplete="off"
             autoCorrect="off"
