@@ -44,11 +44,14 @@ describe('HallScreen', () => {
       delete navigator.clipboard;
     });
 
-    test('is among the links of the hall, easy to tap', async () => {
+    test('is an icon in the header of the hall, beside the exit, with its name for the readers of the screen and a tip; easy to tap', async () => {
       renderWithProviders(<HallScreen />, { preloadedState: state() });
 
-      const pulsante = await screen.findByRole('button', { name: /Invita gli amici/ });
-      expect(pulsante.className).toContain('min-h-[44px]');
+      const pulsante = await screen.findByRole('button', { name: "Invita gli amici a scaricare l'app" });
+      expect(pulsante).toHaveAttribute('title', "Invita gli amici a scaricare l'app");
+      expect(pulsante.className).toMatch(/h-11 w-11/);
+      expect(pulsante.textContent).toBe('');
+      expect(pulsante.parentElement).toContainElement(screen.getByRole('button', { name: "Esci dall'account" }));
     });
 
     test('hands the phone the text and the link of the app, with nothing of the player', async () => {

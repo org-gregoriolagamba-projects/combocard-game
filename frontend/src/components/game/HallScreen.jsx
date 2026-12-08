@@ -294,16 +294,28 @@ function HallScreen() {
               </h1>
               <p className="break-words text-testo-2">Benvenuto, {playerName}!</p>
             </div>
-            {/* The same door as the exit from a game: it asks before leaving */}
-            <button
-              type="button"
-              onClick={() => setConfermaEsci(true)}
-              aria-label="Esci dall'account"
-              title="Esci dall'account"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-linea-forte bg-notte-700 text-testo transition hover:bg-notte-600"
-            >
-              <DoorOpen size={22} aria-hidden="true" />
-            </button>
+            <div className="flex shrink-0 gap-2">
+              {/* The invitation to download the app: only an icon, so the hall does not change */}
+              <button
+                type="button"
+                onClick={invitaAmici}
+                aria-label="Invita gli amici a scaricare l'app"
+                title="Invita gli amici a scaricare l'app"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-linea-forte bg-notte-700 text-testo transition hover:bg-notte-600"
+              >
+                <Share2 size={22} aria-hidden="true" />
+              </button>
+              {/* The same door as the exit from a game: it asks before leaving */}
+              <button
+                type="button"
+                onClick={() => setConfermaEsci(true)}
+                aria-label="Esci dall'account"
+                title="Esci dall'account"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-linea-forte bg-notte-700 text-testo transition hover:bg-notte-600"
+              >
+                <DoorOpen size={22} aria-hidden="true" />
+              </button>
+            </div>
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t-2 border-linea pt-3">
             <div className="flex flex-wrap items-center gap-3">
@@ -361,14 +373,6 @@ function HallScreen() {
             >
               <GraduationCap size={18} aria-hidden="true" />
               Tutorial
-            </button>
-            <button
-              type="button"
-              onClick={invitaAmici}
-              className="flex min-h-[44px] max-w-full items-center gap-2 rounded-lg px-3 text-sm font-bold text-testo underline decoration-2 underline-offset-4 hover:text-oro"
-            >
-              <Share2 size={18} aria-hidden="true" />
-              Invita gli amici a scaricare l&apos;app
             </button>
             {/* Only an admin sees the way in: the server refuses everybody else anyway */}
             {role === "admin" ? (

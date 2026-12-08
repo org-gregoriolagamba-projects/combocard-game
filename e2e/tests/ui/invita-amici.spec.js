@@ -41,7 +41,7 @@ test.describe('Invitation to the app @invita', () => {
     const player = await registerPlayer(request, API_URL, 'Amico');
     await signIn(page, player);
 
-    const pulsante = page.getByRole('button', { name: /Invita gli amici a scaricare l'app/ });
+    const pulsante = page.getByRole('button', { name: "Invita gli amici a scaricare l'app" });
     await expect(pulsante).toBeVisible();
     expect((await pulsante.boundingBox()).height).toBeGreaterThanOrEqual(43.5);
     await pulsante.click();
@@ -52,6 +52,21 @@ test.describe('Invitation to the app @invita', () => {
     expect(dato.text).toMatch(/schermata Home/);
     expect(dato.url).toBe(`${new URL(page.url()).origin}/?installa=1`);
     expect(JSON.stringify(dato)).not.toContain(player.name);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+
+  test('the icon sits in the header beside the exit and keeps the hall as it was, even on the smallest phone', async ({ page, request }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    const player = await registerPlayer(request, API_URL, 'Amico');
+    await signIn(page, player);
+
+    const invita = await page.getByRole('button', { name: "Invita gli amici a scaricare l'app" }).boundingBox();
+    const esci = await page.getByRole('button', { name: "Esci dall'account" }).boundingBox();
+    expect(invita.width).toBeGreaterThanOrEqual(43.5);
+    expect(invita.height).toBeGreaterThanOrEqual(43.5);
+    expect(invita.y).toBe(esci.y);
+    expect(invita.x + invita.width).toBeLessThanOrEqual(esci.x);
+    expect(esci.x + esci.width).toBeLessThanOrEqual(320);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 
@@ -68,7 +83,7 @@ test.describe('Invitation to the app @invita', () => {
     const player = await registerPlayer(request, API_URL, 'Amico');
     await signIn(page, player);
 
-    await page.getByRole('button', { name: /Invita gli amici a scaricare l'app/ }).click();
+    await page.getByRole('button', { name: "Invita gli amici a scaricare l'app" }).click();
 
     await expect(page.getByText(/Invito copiato/)).toBeVisible();
     const copiato = await page.evaluate(() => window.__copiato);
