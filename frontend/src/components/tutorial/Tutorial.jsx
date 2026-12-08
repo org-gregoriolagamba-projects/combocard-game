@@ -64,6 +64,8 @@ function Tutorial({ nome, onFine }) {
   const [buchi, setBuchi] = useState([]);
   const [desktop, setDesktop] = useState(eDesktop);
   const [posizione, setPosizione] = useState(null);
+  const [dettagliAperti, setDettagliAperti] = useState(false);
+  const idDettagli = useId();
   const idMaschera = useId();
   const idTitolo = useId();
   const idTesto = useId();
@@ -155,7 +157,7 @@ function Tutorial({ nome, onFine }) {
         desktop,
       }),
     );
-  }, [buchi, desktop, indice]);
+  }, [buchi, desktop, indice, dettagliAperti]);
 
   // The key of the step is on "Avanti": a keyboard goes through the lesson with Enter
   // (the bubble is hidden until it has its place, and a hidden button cannot take the focus: it is asked again when it is placed)
@@ -165,7 +167,12 @@ function Tutorial({ nome, onFine }) {
   }, [indice, collocato]);
 
   const salta = () => onFine({ completato: false });
-  const avanti = () => (ultimo ? onFine({ completato: true }) : setIndice((i) => i + 1));
+  // A step opens with its details closed (the ones of the step before are not the ones of this)
+  const vaiAlPasso = (i) => {
+    setDettagliAperti(false);
+    setIndice(i);
+  };
+  const avanti = () => (ultimo ? onFine({ completato: true }) : vaiAlPasso(indice + 1));
 
   const handleKeyDown = (event) => {
     if (event.key === "Escape") {
@@ -297,10 +304,17 @@ function Tutorial({ nome, onFine }) {
             {passo.testo}
           </p>
         )}
+        {passo.dettagli && dettagliAperti && (
+          <div id={idDettagli} className="mt-1.5 max-h-[38vh] space-y-1.5 overflow-y-auto border-t border-linea pt-1.5 text-[13px] leading-snug text-testo-2">
+            {passo.dettagli.map((d, i) => (
+              <p key={i}>{d}</p>
+            ))}
+          </div>
+        )}
         <div className="mt-2 flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setIndice((i) => Math.max(0, i - 1))}
+            onClick={() => vaiAlPasso(Math.max(0, indice - 1))}
             disabled={indice === 0}
             className="pezzo min-h-[44px] rounded-xl border-2 border-linea-forte bg-notte-700 px-3 text-sm font-bold text-testo hover:bg-notte-600 disabled:cursor-not-allowed disabled:text-testo-3"
           >
@@ -314,6 +328,17 @@ function Tutorial({ nome, onFine }) {
           >
             {ultimo ? "Inizia a giocare" : "Avanti"}
           </button>
+          {passo.dettagli && (
+            <button
+              type="button"
+              onClick={() => setDettagliAperti((aperti) => !aperti)}
+              aria-expanded={dettagliAperti}
+              aria-controls={idDettagli}
+              className="min-h-[44px] rounded-lg px-1.5 text-sm font-bold text-testo-2 underline decoration-2 underline-offset-4 hover:text-testo"
+            >
+              Dettagli {dettagliAperti ? "▴" : "▾"}
+            </button>
+          )}
           {!ultimo && (
             <button
               type="button"

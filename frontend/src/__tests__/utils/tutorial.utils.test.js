@@ -1,5 +1,6 @@
-import { daMostrare, giocatoreDiProva, partitaDiProva, passiDelTutorial, statoAlPasso } from '../../utils/tutorial.utils';
+import { daMostrare, giocatoreDiProva, partitaDiProva, passiDelTutorial, statoAlPasso, TURNO_SECONDI, ATTESA_SECONDI, JOLLY_SECONDI, JOLLY_DICHIARAZIONI } from '../../utils/tutorial.utils';
 import { calcolaProgresso, carteConJolly, servono, statoJolly, VALORI_IN_ORDINE, SEMI_IN_ORDINE } from '../../utils';
+import { durata } from '../../utils/ritmo.utils';
 import { celleVincenti } from '../../utils/vincite.utils';
 
 const nome = (c) => `${c.valore} di ${c.seme}`;
@@ -66,7 +67,7 @@ describe('the steps', () => {
   const passi = passiDelTutorial();
 
   test('every step has a title and a text in words of the game (no word of winning, no money) and something to light up or nothing', () => {
-    expect(passi.length).toBe(9);
+    expect(passi.length).toBe(10);
     for (const p of passi) {
       expect(p.titolo.length).toBeGreaterThan(3);
       expect(p.testo.length).toBeGreaterThan(20);
@@ -74,6 +75,57 @@ describe('the steps', () => {
       expect(Array.isArray(p.bersagli)).toBe(true);
       p.bersagli.forEach((b) => expect(typeof b).toBe('string'));
     }
+  });
+
+  test('there is a step on the time of the turn, after the card is drawn, that lights the bar of the real screen', () => {
+    const indice = passi.findIndex((p) => p.id === 'tempi');
+
+    expect(indice).toBe(passi.findIndex((p) => p.id === 'carta-uscita') + 1);
+    expect(passi[indice].bersagli).toEqual(['[data-testid="barra-azione"]']);
+  });
+
+  test('the times of the text are the ones of the practice game and of its clock (what is said is what the screen shows)', () => {
+    const tempi = passi.find((p) => p.id === 'tempi');
+    const stato = statoAlPasso(passi.indexOf(tempi), 'Anna');
+
+    expect(stato.game.settings.drawTurnSeconds).toBe(TURNO_SECONDI);
+    expect(stato.game.settings.drawCooldownSeconds).toBe(ATTESA_SECONDI);
+    expect(stato.game.settings.jollyHoldSeconds).toBe(JOLLY_SECONDI);
+    expect(stato.game.turno.scadenzaIn).toBe(TURNO_SECONDI * 1000);
+    expect(tempi.testo).toContain(durata(TURNO_SECONDI));
+    expect(tempi.testo).toContain(durata(ATTESA_SECONDI));
+    expect(passi.find((p) => p.id === 'jolly').dettagli.join(' ')).toContain(`${JOLLY_SECONDI} secondi`);
+    expect(passi.find((p) => p.id === 'jolly').dettagli.join(' ')).toContain(`${JOLLY_DICHIARAZIONI} volte`);
+  });
+
+  test('the details are short paragraphs, and only some steps have them', () => {
+    const conDettagli = passi.filter((p) => p.dettagli);
+
+    expect(conDettagli.map((p) => p.id)).toEqual(['tempi', 'jolly', 'scegli-carta', 'crediti']);
+    for (const p of conDettagli) {
+      expect(p.dettagli.length).toBeGreaterThanOrEqual(2);
+      p.dettagli.forEach((d) => expect(d.length).toBeLessThanOrEqual(240));
+    }
+  });
+
+  test('the details teach what was missing: the signals, the cards, the rhythms, the whole choice of the Jolly, the end, the exit and the pause', () => {
+    const di = (id) => passi.find((p) => p.id === id).dettagli.join(' ');
+
+    expect(di('tempi')).toMatch(/ultimi 5 secondi/);
+    expect(di('tempi')).toMatch(/cartellino giallo/);
+    expect(di('tempi')).toMatch(/rosso/);
+    expect(di('tempi')).toMatch(/Tranquillo/);
+    expect(di('tempi')).toMatch(/Veloce/);
+    expect(di('jolly')).toMatch(/per tutti/);
+    expect(di('jolly')).toMatch(/sta scegliendo il Jolly/);
+    expect(di('scegli-carta')).toMatch(/Usa Jolly/);
+    expect(di('scegli-carta')).toMatch(/Cambia carta/);
+    expect(di('scegli-carta')).toMatch(/Annulla/);
+    expect(di('scegli-carta')).toMatch(/Combocard Reale/);
+    expect(di('scegli-carta')).toMatch(/già nella cartella/);
+    expect(di('crediti')).toMatch(/Combocard Reale/);
+    expect(di('crediti')).toMatch(/crediti d'ingresso/);
+    expect(di('crediti')).toMatch(/pausa/);
   });
 
   test('a step that lights up more than one part has a numbered point for each, in the order of the parts (the desktop numbers them on the screen)', () => {
@@ -126,7 +178,7 @@ describe('the steps', () => {
   });
 
   test('the steps of the strip and of the ring: the tris is a step away, the card that is missing is the Cinque di Spade, and the strip names it', () => {
-    const s = statoAlPasso(3, 'Anna');
+    const s = statoAlPasso(4, 'Anna');
 
     expect(striscia(s)).toEqual({
       tris: { vicina: true, jolly: true, servono: ['Cinque di Spade'] },
@@ -136,8 +188,8 @@ describe('the steps', () => {
   });
 
   test('the card that was missing comes out: the tris is obtained by itself, with its places lit and the credits up', () => {
-    const prima = statoAlPasso(3, 'Anna');
-    const s = statoAlPasso(4, 'Anna');
+    const prima = statoAlPasso(4, 'Anna');
+    const s = statoAlPasso(5, 'Anna');
 
     expect(s.game.collezioni.tris).toMatchObject({ vinto: true, vincitore: ['tu'] });
     expect(s.currentPlayer.collezioni).toEqual(['tris']);
@@ -148,7 +200,7 @@ describe('the steps', () => {
   });
 
   test('after the tris the strip has only what the Jolly can do: sequenza and napola, nothing a step away, no ring', () => {
-    const s = statoAlPasso(5, 'Anna');
+    const s = statoAlPasso(6, 'Anna');
 
     expect(Object.keys(striscia(s)).sort()).toEqual(['napola', 'sequenza']);
     expect(Object.values(striscia(s)).every((v) => !v.vicina && v.servono.length === 0)).toBe(true);
@@ -157,7 +209,7 @@ describe('the steps', () => {
   });
 
   test('the Jolly mode is on for the sequenza, with cards that can be chosen, and the Fante di Spade is one of them', () => {
-    const s = statoAlPasso(6, 'Anna');
+    const s = statoAlPasso(7, 'Anna');
 
     expect(s.jollyMode).toBe('sequenza');
     const scelte = carteConJolly(s.currentPlayer.cartella, s.currentPlayer.coperte, 'sequenza');
@@ -167,7 +219,7 @@ describe('the steps', () => {
   });
 
   test('the Jolly is used on a card: it becomes a Tre of the same suit, the sequenza is obtained and the Jolly is used', () => {
-    const s = statoAlPasso(7, 'Anna');
+    const s = statoAlPasso(8, 'Anna');
 
     expect(s.jollyMode).toBeNull();
     expect(s.currentPlayer.jollyUsato).toBe(true);
@@ -182,7 +234,7 @@ describe('the steps', () => {
   });
 
   test('the Jolly is the only one: used, it is not offered again', () => {
-    const s = statoAlPasso(8, 'Anna');
+    const s = statoAlPasso(9, 'Anna');
 
     expect(striscia(s)).toEqual({});
     expect(s.currentPlayer.jollyUsato).toBe(true);
@@ -193,9 +245,9 @@ describe('the steps', () => {
     for (let i = 0; i < passi.length; i++) {
       expect(statoAlPasso(i, 'Anna')).toEqual(statoAlPasso(i, 'Anna'));
     }
-    const a = statoAlPasso(5, 'Anna');
-    statoAlPasso(7, 'Anna');
-    expect(statoAlPasso(5, 'Anna')).toEqual(a);
+    const a = statoAlPasso(6, 'Anna');
+    statoAlPasso(8, 'Anna');
+    expect(statoAlPasso(6, 'Anna')).toEqual(a);
   });
 
   test('the name of the player is the real one', () => {

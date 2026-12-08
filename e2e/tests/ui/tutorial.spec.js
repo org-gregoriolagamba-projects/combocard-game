@@ -31,7 +31,7 @@ test.describe('Tutorial @tutorial', () => {
     await signIn(page, player);
 
     await expect(dialog(page)).toBeVisible({ timeout: 15000 });
-    await expect(dialog(page).getByText('Passo 1 di 9')).toBeVisible();
+    await expect(dialog(page).getByText('Passo 1 di 10')).toBeVisible();
     // The screen under the card is the real one: the sheet of 25 cards, the header and the bar of the game
     const schermo = page.locator('[data-schermo-di-prova]');
     await expect(schermo.locator('table td button')).toHaveCount(25);
@@ -43,6 +43,12 @@ test.describe('Tutorial @tutorial', () => {
     await next(page).click();
     await expect(page.getByRole('dialog', { name: 'Esce una carta' })).toBeVisible();
     await expect(schermo.locator('button[aria-label="Cinque di Coppe, coperta"]')).toHaveCount(1);
+    // The time of the turn, with its details (the cards) in the bubble
+    await next(page).click();
+    await expect(page.getByRole('dialog', { name: 'Il tempo del turno' })).toBeVisible();
+    await expect(page.locator('[data-fumetto]').getByText(/cartellino giallo/)).toHaveCount(0);
+    await page.locator('[data-fumetto]').getByRole('button', { name: /Dettagli/ }).click();
+    await expect(page.locator('[data-fumetto]').getByText(/cartellino giallo/)).toBeVisible();
     await next(page).click();
     await next(page).click();
     await expect(page.getByRole('dialog', { name: 'La carta che ti serve' })).toBeVisible();
@@ -54,7 +60,7 @@ test.describe('Tutorial @tutorial', () => {
 
     // The last step ends it
     await next(page).click();
-    await expect(dialog(page).getByText('Passo 9 di 9')).toBeVisible();
+    await expect(dialog(page).getByText('Passo 10 di 10')).toBeVisible();
     await page.getByRole('button', { name: 'Inizia a giocare' }).click();
     await expect(dialog(page)).toBeHidden();
     await expect(page.getByRole('heading', { name: 'Hall' })).toBeVisible();
@@ -71,7 +77,7 @@ test.describe('Tutorial @tutorial', () => {
 
     await signIn(page, player);
     await expect(dialog(page)).toBeVisible({ timeout: 15000 });
-    for (let i = 0; i < 8; i++) await next(page).click();
+    for (let i = 0; i < 9; i++) await next(page).click();
     await page.getByRole('button', { name: 'Inizia a giocare' }).click();
 
     expect(richieste).toEqual([]);
@@ -121,7 +127,7 @@ test.describe('Tutorial @tutorial', () => {
     await expect(dialog(page)).toBeVisible({ timeout: 15000 });
 
     // The step of the ring lights up one card of the sheet
-    for (let i = 0; i < 3; i++) await next(page).click();
+    for (let i = 0; i < 4; i++) await next(page).click();
     await page.waitForTimeout(2500);
     const m = await page.evaluate(() => {
       const f = document.querySelector('[data-fumetto]').getBoundingClientRect();
@@ -142,13 +148,13 @@ test.describe('Tutorial @tutorial', () => {
     await signIn(page, player);
     await expect(dialog(page)).toBeVisible({ timeout: 15000 });
 
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 10; i++) {
       const box = await page.getByRole('button', { name: /^Avanti$|Inizia a giocare/ }).boundingBox();
       expect(box.y).toBeGreaterThanOrEqual(0);
       expect(box.y + box.height).toBeLessThanOrEqual(568);
       expect(box.height).toBeGreaterThanOrEqual(43.5);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-      if (i < 8) await next(page).click();
+      if (i < 9) await next(page).click();
     }
   });
 });
