@@ -7,11 +7,22 @@ import {
   _reset,
 } from '../../services/diagnostica';
 import * as statusService from '../../services/statusService';
+import { riepilogoArrivi } from '../../services/diagnostica';
 import socketService from '../../services/socketService';
 
 vi.mock('../../services/statusService');
+// The version and the date of the build change from a test to the other
+const build = vi.hoisted(() => ({ versione: '', data: '' }));
+vi.mock('../../config/buildInfo', () => ({
+  get APP_VERSION() {
+    return build.versione;
+  },
+  get BUILD_DATE() {
+    return build.data;
+  },
+}));
 vi.mock('../../services/socketService', () => ({
-  default: { getDiagnostica: vi.fn(() => ({ trasporto: 'websocket', stato: 'ok', tentativo: 0, riconnessioni: 0, ultimaDisconnessione: null })) },
+  default: { getDiagnostica: vi.fn(() => ({ trasporto: 'websocket', stato: 'ok', tentativo: 0, riconnessioni: 0, ultimaDisconnessione: null, pausaMassimaPingMs: null })) },
 }));
 
 // The screen paints at the next two frames: here they come when the test says so
@@ -236,5 +247,107 @@ describe('diagnostica: what the browser says about the device', () => {
     Object.defineProperty(document, 'hidden', { value: false, configurable: true });
 
     expect(testoDiagnostica({ rtt: null })).toMatch(/1 evento arrivato con la pagina in secondo piano/);
+  });
+});
+
+describe('diagnostica: the draws arrive in a burst when the connection stalls and then lets go', () => {
+  let adesso;
+  beforeEach(() => {
+    _reset();
+    adesso = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => adesso);
+    conFrame();
+    Object.defineProperty(document, 'hidden', { value: false, configurable: true });
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  test('the cards drawn that arrive less than two seconds after the previous one are counted, and the longest wait', () => {
+    // 8 s apart as usual, then 30 s of nothing, then three at once
+    for (const t of [0, 8_000, 16_000, 46_000, 46_300, 46_700]) {
+      adesso = t;
+      misuraDisegno('cardDrawn');
+    }
+
+    expect(riepilogoArrivi()).toEqual({ estrazioni: 6, quasiInsieme: 2, attesaMassimaMs: 30_000 });
+  });
+
+  test('the other events are not draws: only the cards drawn count', () => {
+    misuraDisegno('cardCovered');
+    misuraDisegno('collezioneVinta');
+
+    expect(riepilogoArrivi()).toEqual({ estrazioni: 0, quasiInsieme: 0, attesaMassimaMs: null });
+  });
+
+  test('the text says it in words', () => {
+    for (const t of [0, 8_000, 38_000, 38_400]) {
+      adesso = t;
+      misuraDisegno('cardDrawn');
+    }
+
+    expect(testoDiagnostica({ rtt: null })).toMatch(/Estrazioni arrivate: 4, di cui 1 a meno di 2 s dalla precedente; attesa più lunga 30 s/);
+  });
+
+  test('with no draw seen it says so; with one it says there is none close together', () => {
+    expect(testoDiagnostica({ rtt: null })).toMatch(/Estrazioni arrivate: nessuna ancora/);
+    misuraDisegno('cardDrawn');
+
+    expect(testoDiagnostica({ rtt: null })).toMatch(/Estrazioni arrivate: 1, nessuna ravvicinata/);
+  });
+
+  test('the wait between pings of the server is in the text, when the socket says it', () => {
+    socketService.getDiagnostica.mockReturnValueOnce({ trasporto: 'websocket', stato: 'ok', tentativo: 0, riconnessioni: 0, ultimaDisconnessione: null, pausaMassimaPingMs: 31_000 });
+
+    expect(testoDiagnostica({ rtt: null })).toMatch(/pausa più lunga tra i controlli del server 31 s \(normale: 10 s\)/);
+  });
+});
+
+describe('diagnostica: the version of the build and what the browser says of memory and processor', () => {
+  afterEach(() => {
+    build.versione = '';
+    build.data = '';
+  });
+  const conProprieta = (nome, valore) => {
+    const prima = Object.getOwnPropertyDescriptor(navigator, nome);
+    Object.defineProperty(navigator, nome, { value: valore, configurable: true });
+    return () => (prima ? Object.defineProperty(navigator, nome, prima) : delete navigator[nome]);
+  };
+
+  test('the version and the date when the build has them, "non disponibile" when it has not', () => {
+    build.versione = '3.9.1';
+    build.data = '2026-12-09';
+    expect(testoDiagnostica({ rtt: null })).toMatch(/Versione: 3.9.1 \(2026-12-09\)/);
+
+    build.versione = '';
+    build.data = '';
+    expect(testoDiagnostica({ rtt: null })).toMatch(/Versione: non disponibile$/m);
+  });
+
+  test('memory alone, processor alone, or neither', () => {
+    let r = [conProprieta('deviceMemory', 4), conProprieta('hardwareConcurrency', 0)];
+    expect(testoDiagnostica({ rtt: null })).toMatch(/Memoria e processore: 4 GB$/m);
+    r.forEach((x) => x());
+
+    r = [conProprieta('deviceMemory', 0), conProprieta('hardwareConcurrency', 8)];
+    expect(testoDiagnostica({ rtt: null })).toMatch(/Memoria e processore: 8 core$/m);
+    r.forEach((x) => x());
+
+    r = [conProprieta('deviceMemory', 0), conProprieta('hardwareConcurrency', 0)];
+    expect(testoDiagnostica({ rtt: null })).toMatch(/Memoria e processore: non disponibile/);
+    r.forEach((x) => x());
+  });
+
+  test('"1 misura" in the singular, "2 misure" in the plural', () => {
+    _reset();
+    vi.spyOn(performance, 'now').mockReturnValue(0);
+    const frame = conFrame();
+    misuraDisegno('cardCovered');
+    frame();
+    frame();
+    expect(testoDiagnostica({ rtt: null })).toMatch(/Disegno della cartella: 1 misura:/);
+    misuraDisegno('cardCovered');
+    frame();
+    frame();
+    expect(testoDiagnostica({ rtt: null })).toMatch(/Disegno della cartella: 2 misure:/);
+    vi.restoreAllMocks();
   });
 });

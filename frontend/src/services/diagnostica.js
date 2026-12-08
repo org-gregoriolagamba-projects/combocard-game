@@ -17,11 +17,16 @@ const MAX_CAMPIONI = 30;
 
 let campioni = [];
 let nascosti = 0;
+// When the cards drawn arrived (ms on the clock of the page): a stall of the connection shows as a wait, then a burst
+let arrivi = [];
+// Cards drawn closer than this to the previous one arrived together after a stall (the usual wait is 8 seconds)
+const QUASI_INSIEME_MS = 2000;
 
 /** For the tests: forget the samples */
 export function _reset() {
   campioni = [];
   nascosti = 0;
+  arrivi = [];
 }
 
 const mediana = (ordinati) => ordinati[Math.floor((ordinati.length - 1) / 2)];
@@ -34,6 +39,9 @@ const percentile95 = (ordinati) => ordinati[Math.ceil(ordinati.length * 0.95) - 
  * @param {string} evento - Name of the event (for whoever reads the samples)
  */
 export function misuraDisegno(evento) {
+  if (evento === "cardDrawn") {
+    arrivi = [...arrivi, performance.now()].slice(-MAX_CAMPIONI);
+  }
   if (document.hidden) {
     nascosti += 1;
     return;
@@ -61,6 +69,20 @@ export function riepilogoDisegno() {
     p95Ms: percentile95(ordinati),
     massimoMs: ordinati.at(-1),
     mentreNascosta: nascosti,
+  };
+}
+
+/**
+ * When the cards drawn arrived: how many, how many came less than two seconds after the previous one (a connection that stalls and
+ * lets go delivers them together), and the longest wait between two
+ * @returns {{estrazioni: number, quasiInsieme: number, attesaMassimaMs: number|null}}
+ */
+export function riepilogoArrivi() {
+  const attese = arrivi.slice(1).map((t, i) => Math.round(t - arrivi[i]));
+  return {
+    estrazioni: arrivi.length,
+    quasiInsieme: attese.filter((a) => a < QUASI_INSIEME_MS).length,
+    attesaMassimaMs: attese.length ? Math.max(...attese) : null,
   };
 }
 
@@ -112,13 +134,25 @@ function rigaDisegno() {
   return `${r.campioni} ${r.campioni === 1 ? "misura" : "misure"}: mediana ${ms(r.medianaMs)}, 95% ${ms(r.p95Ms)}, massima ${ms(r.massimoMs)}${nascosta}`;
 }
 
+function rigaArrivi() {
+  const a = riepilogoArrivi();
+  if (a.estrazioni === 0) {
+    return "nessuna ancora";
+  }
+  if (a.quasiInsieme === 0) {
+    return `${a.estrazioni}, nessuna ravvicinata`;
+  }
+  return `${a.estrazioni}, di cui ${a.quasiInsieme} a meno di 2 s dalla precedente; attesa più lunga ${Math.round(a.attesaMassimaMs / 1000)} s`;
+}
+
 function rigaSocket() {
   const s = socketService.getDiagnostica();
   if (!s) {
     return "non disponibile";
   }
   const ultima = s.ultimaDisconnessione ? `, ultima chiusura: ${s.ultimaDisconnessione}` : "";
-  return `${s.trasporto ?? "non ancora noto"}, stato ${s.stato}, ${s.riconnessioni} ${s.riconnessioni === 1 ? "tentativo" : "tentativi"} di riconnessione${ultima}`;
+  const ping = s.pausaMassimaPingMs === null ? "" : `, pausa più lunga tra i controlli del server ${Math.round(s.pausaMassimaPingMs / 1000)} s (normale: 10 s)`;
+  return `${s.trasporto ?? "non ancora noto"}, stato ${s.stato}, ${s.riconnessioni} ${s.riconnessioni === 1 ? "tentativo" : "tentativi"} di riconnessione${ultima}${ping}`;
 }
 
 function rigaRete() {
@@ -149,6 +183,7 @@ export function testoDiagnostica({ rtt }) {
     `In linea: ${n.onLine === false ? "no" : "sì"}`,
     `Collegamento del gioco: ${rigaSocket()}`,
     `Risposta del server: ${rigaServer(rtt)}`,
+    `Estrazioni arrivate: ${rigaArrivi()}`,
     `Disegno della cartella: ${rigaDisegno()}`,
   ].join("\n");
 }

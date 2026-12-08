@@ -199,7 +199,7 @@ describe('what the socket says for the diagnostics', () => {
   afterEach(() => socketService.disconnect());
 
   test('the transport in use (websocket or polling), the state, how many times it tried again and why it was last closed', () => {
-    expect(socketService.getDiagnostica()).toEqual({ trasporto: 'polling', stato: 'ok', tentativo: 0, riconnessioni: 0, ultimaDisconnessione: null });
+    expect(socketService.getDiagnostica()).toEqual({ trasporto: 'polling', stato: 'ok', tentativo: 0, riconnessioni: 0, ultimaDisconnessione: null, pausaMassimaPingMs: null });
 
     fake.fire('disconnect', 'transport close');
     fake.fireManager('reconnect_attempt', 1);
@@ -207,6 +207,35 @@ describe('what the socket says for the diagnostics', () => {
     fake.socket.io.engine.transport.name = 'websocket';
 
     expect(socketService.getDiagnostica()).toMatchObject({ trasporto: 'websocket', stato: 'riprovo', tentativo: 2, riconnessioni: 2, ultimaDisconnessione: 'transport close' });
+  });
+
+  test('the longest wait between two pings of the server: a connection that stalls shows it (the server pings every 10 s)', () => {
+    vi.useFakeTimers({ now: 0 });
+    fake.fireManager('ping');
+    vi.setSystemTime(10_000);
+    fake.fireManager('ping');
+    vi.setSystemTime(41_000);
+    fake.fireManager('ping');
+    vi.setSystemTime(51_000);
+    fake.fireManager('ping');
+
+    expect(socketService.getDiagnostica().pausaMassimaPingMs).toBe(31_000);
+    vi.useRealTimers();
+  });
+
+  test('a connection that is lost and comes back does not count its time away as a wait of the server', () => {
+    vi.useFakeTimers({ now: 0 });
+    fake.fireManager('ping');
+    vi.setSystemTime(10_000);
+    fake.fireManager('ping');
+    fake.fire('disconnect', 'transport close');
+    vi.setSystemTime(100_000);
+    fake.fireManager('ping');
+    vi.setSystemTime(110_000);
+    fake.fireManager('ping');
+
+    expect(socketService.getDiagnostica().pausaMassimaPingMs).toBe(10_000);
+    vi.useRealTimers();
   });
 
   test('a logout is not a problem: the reason of a disconnection asked by the app is not kept', () => {
