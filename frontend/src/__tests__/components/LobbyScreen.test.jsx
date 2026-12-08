@@ -182,6 +182,17 @@ describe('LobbyScreen', () => {
       await waitFor(() => expect(store.getState().ui.toasts.at(-1).message).toMatch(/invito copiato/i));
     });
 
+    test('if it cannot copy either it says how to do it by hand', async () => {
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockRejectedValue(new Error('no')) }, configurable: true });
+      document.execCommand = vi.fn().mockReturnValue(false);
+      const { store } = renderWithProviders(<LobbyScreen />, { preloadedState: state() });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Condividi' }));
+
+      await waitFor(() => expect(store.getState().ui.toasts.at(-1)).toMatchObject({ type: 'error', message: expect.stringMatching(/non riesco a copiare/i) }));
+      delete document.execCommand;
+    });
+
     test('its button is easy to tap', () => {
       renderWithProviders(<LobbyScreen />, { preloadedState: state() });
 
