@@ -11,6 +11,7 @@ import React from "react";
 import PropTypes from "prop-types";
 import Modal from "./Modal";
 import InstallaApp from "./InstallaApp";
+import Diagnostica from "./Diagnostica";
 import { APP_VERSION, BUILD_DATE, formatBuildDate } from "../../config/buildInfo";
 import { CONTATTI, CREDITI_MAZZO } from "../../config/contatti";
 
@@ -58,6 +59,8 @@ function InfoDialog({ onClose }) {
       </dl>
 
       <InstallaApp />
+
+      <Diagnostica />
 
       <div className="mt-4 border-t border-linea pt-4">
         <h3 className="titolo text-lg text-testo">Le carte</h3>
