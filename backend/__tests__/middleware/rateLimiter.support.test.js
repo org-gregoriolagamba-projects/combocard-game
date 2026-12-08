@@ -6,8 +6,8 @@
  */
 
 import express from 'express';
-import rateLimit from 'express-rate-limit';
-import { supportReportLimiter, emailLimitKey } from '../../src/middleware/rateLimiter.middleware.js';
+import { supportReportLimiter } from '../../src/middleware/rateLimiter.middleware.js';
+import config from '../../src/config/index.js';
 
 const conServer = async (middleware) => {
   const app = express();
@@ -28,26 +28,38 @@ const conServer = async (middleware) => {
 };
 
 describe('supportReportLimiter', () => {
-  test('in the test environment it skips itself, like the other limiters', async () => {
+  const prima = { nodeEnv: config.nodeEnv, rateLimitDisabled: config.rateLimitDisabled };
+  afterEach(() => Object.assign(config, prima));
+
+  const seiInvii = async () => {
     const { invia, chiudi } = await conServer(supportReportLimiter);
-
-    const stati = [];
-    for (let i = 0; i < 6; i++) stati.push(await invia('p1'));
-    await chiudi();
-
-    expect(stati.every((s) => s === 200)).toBe(true);
-  });
-
-  test('as in production: three an hour for each player, the fourth is refused, another player is not affected', async () => {
-    // The same limiter, without the skip of the tests: its settings are the ones of the real one
-    const { invia, chiudi } = await conServer(
-      rateLimit({ windowMs: 60 * 60 * 1000, limit: 3, keyGenerator: emailLimitKey, message: { status: 'error', message: 'Too many reports, please try again later.' } }),
-    );
-
     const stati = [];
     for (let i = 0; i < 4; i++) stati.push(await invia('p1'));
     const altro = await invia('p2');
     await chiudi();
+    return { stati, altro };
+  };
+
+  test('in the test environment it skips itself, like the other limiters', async () => {
+    const { stati } = await seiInvii();
+
+    expect(stati).toEqual([200, 200, 200, 200]);
+  });
+
+  test('in production with the limits switched off (RATE_LIMIT_DISABLED) it does not count', async () => {
+    config.nodeEnv = 'production';
+    config.rateLimitDisabled = true;
+
+    const { stati } = await seiInvii();
+
+    expect(stati).toEqual([200, 200, 200, 200]);
+  });
+
+  test('in production it counts: three an hour for each player, the fourth is refused, another player is not affected', async () => {
+    config.nodeEnv = 'production';
+    config.rateLimitDisabled = false;
+
+    const { stati, altro } = await seiInvii();
 
     expect(stati).toEqual([200, 200, 200, 429]);
     expect(altro).toBe(200);
