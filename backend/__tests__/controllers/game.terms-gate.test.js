@@ -62,7 +62,7 @@ describe('terms gate', () => {
   });
 
   test('after the acceptance the same player can join and buy', async () => {
-    acceptTerms(gameState, bruno.id, '2026-2');
+    acceptTerms(gameState, bruno.id, '2026-3');
 
     const gameId = await annaGame();
 
@@ -71,13 +71,13 @@ describe('terms gate', () => {
   });
 
   test('after the acceptance the same player can create a game', async () => {
-    acceptTerms(gameState, bruno.id, '2026-2');
+    acceptTerms(gameState, bruno.id, '2026-3');
 
     await expect(call(createGame, bruno.id, { body: { requiredCredits: 100 } })).resolves.toBeDefined();
   });
 
   test('who is already in a game is not interrupted: a repeated join gets the answer it always had', async () => {
-    acceptTerms(gameState, bruno.id, '2026-2');
+    acceptTerms(gameState, bruno.id, '2026-3');
     const gameId = await annaGame();
     await call(joinGame, bruno.id, { params: { gameId } });
     bruno.terminiVersione = null;
@@ -90,7 +90,7 @@ describe('terms gate', () => {
   });
 
   test('what a client receives about a game never carries the acceptance of anybody', async () => {
-    acceptTerms(gameState, bruno.id, '2026-2');
+    acceptTerms(gameState, bruno.id, '2026-3');
     const gameId = await annaGame();
     await call(joinGame, bruno.id, { params: { gameId } });
 

@@ -21,6 +21,7 @@ const config = vi.hoisted(() => ({
     conservazioneLog: null,
     conservazioneCloudflare: null,
     conservazioneBackup: null,
+    conservazioneSegnalazioni: null,
     vigenteDal: null,
   },
   contatti: { autore: 'Gregorio La Gamba', email: 'info@esempio.it' },
@@ -50,6 +51,7 @@ const setAll = () => {
   config.legale.conservazioneLog = '7 giorni';
   config.legale.conservazioneCloudflare = 'nessun log conservato';
   config.legale.conservazioneBackup = '1 giorno';
+  config.legale.conservazioneSegnalazioni = '90 giorni';
   config.legale.vigenteDal = '1 dicembre 2026';
 };
 
@@ -59,6 +61,7 @@ beforeEach(() => {
   config.legale.conservazioneLog = null;
   config.legale.conservazioneCloudflare = null;
   config.legale.conservazioneBackup = null;
+  config.legale.conservazioneSegnalazioni = null;
   config.legale.vigenteDal = null;
 });
 
@@ -79,6 +82,19 @@ describe('InformativaScreen', () => {
     ]) {
       expect(screen.getByRole('heading', { name: titolo })).toBeInTheDocument();
     }
+  });
+
+  test('says what the report of a problem carries, on what basis, for how long, and that nothing leaves without the player pressing', () => {
+    setAll();
+    renderWithProviders(<InformativaScreen />, { preloadedState: ui('informativa') });
+
+    const testo = document.body.textContent;
+    expect(testo).toMatch(/segnalazioni/i);
+    expect(testo).toMatch(/«Segnala»/);
+    expect(testo).toMatch(/nome utente, la partita in cui sei, la data e l.ora e i dati\s*tecnici del dispositivo/);
+    expect(testo).toMatch(/Non\s*parte niente se non premi il pulsante/);
+    expect(testo).toMatch(/art\. 6\.1\.f GDPR/);
+    expect(testo).toMatch(/lo teniamo 90 giorni, poi lo cancelliamo/);
   });
 
   test('names the owner, a person', () => {

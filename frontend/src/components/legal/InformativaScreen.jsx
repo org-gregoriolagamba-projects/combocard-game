@@ -116,8 +116,9 @@ function InformativaScreen() {
             messaggio con il codice passa da Resend (vedi «A chi li comunichiamo»), che può tenerlo nei suoi registri per un tempo che non dichiara.
           </li>
           <li>
-            Le <strong>segnalazioni</strong>: il messaggio passa da Resend (vedi «A chi li comunichiamo») e resta nella casella di posta dell&apos;assistenza
-            per il tempo che serve a capire il problema, poi lo cancelliamo.
+            Le <strong>segnalazioni</strong>: il messaggio passa da Resend (vedi «A chi li comunichiamo») e resta nella casella di posta del servizio:
+            lo teniamo <Dato valore={LEGALE.conservazioneSegnalazioni} />, poi lo cancelliamo. Se chiedi di cancellare i tuoi dati, cerchiamo anche lì il tuo
+            nome utente.
           </li>
           <li>
             Quando un account viene eliminato cancelliamo il nome utente, la password e le sessioni, e il tuo nome diventa
