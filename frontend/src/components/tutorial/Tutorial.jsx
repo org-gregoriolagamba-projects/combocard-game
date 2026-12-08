@@ -158,9 +158,11 @@ function Tutorial({ nome, onFine }) {
   }, [buchi, desktop, indice]);
 
   // The key of the step is on "Avanti": a keyboard goes through the lesson with Enter
+  // (the bubble is hidden until it has its place, and a hidden button cannot take the focus: it is asked again when it is placed)
+  const collocato = posizione !== null;
   useEffect(() => {
     avantiRef.current?.focus();
-  }, [indice]);
+  }, [indice, collocato]);
 
   const salta = () => onFine({ completato: false });
   const avanti = () => (ultimo ? onFine({ completato: true }) : setIndice((i) => i + 1));
