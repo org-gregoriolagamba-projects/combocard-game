@@ -2,8 +2,10 @@
  * Tutorial Component
  *
  * A guided lesson on the real screen of the game. It shows GameScreen (the same components the player will find in a game) with a
- * real sheet of 25 cards and a game that is made on the spot, with no server; at every step a card says what to look at, and
- * the part of the screen it talks about is lit while the rest is dimmed. The screen under it is inert: it is looked at, not used.
+ * real sheet of 25 cards and a game that is made on the spot, with no server; at every step a small bubble says what to look at, and
+ * the part of the screen it talks about is lit while the rest is dimmed. The bubble sits beside what it explains, with an arrow
+ * (utils/tutorial.layout.js): under or over it on a phone, beside it on a desktop, where a step that explains more than one thing
+ * numbers them on the screen and in the bubble. The screen under it is inert: it is looked at, not used.
  * The steps change the state of the practice game the way the server would (a card is drawn, a collection is obtained, the Jolly
  * is used), and each step can be reached on its own, so "Indietro" brings the screen back too (utils/tutorial.utils.js).
  *
@@ -19,8 +21,25 @@ import { setPlayer } from "../../store/slices/playerSlice";
 import { setVittoriaRecente, clearVittoriaRecente } from "../../store/slices/uiSlice";
 import { GameScreen } from "../game";
 import { passiDelTutorial, statoAlPasso } from "../../utils/tutorial.utils";
+import { posizionaFumetto } from "../../utils/tutorial.layout";
 
 const MARGINE = 6;
+// The width the bubble would like: a phone gets what the screen gives it, a desktop a narrower one, beside the sheet
+const LARGHEZZA_TELEFONO = 360;
+const LARGHEZZA_DESKTOP = 340;
+const QUERY_DESKTOP = "(min-width: 1024px)";
+
+// The list of the media query, or null where the browser has none to give
+const listaDesktop = () => window.matchMedia?.(QUERY_DESKTOP) ?? null;
+const eDesktop = () => listaDesktop()?.matches === true;
+
+// Which side of the bubble has the arrow: the corner that points to the lit part (two borders of a turned square)
+const FRECCIA = {
+  sopra: { stile: (pos) => ({ left: pos - 8, top: -9 }), bordi: "border-l-2 border-t-2" },
+  sotto: { stile: (pos) => ({ left: pos - 8, bottom: -9 }), bordi: "border-b-2 border-r-2" },
+  sinistra: { stile: (pos) => ({ top: pos - 8, left: -9 }), bordi: "border-b-2 border-l-2" },
+  destra: { stile: (pos) => ({ top: pos - 8, right: -9 }), bordi: "border-r-2 border-t-2" },
+};
 // What a person does on the screen of the lesson stops there (the screen is inert as well: this is a second guard, so that nothing
 // of what its buttons do can reach the server)
 const FERMA = (event) => {
@@ -43,7 +62,8 @@ function Tutorial({ nome, onFine }) {
   const passi = useMemo(() => passiDelTutorial(), []);
   const [indice, setIndice] = useState(0);
   const [buchi, setBuchi] = useState([]);
-  const [inAlto, setInAlto] = useState(false);
+  const [desktop, setDesktop] = useState(eDesktop);
+  const [posizione, setPosizione] = useState(null);
   const idMaschera = useId();
   const idTitolo = useId();
   const idTesto = useId();
@@ -64,6 +84,8 @@ function Tutorial({ nome, onFine }) {
 
   const passo = passi[indice];
   const ultimo = indice === passi.length - 1;
+  // A step that explains more than one thing numbers them on a wide screen (on the lit parts and in the bubble)
+  const numerato = desktop && Array.isArray(passo.punti);
 
   // The page behind does not scroll while the lesson is open
   useEffect(() => {
@@ -72,6 +94,15 @@ function Tutorial({ nome, onFine }) {
     return () => {
       document.body.style.overflow = prima;
     };
+  }, []);
+
+  // A phone turned, or a window made wider: the bubble is placed again
+  useEffect(() => {
+    const lista = listaDesktop();
+    if (!lista) return undefined;
+    const cambia = () => setDesktop(lista.matches);
+    lista.addEventListener("change", cambia);
+    return () => lista.removeEventListener("change", cambia);
   }, []);
 
   // A step changes what the screen shows
@@ -84,14 +115,11 @@ function Tutorial({ nome, onFine }) {
   const misura = useCallback(() => {
     const dentro = schermo.current;
     const trovati = passo.bersagli.map((selettore) => dentro.querySelector(selettore)).filter(Boolean);
-    const rettangoli = trovati.map((el) => el.getBoundingClientRect());
-    setBuchi(
-      rettangoli.map((r) => ({ x: r.left - MARGINE, y: r.top - MARGINE, w: r.width + MARGINE * 2, h: r.height + MARGINE * 2 })),
-    );
-    // The card of the step goes to the side of the screen that has more room beside everything that is lit
-    const sopra = Math.max(0, Math.min(window.innerHeight, ...rettangoli.map((r) => r.top)));
-    const sotto = Math.max(0, window.innerHeight - Math.max(0, ...rettangoli.map((r) => r.bottom)));
-    setInAlto(sopra > sotto);
+    const nuovi = trovati
+      .map((el) => el.getBoundingClientRect())
+      .map((r) => ({ x: r.left - MARGINE, y: r.top - MARGINE, w: r.width + MARGINE * 2, h: r.height + MARGINE * 2 }));
+    // Nothing moved: the bubble does not move either
+    setBuchi((prima) => (JSON.stringify(prima) === JSON.stringify(nuovi) ? prima : nuovi));
   }, [passo]);
 
   useLayoutEffect(() => {
@@ -115,6 +143,20 @@ function Tutorial({ nome, onFine }) {
     };
   }, [passo, misura]);
 
+  // The bubble goes beside what is lit, with the height it has at that moment
+  useLayoutEffect(() => {
+    setPosizione(
+      posizionaFumetto({
+        buchi,
+        vw: window.innerWidth,
+        vh: window.innerHeight,
+        w: desktop ? LARGHEZZA_DESKTOP : LARGHEZZA_TELEFONO,
+        h: scheda.current.offsetHeight,
+        desktop,
+      }),
+    );
+  }, [buchi, desktop, indice]);
+
   // The key of the step is on "Avanti": a keyboard goes through the lesson with Enter
   useEffect(() => {
     avantiRef.current?.focus();
@@ -130,18 +172,20 @@ function Tutorial({ nome, onFine }) {
       return;
     }
     if (event.key !== "Tab") return;
-    // The focus stays on the card of the lesson
+    // The focus stays on the bubble of the lesson
     const attivabili = [...scheda.current.querySelectorAll("button:not(:disabled)")];
-    const primo = attivabili[0];
+    const primoAttivabile = attivabili[0];
     const ultimoAttivabile = attivabili[attivabili.length - 1];
-    if (event.shiftKey && document.activeElement === primo) {
+    if (event.shiftKey && document.activeElement === primoAttivabile) {
       event.preventDefault();
       ultimoAttivabile.focus();
     } else if (!event.shiftKey && document.activeElement === ultimoAttivabile) {
       event.preventDefault();
-      primo.focus();
+      primoAttivabile.focus();
     }
   };
+
+  const freccia = posizione?.freccia ? FRECCIA[posizione.freccia.lato] : null;
 
   return (
     <div
@@ -184,46 +228,76 @@ function Tutorial({ nome, onFine }) {
         ))}
       </svg>
 
-      {/* The card of the step */}
+      {/* The numbers on the lit parts (a wide screen, a step that explains more than one thing): they are the ones of the bubble */}
+      {numerato &&
+        buchi.map((b, i) => (
+          <span
+            key={i}
+            data-pin
+            aria-hidden="true"
+            className="titolo pointer-events-none fixed z-[72] flex h-7 w-7 items-center justify-center rounded-full bg-oro text-sm text-inchiostro-900 shadow-[0_0_0_3px_rgba(7,11,31,0.85)]"
+            style={{ left: Math.max(2, b.x - 6), top: Math.max(2, b.y - 14) }}
+          >
+            {i + 1}
+          </span>
+        ))}
+
+      {/* The bubble of the step: beside what it explains, small */}
       <div
         ref={scheda}
-        className={`fixed inset-x-3 z-[72] mx-auto max-w-md rounded-2xl border-2 border-linea-forte bg-notte-800 px-4 pb-3 pt-1 shadow-2xl ${
-          inAlto ? "top-3" : "bottom-3"
-        }`}
+        data-fumetto
+        data-lato={posizione?.lato}
+        style={{
+          left: posizione?.x ?? 0,
+          top: posizione?.y ?? 0,
+          width: posizione?.w ?? (desktop ? LARGHEZZA_DESKTOP : LARGHEZZA_TELEFONO),
+          maxWidth: "calc(100vw - 24px)",
+          // Placed at the first measure: not seen jumping from a corner
+          visibility: posizione ? "visible" : "hidden",
+        }}
+        className="fixed z-[73] rounded-2xl border-2 border-linea-forte bg-notte-800 px-3.5 pb-2 pt-2.5 shadow-2xl"
       >
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-bold tabular-nums text-testo-2">
+        {freccia && (
+          <i
+            data-freccia={posizione.freccia.lato}
+            aria-hidden="true"
+            className={`absolute block h-4 w-4 rotate-45 border-linea-forte bg-notte-800 ${freccia.bordi}`}
+            style={freccia.stile(posizione.freccia.pos)}
+          />
+        )}
+        <div className="flex items-center gap-2">
+          <p className="text-[11px] font-bold uppercase tracking-wide tabular-nums text-testo-3">
             Passo {indice + 1} di {passi.length}
           </p>
-          {!ultimo && (
-            <button
-              type="button"
-              onClick={salta}
-              className="-mr-2 min-h-[44px] rounded-lg px-3 text-sm font-bold text-testo-2 underline decoration-2 underline-offset-4 hover:text-testo"
-            >
-              Salta il tutorial
-            </button>
-          )}
+          <div className="h-1 flex-1 overflow-hidden rounded-full bg-notte-700" role="presentation" aria-hidden="true">
+            <div className="h-full bg-oro transition-all motion-reduce:transition-none" style={{ width: `${((indice + 1) / passi.length) * 100}%` }} />
+          </div>
         </div>
-        <div
-          className="mt-1 h-1.5 overflow-hidden rounded-full bg-notte-700"
-          role="presentation"
-          aria-hidden="true"
-        >
-          <div className="h-full bg-oro transition-all motion-reduce:transition-none" style={{ width: `${((indice + 1) / passi.length) * 100}%` }} />
-        </div>
-        <h2 id={idTitolo} className="titolo mt-2 text-lg text-testo">
+        <h2 id={idTitolo} className="titolo mt-1.5 text-base leading-tight text-testo">
           {passo.titolo}
         </h2>
-        <p id={idTesto} aria-live="polite" className="mt-1 text-[13px] leading-snug text-testo-2 [text-wrap:pretty]">
-          {passo.testo}
-        </p>
-        <div className="mt-3 flex items-center gap-2">
+        {numerato ? (
+          <ol id={idTesto} aria-live="polite" className="mt-1 space-y-1 text-[13px] leading-snug text-testo-2">
+            {passo.punti.map((punto, i) => (
+              <li key={i} className="flex gap-2">
+                <span aria-hidden="true" className="titolo mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-oro text-[11px] text-inchiostro-900">
+                  {i + 1}
+                </span>
+                <span>{punto}</span>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p id={idTesto} aria-live="polite" className="mt-1 text-[13px] leading-snug text-testo-2 [text-wrap:pretty]">
+            {passo.testo}
+          </p>
+        )}
+        <div className="mt-2 flex items-center gap-2">
           <button
             type="button"
             onClick={() => setIndice((i) => Math.max(0, i - 1))}
             disabled={indice === 0}
-            className="pezzo min-h-[44px] rounded-xl border-2 border-linea-forte bg-notte-700 px-4 text-sm font-bold text-testo hover:bg-notte-600 disabled:cursor-not-allowed disabled:text-testo-3"
+            className="pezzo min-h-[44px] rounded-xl border-2 border-linea-forte bg-notte-700 px-3 text-sm font-bold text-testo hover:bg-notte-600 disabled:cursor-not-allowed disabled:text-testo-3"
           >
             Indietro
           </button>
@@ -231,10 +305,20 @@ function Tutorial({ nome, onFine }) {
             ref={avantiRef}
             type="button"
             onClick={avanti}
-            className="pezzo pezzo-oro min-h-[44px] flex-1 rounded-xl bg-oro px-4 text-sm font-bold text-inchiostro-900 hover:bg-oro-dark"
+            className="pezzo pezzo-oro min-h-[44px] flex-1 rounded-xl bg-oro px-3 text-sm font-bold text-inchiostro-900 hover:bg-oro-dark"
           >
             {ultimo ? "Inizia a giocare" : "Avanti"}
           </button>
+          {!ultimo && (
+            <button
+              type="button"
+              onClick={salta}
+              aria-label="Salta il tutorial"
+              className="min-h-[44px] rounded-lg px-2 text-sm font-bold text-testo-2 underline decoration-2 underline-offset-4 hover:text-testo"
+            >
+              Salta
+            </button>
+          )}
         </div>
       </div>
     </div>

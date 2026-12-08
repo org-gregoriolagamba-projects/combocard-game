@@ -114,6 +114,28 @@ test.describe('Tutorial @tutorial', () => {
     expect(dopo.data.tutorialVistoIl).toMatch(/^\d{4}-/);
   });
 
+  test('on a desktop the bubble is beside the lit part, close to it and not over it', async ({ page, request }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const player = await registerPlayer(request, API_URL, 'Tutor', { tutorialSeen: false });
+    await signIn(page, player);
+    await expect(dialog(page)).toBeVisible({ timeout: 15000 });
+
+    // The step of the ring lights up one card of the sheet
+    for (let i = 0; i < 3; i++) await next(page).click();
+    await page.waitForTimeout(2500);
+    const m = await page.evaluate(() => {
+      const f = document.querySelector('[data-fumetto]').getBoundingClientRect();
+      const buchi = [...document.querySelectorAll('[data-buco]')].map((b) => ({ x: +b.getAttribute('x'), y: +b.getAttribute('y'), w: +b.getAttribute('width'), h: +b.getAttribute('height') }));
+      return { f: { l: f.left, r: f.right, t: f.top, b: f.bottom }, buchi };
+    });
+    const b = m.buchi[0];
+    expect(m.f.l - (b.x + b.w)).toBeLessThanOrEqual(40);
+    for (const q of m.buchi) {
+      const sopra = m.f.l < q.x + q.w && m.f.r > q.x && m.f.t < q.y + q.h && m.f.b > q.y;
+      expect(sopra).toBe(false);
+    }
+  });
+
   test('fits a small phone: no sideways scroll, and the card of the lesson stays inside the screen', async ({ page, request }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     const player = await registerPlayer(request, API_URL, 'Tutor', { tutorialSeen: false });

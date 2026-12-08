@@ -156,7 +156,7 @@ export function passiDelTutorial() {
       id: "cartella",
       titolo: "Questa è la tua cartella",
       testo:
-        "In ogni partita ricevi 25 carte, scritte per riga (il valore, da Asso a Re) e per colonna (il seme). Le carte pallide con il sigillo sono quelle che hai già coperto; i posti tratteggiati sono carte che non hai.",
+        "In ogni partita ricevi 25 carte, in riga il valore (da Asso a Re) e in colonna il seme. Il sigillo copre le carte già uscite; i posti tratteggiati sono carte che non hai.",
       bersagli: ["table"],
       applica: () => {},
     },
@@ -164,15 +164,19 @@ export function passiDelTutorial() {
       id: "carta-uscita",
       titolo: "Esce una carta",
       testo:
-        "Una carta alla volta, a turno tra i giocatori, esce dal mazzo: in alto vedi l'ultima uscita e quante ne restano. Se la carta è sulla tua cartella si copre da sola con un sigillo: non devi fare niente. È uscito il Cinque di Coppe.",
+        "Esce una carta alla volta, a turno tra i giocatori. Se è sulla tua cartella si copre da sola con un sigillo: non devi fare niente. È uscito il Cinque di Coppe.",
       bersagli: ["header", 'button[aria-label="Cinque di Coppe, coperta"]'],
+      punti: [
+        "In alto vedi l'ultima carta uscita e quante ne restano nel mazzo.",
+        "Il Cinque di Coppe è sulla tua cartella: si è coperto da solo con un sigillo.",
+      ],
       applica: (stato) => esceUnaCarta(stato, "Cinque", "Coppe"),
     },
     {
       id: "a-un-passo",
       titolo: "A un passo",
       testo:
-        "Sotto la testata trovi le collezioni a cui ti manca una carta sola: ora il Tris (tre carte con lo stesso valore), che ha due Cinque coperti. Ci sono anche collezioni che solo il Jolly può completare: le vedi tra poco.",
+        "Sotto la testata ci sono le collezioni a cui manca una carta sola: ora il Tris (tre carte con lo stesso valore), con due Cinque coperti. Altre le completa solo il Jolly: le vedi tra poco.",
       bersagli: ['section[aria-label="A un passo"]'],
       applica: () => {},
     },
@@ -188,8 +192,12 @@ export function passiDelTutorial() {
       id: "collezione",
       titolo: "La collezione si ottiene da sola",
       testo:
-        "Ecco il Cinque di Spade: il Tris è completo. Non devi premere niente: le carte ottenute restano accese per qualche secondo e una parte dei crediti in palio passa a te, come si vede in alto.",
+        "Ecco il Cinque di Spade: il Tris è completo. Non devi premere niente: una parte dei crediti in palio passa a te.",
       bersagli: ["table", "header dl"],
+      punti: [
+        "Le carte del Tris restano accese per qualche secondo.",
+        "I crediti in palio e i tuoi: i tuoi sono saliti.",
+      ],
       applica: (stato) => {
         esceUnaCarta(stato, "Cinque", "Spade");
         ottieni(stato, "tris");
@@ -199,7 +207,7 @@ export function passiDelTutorial() {
       id: "jolly",
       titolo: "Il Jolly",
       testo:
-        "Il Jolly è un aiuto che puoi usare una sola volta in tutta la partita. La Sequenza (quattro valori di fila) ha già Asso, Due, Quattro e Cinque, ma ti manca un Tre e sulla tua cartella non ce n'è nessuno: non uscirà mai a completarla. Il Jolly sì: tocca «Jolly» su Sequenza.",
+        "Il Jolly si usa una volta sola in tutta la partita. La Sequenza ha Asso, Due, Quattro e Cinque ma sulla tua cartella non c'è nessun Tre: non uscirà mai a completarla. Il Jolly sì: tocca «Jolly».",
       bersagli: ['[data-testid="a-un-passo-sequenza"]'],
       applica: (stato) => {
         stato.vittoriaRecente = null;
@@ -209,8 +217,12 @@ export function passiDelTutorial() {
       id: "scegli-carta",
       titolo: "Scegli la carta",
       testo:
-        "Le carte che il Jolly può cambiare sono illuminate. Ne tocchi una e prima di confermare ti dice in che carta si trasforma (di solito cambia il numero e resta il seme). Il Jolly non può chiudere la partita.",
-      bersagli: ['[data-testid="barra-azione"]', "table"],
+        "Le carte che il Jolly può cambiare sono illuminate: ne tocchi una e prima di confermare ti dice in che carta si trasforma.",
+      bersagli: ["table", '[data-testid="barra-azione"]'],
+      punti: [
+        "Le carte illuminate sono quelle che il Jolly può cambiare (di solito cambia il numero, il seme resta).",
+        "La barra dice cosa fare e ha «Annulla»: il Jolly non può chiudere la partita.",
+      ],
       applica: (stato) => {
         stato.jollyMode = "sequenza";
       },
@@ -219,15 +231,19 @@ export function passiDelTutorial() {
       id: "con-il-jolly",
       titolo: "Una collezione con il Jolly",
       testo:
-        "Il Fante di Spade è diventato un Tre di Spade e la Sequenza è completa: ottenuta anche questa, con i suoi crediti. Il Jolly è usato e in questa partita non si riusa.",
+        "Il Fante di Spade è diventato un Tre di Spade e la Sequenza è completa, con i suoi crediti. Il Jolly è usato: in questa partita non si riusa.",
       bersagli: ["table", "header dl"],
+      punti: [
+        "Il Tre di Spade, in realtà un Fante: la carta che il Jolly ha cambiato, con il suo segno.",
+        "I crediti sono saliti ancora.",
+      ],
       applica: (stato) => usaIlJolly(stato),
     },
     {
       id: "crediti",
       titolo: "I crediti sono di gioco",
       testo:
-        "Le lenticchie sono i crediti: servono solo a giocare, non hanno valore reale e non si cambiano con denaro. In alto vedi i crediti in palio e i tuoi. La partita finisce quando qualcuno completa la Combocard Reale. Adesso tocca a te: buon divertimento!",
+        "Le lenticchie sono i crediti: servono solo a giocare, non hanno valore reale e non si cambiano con denaro. In alto vedi quelli in palio e i tuoi. La partita finisce con la Combocard Reale. Tocca a te: buon divertimento!",
       bersagli: ["header dl"],
       applica: (stato) => {
         stato.vittoriaRecente = null;

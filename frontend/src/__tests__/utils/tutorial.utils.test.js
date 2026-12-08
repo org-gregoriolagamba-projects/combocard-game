@@ -76,6 +76,29 @@ describe('the steps', () => {
     }
   });
 
+  test('a step that lights up more than one part has a numbered point for each, in the order of the parts (the desktop numbers them on the screen)', () => {
+    const conPiuParti = passi.filter((p) => p.bersagli.length > 1);
+
+    expect(conPiuParti.length).toBeGreaterThanOrEqual(3);
+    for (const p of conPiuParti) {
+      expect(p.punti).toHaveLength(p.bersagli.length);
+      p.punti.forEach((punto) => expect(punto.length).toBeGreaterThan(10));
+    }
+  });
+
+  test('a step with a single part has no numbered points: the numbers are for the ones that explain more than one thing', () => {
+    for (const p of passi.filter((x) => x.bersagli.length === 1)) {
+      expect(p.punti ?? null).toBeNull();
+    }
+  });
+
+  test('the texts are short enough for a small bubble (a phone: about three lines)', () => {
+    for (const p of passi) {
+      expect(p.testo.length).toBeLessThanOrEqual(230);
+      (p.punti ?? []).forEach((punto) => expect(punto.length).toBeLessThanOrEqual(120));
+    }
+  });
+
   test('the ids are different and every step knows what to show', () => {
     expect(new Set(passi.map((p) => p.id)).size).toBe(passi.length);
   });

@@ -1,5 +1,5 @@
 import React from 'react';
-import { screen, fireEvent, within, waitFor } from '@testing-library/react';
+import { screen, fireEvent, within, waitFor, act } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { Tutorial } from '../../components/tutorial';
 import { renderWithProviders } from '../test-utils';
@@ -171,29 +171,30 @@ describe('Tutorial: the practice game on the real screen', () => {
     expect(avanti()).toHaveFocus();
   });
 
-  test('the tab key stays on the card of the lesson: from the last button it goes to the first, and back with Shift', () => {
+  test('the tab key stays on the bubble of the lesson: from the last button it goes to the first, and back with Shift', () => {
     const { avanti } = apri();
     const salta = screen.getByRole('button', { name: 'Salta il tutorial' });
 
-    avanti().focus();
-    fireEvent.keyDown(avanti(), { key: 'Tab' });
-    expect(salta).toHaveFocus();
-
-    fireEvent.keyDown(salta, { key: 'Tab', shiftKey: true });
+    // At the first step "Indietro" is off: the buttons are "Avanti" and "Salta"
+    salta.focus();
+    fireEvent.keyDown(salta, { key: 'Tab' });
     expect(avanti()).toHaveFocus();
+
+    fireEvent.keyDown(avanti(), { key: 'Tab', shiftKey: true });
+    expect(salta).toHaveFocus();
   });
 
-  test('inside the card the tab key goes on as usual, and the other keys do nothing', () => {
+  test('inside the bubble the tab key goes on as usual, and the other keys do nothing', () => {
     const { avanti, onFine } = apri();
     const salta = screen.getByRole('button', { name: 'Salta il tutorial' });
 
-    // Tab on the first button and Shift+Tab on the last are the usual way through the card: nothing is moved by hand
-    salta.focus();
-    fireEvent.keyDown(salta, { key: 'Tab' });
-    expect(document.activeElement).toBe(salta);
+    // Tab on "Avanti" and Shift+Tab on "Salta" are the usual way through the bubble: nothing is moved by hand
     avanti().focus();
-    fireEvent.keyDown(avanti(), { key: 'Tab', shiftKey: true });
+    fireEvent.keyDown(avanti(), { key: 'Tab' });
     expect(avanti()).toHaveFocus();
+    salta.focus();
+    fireEvent.keyDown(salta, { key: 'Tab', shiftKey: true });
+    expect(salta).toHaveFocus();
     fireEvent.keyDown(avanti(), { key: 'a' });
 
     expect(onFine).not.toHaveBeenCalled();
@@ -210,23 +211,127 @@ describe('Tutorial: the practice game on the real screen', () => {
     expect(screen.getByRole('button', { name: 'Inizia a giocare' })).toHaveFocus();
   });
 
-  test('the card of the lesson goes to the side of the screen that has more room beside what is lit', async () => {
+  const conDesktop = (si) => {
+    const originale = window.matchMedia;
+    window.matchMedia = (query) => ({ matches: si, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    return () => {
+      window.matchMedia = originale;
+    };
+  };
+  const conRettangolo = (rettangolo) => {
     const originale = Element.prototype.getBoundingClientRect;
-    // What is lit is low on the screen: the card goes to the top
-    Element.prototype.getBoundingClientRect = () => ({ top: 500, bottom: 700, left: 0, right: 100, width: 100, height: 200, x: 0, y: 500 });
+    Element.prototype.getBoundingClientRect = () => rettangolo;
+    return () => {
+      Element.prototype.getBoundingClientRect = originale;
+    };
+  };
+  const fumetto = () => screen.getByRole('dialog').querySelector('[data-fumetto]');
+  // jsdom has no layout: the bubble gets the height it has on a phone
+  const conAltezza = (altezza) => {
+    const originale = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => altezza });
+    return () => Object.defineProperty(HTMLElement.prototype, 'offsetHeight', originale);
+  };
+
+  test('on a phone the bubble goes under what is lit when it is high on the screen, with the arrow up', async () => {
+    const ripristina = conRettangolo({ top: 100, bottom: 150, left: 40, right: 140, width: 100, height: 50, x: 40, y: 100 });
     try {
       apri();
 
-      await waitFor(() => expect(screen.getByRole('dialog', { name: 'Questa è la tua cartella' }).querySelector('.top-3')).not.toBeNull());
+      await waitFor(() => expect(fumetto()).toHaveAttribute('data-lato', 'sotto'));
+      expect(fumetto().querySelector('[data-freccia="sopra"]')).not.toBeNull();
     } finally {
-      Element.prototype.getBoundingClientRect = originale;
+      ripristina();
     }
   });
 
-  test('where nothing is lit yet the card is at the bottom (the usual place)', () => {
+  test('on a phone the bubble goes over what is lit when it is low on the screen, with the arrow down', async () => {
+    const ripristina = conRettangolo({ top: 700, bottom: 750, left: 40, right: 140, width: 100, height: 50, x: 40, y: 700 });
+    const ripristinaAltezza = conAltezza(150);
+    try {
+      apri();
+
+      await waitFor(() => expect(fumetto()).toHaveAttribute('data-lato', 'sopra'));
+      expect(fumetto().querySelector('[data-freccia="sotto"]')).not.toBeNull();
+    } finally {
+      ripristinaAltezza();
+      ripristina();
+    }
+  });
+
+  test('on a desktop the bubble goes beside what is lit, with the arrow toward it', async () => {
+    const ripristinaMedia = conDesktop(true);
+    const ripristina = conRettangolo({ top: 300, bottom: 350, left: 100, right: 200, width: 100, height: 50, x: 100, y: 300 });
+    try {
+      apri();
+
+      await waitFor(() => expect(fumetto()).toHaveAttribute('data-lato', 'destra'));
+      expect(fumetto().querySelector('[data-freccia="sinistra"]')).not.toBeNull();
+    } finally {
+      ripristina();
+      ripristinaMedia();
+    }
+  });
+
+  test('the bubble is small: the progress, the title, a short text and the three buttons', () => {
     apri();
 
-    expect(screen.getByRole('dialog').querySelector('.bottom-3')).not.toBeNull();
+    const testo = fumetto().querySelector('p[aria-live]');
+    expect(testo.textContent.length).toBeLessThanOrEqual(230);
+    expect(within(fumetto()).getAllByRole('button').map((b) => b.textContent)).toEqual(['Indietro', 'Avanti', 'Salta']);
+  });
+
+  test('on a desktop a step that explains more than one thing numbers them: on the lit parts and in the bubble', async () => {
+    const ripristinaMedia = conDesktop(true);
+    try {
+      const { container, avanti } = apri();
+      vai(avanti, 1);
+
+      await waitFor(() => expect(container.querySelectorAll('[data-pin]')).toHaveLength(2));
+      const punti = within(fumetto()).getAllByRole('listitem');
+      expect(punti).toHaveLength(2);
+      expect(punti[0]).toHaveTextContent(/ultima carta uscita/);
+      expect([...container.querySelectorAll('[data-pin]')].map((p) => p.textContent)).toEqual(['1', '2']);
+    } finally {
+      ripristinaMedia();
+    }
+  });
+
+  test('on a phone the same step has a short text and no numbers on the screen', async () => {
+    const { container, avanti } = apri();
+    vai(avanti, 1);
+
+    await waitFor(() => expect(container.querySelectorAll('[data-buco]')).toHaveLength(2));
+    expect(container.querySelectorAll('[data-pin]')).toHaveLength(0);
+    expect(within(fumetto()).queryAllByRole('listitem')).toHaveLength(0);
+    expect(within(fumetto()).getByText(/Esce una carta alla volta/)).toBeInTheDocument();
+  });
+
+  test('a window made wide places the bubble again: the numbers come on the screen', async () => {
+    let cambia;
+    const lista = {
+      matches: false,
+      media: '',
+      addEventListener: (_evento, fn) => {
+        cambia = fn;
+      },
+      removeEventListener: vi.fn(),
+    };
+    const originale = window.matchMedia;
+    window.matchMedia = () => lista;
+    try {
+      const { container, avanti } = apri();
+      vai(avanti, 1);
+      await waitFor(() => expect(container.querySelectorAll('[data-buco]')).toHaveLength(2));
+      expect(container.querySelectorAll('[data-pin]')).toHaveLength(0);
+
+      lista.matches = true;
+      act(() => cambia());
+
+      expect(container.querySelectorAll('[data-pin]')).toHaveLength(2);
+    } finally {
+      window.matchMedia = originale;
+    }
   });
 
   test('every step lights up its parts of the real screen (one hole of the dark for each)', async () => {
