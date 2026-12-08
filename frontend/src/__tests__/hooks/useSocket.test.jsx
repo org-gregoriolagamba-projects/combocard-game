@@ -123,6 +123,63 @@ describe('the events of the jolly pause', () => {
     expect(store.getState().game.game.jollyInCorso).toBeNull();
   });
 
+  describe('the pause of the creator', () => {
+    const toasts = (store) => store.getState().ui.toasts.map((x) => x.message);
+
+    test('partitaInPausa: everybody sees the game paused, and the others are told who did it', () => {
+      const { store, emit } = arrange('carlo');
+
+      emit('partitaInPausa', { gameId: 'g1', di: 'anna', nome: 'Anna' });
+
+      expect(store.getState().game.game.pausa).toMatchObject({ di: 'anna' });
+      expect(toasts(store)).toContain('Anna ha messo in pausa la partita');
+    });
+
+    test('the creator who paused has the game paused without a notice for himself', () => {
+      const { store, emit } = arrange('anna');
+
+      emit('partitaInPausa', { gameId: 'g1', di: 'anna', nome: 'Anna' });
+
+      expect(store.getState().game.game.pausa).toMatchObject({ di: 'anna' });
+      expect(toasts(store)).toHaveLength(0);
+    });
+
+    test.each([
+      ['creatore', 'La partita riprende'],
+      ['uscito', 'Il creatore è uscito dalla partita: la partita riprende'],
+      ['assente', 'Il creatore non è più collegato: la partita riprende'],
+    ])('partitaRiprende (%s): the pause ends and the others are told why', (motivo, messaggio) => {
+      const { store, emit } = arrange('carlo');
+      emit('partitaInPausa', { gameId: 'g1', di: 'anna', nome: 'Anna' });
+
+      emit('partitaRiprende', { gameId: 'g1', motivo });
+
+      expect(store.getState().game.game.pausa).toBeNull();
+      expect(toasts(store)).toContain(messaggio);
+    });
+
+    test('partitaRiprende that the creator caused is told to him too, since the click is the only sign', () => {
+      const { store, emit } = arrange('anna');
+      emit('partitaInPausa', { gameId: 'g1', di: 'anna', nome: 'Anna' });
+
+      emit('partitaRiprende', { gameId: 'g1', motivo: 'creatore' });
+
+      expect(store.getState().game.game.pausa).toBeNull();
+      expect(toasts(store)).toContain('La partita riprende');
+    });
+
+    test('the handlers are removed when the screen goes away', () => {
+      const { socket, unmount } = arrange();
+
+      unmount();
+
+      for (const nome of ['partitaInPausa', 'partitaRiprende']) {
+        const registrato = socket.on.mock.calls.find(([evento]) => evento === nome)[1];
+        expect(socket.off).toHaveBeenCalledWith(nome, registrato);
+      }
+    });
+  });
+
   test('the handlers are removed when the screen goes away', () => {
     const { socket, unmount } = arrange();
 

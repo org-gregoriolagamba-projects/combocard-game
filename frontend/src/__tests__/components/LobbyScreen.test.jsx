@@ -84,6 +84,59 @@ describe('LobbyScreen', () => {
     expect(screen.queryByText('abc123')).not.toBeInTheDocument();
   });
 
+  describe('a rematch says who is still to come', () => {
+    const rigiocata = (invitati, extra = {}) => {
+      const s = state();
+      s.game.game = { ...s.game.game, invitati, rigiocaDa: 'vecchia', scadenzaInvito: Date.now() + 8 * 60 * 1000 + 30_000, ...extra };
+      return s;
+    };
+
+    test('tells how many invited are not in yet and how long they have', () => {
+      renderWithProviders(<LobbyScreen />, { preloadedState: rigiocata(['p2', 'p3', 'p4']) });
+
+      expect(screen.getByTestId('invitati')).toHaveTextContent('Aspettiamo 3 giocatori invitati');
+      expect(screen.getByTestId('invitati')).toHaveTextContent('9 minuti');
+    });
+
+    test('one invited is "giocatore", not "giocatori"', () => {
+      renderWithProviders(<LobbyScreen />, { preloadedState: rigiocata(['p2']) });
+
+      expect(screen.getByTestId('invitati')).toHaveTextContent('Aspettiamo 1 giocatore invitato');
+    });
+
+    test('one minute left, and one invited: "ha ancora 1 minuto"', () => {
+      renderWithProviders(<LobbyScreen />, { preloadedState: rigiocata(['p2'], { scadenzaInvito: Date.now() + 20_000 }) });
+
+      expect(screen.getByTestId('invitati')).toHaveTextContent('ha ancora 1 minuto per entrare');
+    });
+
+    test('a rematch saved without the end of the invitation says who is missing, with no time', () => {
+      renderWithProviders(<LobbyScreen />, { preloadedState: rigiocata(['p2', 'p3'], { scadenzaInvito: undefined }) });
+
+      expect(screen.getByTestId('invitati')).toHaveTextContent('Aspettiamo 2 giocatori invitati.');
+    });
+
+    test('with everybody in it says so', () => {
+      const s = rigiocata(['p2']);
+      s.game.game.players = [{ id: 'p1', name: 'Anna' }, { id: 'p2', name: 'Bruno' }];
+      renderWithProviders(<LobbyScreen />, { preloadedState: s });
+
+      expect(screen.getByTestId('invitati')).toHaveTextContent('Sono entrati tutti gli invitati');
+    });
+
+    test('when the invitation is over, who did not come is out', () => {
+      renderWithProviders(<LobbyScreen />, { preloadedState: rigiocata(['p2', 'p3'], { scadenzaInvito: Date.now() - 1000 }) });
+
+      expect(screen.getByTestId('invitati')).toHaveTextContent('L\u2019invito è scaduto');
+    });
+
+    test('an ordinary game says nothing about invitations', () => {
+      renderWithProviders(<LobbyScreen />, { preloadedState: state() });
+
+      expect(screen.queryByTestId('invitati')).not.toBeInTheDocument();
+    });
+  });
+
   describe('"Condividi"', () => {
     afterEach(() => {
       delete navigator.share;

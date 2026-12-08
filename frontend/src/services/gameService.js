@@ -102,6 +102,26 @@ export const drawCard = async (gameId) => {
 };
 
 /**
+ * The creator pauses the game
+ * @param {string} gameId - Game ID
+ * @returns {Promise} The pause: { pausa: { da, di } }
+ */
+export const pausaPartita = async (gameId) => {
+  const response = await api.post(`/games/${gameId}/pause`);
+  return response.data;
+};
+
+/**
+ * The creator takes the game up again
+ * @param {string} gameId - Game ID
+ * @returns {Promise} { pausa: null }
+ */
+export const riprendiPartita = async (gameId) => {
+  const response = await api.post(`/games/${gameId}/resume`);
+  return response.data;
+};
+
+/**
  * Use the jolly on a card of the grid
  * @param {string} gameId - Game ID
  * @param {Object} choice - Position of the card and collection to complete

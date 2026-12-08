@@ -67,8 +67,8 @@ echo "Aree: backend=$BACKEND frontend=$FRONTEND e2e=$E2E script-CI=$CI_SCRIPTS (
 
 # 2. Lint e documenti: sempre
 step "Lint"
-npm run lint >/tmp/verifica-lint.log 2>&1 || { tail -20 /tmp/verifica-lint.log; fail "il lint ha errori"; }
-ok "lint senza errori"
+npm run lint >/tmp/verifica-lint.log 2>&1 || { tail -20 /tmp/verifica-lint.log; fail "il lint ha errori o warning (si accettano 0 warning)"; }
+ok "lint senza errori né warning"
 step "Documenti"
 node .claude/skills/controllo-documentazione-release/scripts/check-docs.mjs >/tmp/verifica-docs.log 2>&1 || { tail -15 /tmp/verifica-docs.log; fail "check-docs ha errori"; }
 ok "documenti: $(tail -1 /tmp/verifica-docs.log)"
@@ -78,7 +78,7 @@ step "Test degli script"
 node --test .claude/skills/verifica-prima-della-pr/scripts/copertura-modifiche.test.mjs >/tmp/verifica-script.log 2>&1 || { tail -20 /tmp/verifica-script.log; fail "i test di copertura-modifiche.mjs falliscono"; }
 ok "test degli script della verifica"
 if [ "$CI_SCRIPTS" = 1 ]; then
-  { bash .github/scripts/install-playwright.test.sh && node --test .github/scripts/hotfix-sync.test.cjs; } >/tmp/verifica-ci.log 2>&1 || { tail -15 /tmp/verifica-ci.log; fail "il test degli script di CI fallisce"; }
+  { bash .github/scripts/install-playwright.test.sh && node --test .github/scripts/hotfix-sync.test.cjs .github/scripts/lockfile-glob.test.cjs .github/scripts/versioni-actions.test.cjs .github/scripts/licenza.test.cjs; } >/tmp/verifica-ci.log 2>&1 || { tail -15 /tmp/verifica-ci.log; fail "il test degli script di CI fallisce"; }
   ok "test degli script di CI"
 fi
 

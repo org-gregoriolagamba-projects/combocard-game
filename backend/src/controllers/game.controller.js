@@ -33,7 +33,7 @@ import {
   saveGameSafely,
   deleteGameSafely,
 } from "../services/persistence.service.js";
-import { SEMI_EMOJI, VALORI_NUM, GAME_DEFAULTS, GAME_STATUS } from "../config/constants.js";
+import { SEMI_EMOJI, VALORI_NUM, GAME_STATUS } from "../config/constants.js";
 import { currentSettings, settingsOfGame } from "../services/settings.service.js";
 import {
   cambiaEstrattore,
@@ -48,6 +48,7 @@ import {
   verificaTurno,
 } from "../services/estrazione.service.js";
 import { playerRoom } from "../sockets/index.js";
+import { finePausa, iniziaPausa } from "../services/pausa.service.js";
 import config from "../config/index.js";
 import { RITMO_PREDEFINITO, impostazioniDelRitmo } from "../config/ritmi.js";
 
@@ -468,6 +469,10 @@ export const drawCard = asyncHandler(async (req, res) => {
     throw new AppError("Deck exhausted", 400);
   }
 
+  if (game.pausa) {
+    throw new AppError("The game is paused: wait for the creator to take it up", 409);
+  }
+
   // By turns the player on turn draws; in the classic mode the creator does
   if (usaTurni(game)) {
     verificaTurno(game, req.auth.playerId);
@@ -492,6 +497,58 @@ export const drawCard = asyncHandler(async (req, res) => {
   });
 
   sendSuccess(res, { carta: cartaEstratta });
+});
+
+/**
+ * The creator pauses the game
+ * POST /api/games/:gameId/pause
+ */
+export const pausaPartita = asyncHandler(async (req, res) => {
+  const { gameId } = req.params;
+  const game = req.gameState.games[gameId];
+
+  if (!game) {
+    throw new AppError("Game not found", 404);
+  }
+  if (req.auth.playerId !== game.players[0]?.id) {
+    throw new AppError("Only the game creator can pause the game", 403);
+  }
+  if (game.status !== GAME_STATUS.PLAYING) {
+    throw new AppError("Game not in playing state", 400);
+  }
+  if (game.pausa) {
+    throw new AppError("The game is already paused", 409);
+  }
+  if (activeJollyHold(game, gameId, req.io)) {
+    throw new AppError("A player is choosing the jolly: wait a few seconds", 409);
+  }
+
+  await iniziaPausa(game, gameId, { io: req.io, gameState: req.gameState, getStore: () => req.store });
+
+  sendSuccess(res, { pausa: { da: game.pausa.da, di: game.pausa.di } });
+});
+
+/**
+ * The creator takes the game up again
+ * POST /api/games/:gameId/resume
+ */
+export const riprendiPartita = asyncHandler(async (req, res) => {
+  const { gameId } = req.params;
+  const game = req.gameState.games[gameId];
+
+  if (!game) {
+    throw new AppError("Game not found", 404);
+  }
+  if (req.auth.playerId !== game.players[0]?.id) {
+    throw new AppError("Only the game creator can take the game up", 403);
+  }
+  if (!game.pausa) {
+    throw new AppError("The game is not paused", 409);
+  }
+
+  await finePausa(game, gameId, { io: req.io, gameState: req.gameState, getStore: () => req.store }, "creatore");
+
+  sendSuccess(res, { pausa: null });
 });
 
 /**
@@ -579,6 +636,10 @@ export const startJollyChoice = asyncHandler(async (req, res) => {
 
   if (game.status !== GAME_STATUS.PLAYING) {
     throw new AppError("Game not in playing state", 400);
+  }
+
+  if (game.pausa) {
+    throw new AppError("The game is paused: the jolly waits for the creator to take it up", 409);
   }
 
   if (player.jollyUsato) {
@@ -673,6 +734,10 @@ export const useJolly = asyncHandler(async (req, res) => {
 
   if (game.status !== GAME_STATUS.PLAYING) {
     throw new AppError("Game not in playing state", 400);
+  }
+
+  if (game.pausa) {
+    throw new AppError("The game is paused: the jolly waits for the creator to take it up", 409);
   }
 
   const hold = activeJollyHold(game, gameId, req.io);
@@ -786,6 +851,8 @@ export const leaveGame = asyncHandler(async (req, res) => {
       endJollyHold(game, gameId, req.io);
     }
 
+    // The creator who leaves ends his own pause: the game goes on with who is left (the turn is given back below)
+    const eraCreatore = game.players[0]?.id === playerId;
     const eraDiTurno = game.turno?.playerId === playerId;
     // A finished game is the record of who played it and what they won (the statistics read the collections from
     // it): the player gets out of the game, but not out of its record
@@ -796,6 +863,9 @@ export const leaveGame = asyncHandler(async (req, res) => {
     // The turn does not stay with someone who is no longer in the game
     if (eraDiTurno) {
       cambiaEstrattore(game, gameId, { io: req.io, gameState: req.gameState, getStore: () => req.store });
+    }
+    if (eraCreatore && game.pausa && game.status === GAME_STATUS.PLAYING) {
+      await finePausa(game, gameId, { io: req.io, gameState: req.gameState, getStore: () => req.store }, "uscito");
     }
 
     req.io.to(gameId).emit("playerLeft", { playerId, playerName: player.name });

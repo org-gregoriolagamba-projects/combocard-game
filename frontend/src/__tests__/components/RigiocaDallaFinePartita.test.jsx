@@ -1,4 +1,5 @@
 import React from 'react';
+import PropTypes from 'prop-types';
 import { screen, fireEvent, waitFor, act } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { useSelector } from 'react-redux';
@@ -29,6 +30,7 @@ class Confine extends React.Component {
     return this.state.errore ? <p>SCHERMO NERO: {String(this.state.errore.message)}</p> : this.props.children;
   }
 }
+Confine.propTypes = { children: PropTypes.node };
 
 const NUOVA = {
   id: 'nuova', code: 'AB-123-CD', createdBy: 'bruno', requiredCredits: 100, isPrivate: true, soundsEnabled: true,

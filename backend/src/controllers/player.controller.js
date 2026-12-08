@@ -78,6 +78,28 @@ export const acceptRules = asyncHandler(async (req, res) => {
 });
 
 /**
+ * The player saw the tutorial (finished or skipped): saved the first time, never changed after
+ * POST /api/players/:playerId/tutorial-seen
+ */
+export const tutorialVisto = asyncHandler(async (req, res) => {
+  const player = playerService.getPlayer(req.gameState, req.params.playerId);
+
+  if (!player.tutorialVistoIl) {
+    playerService.markTutorialSeen(req.gameState, player.id);
+
+    try {
+      await req.store.recordTutorialSeen(player.id, player.tutorialVistoIl);
+    } catch (err) {
+      console.error(`❌ Could not save the tutorial seen by player ${player.id}: ${err.message}`);
+      player.tutorialVistoIl = null;
+      throw new AppError(STORAGE_UNAVAILABLE, 503);
+    }
+  }
+
+  sendSuccess(res, { success: true, tutorialVistoIl: player.tutorialVistoIl });
+});
+
+/**
  * Take game credits (play money) for a player
  * POST /api/players/:playerId/take-credits
  */

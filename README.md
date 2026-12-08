@@ -157,6 +157,7 @@ All the routes below require `Authorization: Bearer <access token>`. The acting 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/api/players/:playerId` | Get your own player |
+| POST | `/api/players/:playerId/tutorial-seen` | The player saw the tutorial (finished or skipped): saved the first time only |
 | POST | `/api/players/:playerId/accept-rules` | Confirm that you read the essential of the rules (once; a game does not start until all its players have) |
 | POST | `/api/players/:playerId/accept-terms` | Accept the terms of use, with the version of the texts you saw (creating or joining a game and taking credits need it) |
 | POST | `/api/players/:playerId/take-credits` | Take game credits (play money) for your own player |
@@ -172,6 +173,8 @@ All the routes below require `Authorization: Bearer <access token>`. The acting 
 | POST | `/api/games/:gameId/rematch` | Rigioca: from a finished game, a new game by invitation with the same players and rules (one who stayed until the end; one rematch for each game) |
 | GET | `/api/games/rematch-invites` | The invitations to a rematch that the player has now |
 | POST | `/api/games/:gameId/start` | Start the game (creator only) |
+| POST | `/api/games/:gameId/pause` | The creator pauses the game (no card, no time limit and no Jolly until it is taken up) |
+| POST | `/api/games/:gameId/resume` | The creator takes the game up again |
 | POST | `/api/games/:gameId/draw` | Draw a card (the creator, or the player on turn when the game is played by turns) |
 | POST | `/api/games/:gameId/claim` | Claim a collection |
 | POST | `/api/games/:gameId/jolly/start` | Declare the jolly for a collection: draws are paused for up to 30 seconds while the player chooses the card |
@@ -216,6 +219,7 @@ Under `/api/admin`, for accounts with the admin role only: users (list, edit, ad
 - `playerLeft`: Player left
 - `gameStarted`: Game started, sent to each player with their own view of the game
 - `cardDrawn`: Card was drawn
+- `partitaInPausa` / `partitaRiprende`: The creator paused the game / the game goes on (the creator took it up, left, or was away for five minutes)
 - `turnoEstrazione`: A new turn to draw has started
 - `ammonizione`: A player got a yellow or red card for not drawing in time
 - `cardCovered`: Card was covered on the grid of the player who receives it

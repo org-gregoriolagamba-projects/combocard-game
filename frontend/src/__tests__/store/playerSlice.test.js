@@ -62,6 +62,63 @@ describe('playerSlice', () => {
     });
   });
 
+  describe('the tutorial seen', () => {
+    const player = { id: 'p1', name: 'Anna', credits: 0, currentGameId: null };
+
+    test('a player the server says has not seen it has null; one who saw it has the date; a server that says nothing leaves it unknown', () => {
+      const nuovo = playerReducer(initialState, { type: 'player/login/fulfilled', payload: { player: { ...player, tutorialVistoIl: null } } });
+      const visto = playerReducer(initialState, { type: 'player/login/fulfilled', payload: { player: { ...player, tutorialVistoIl: '2026-12-08T10:00:00.000Z' } } });
+      const ignoto = playerReducer(initialState, { type: 'player/login/fulfilled', payload: { player } });
+
+      expect(nuovo.tutorialVistoIl).toBeNull();
+      expect(visto.tutorialVistoIl).toBe('2026-12-08T10:00:00.000Z');
+      expect(ignoto.tutorialVistoIl).toBeUndefined();
+    });
+
+    test('the date is restored with the session', () => {
+      const state = playerReducer(initialState, { type: 'player/restoreSession/fulfilled', payload: { ...player, tutorialVistoIl: '2026-12-08T10:00:00.000Z' } });
+
+      expect(state.tutorialVistoIl).toBe('2026-12-08T10:00:00.000Z');
+    });
+
+    test('telling the server stores the date', () => {
+      const state = playerReducer({ ...initialState, id: 'p1', tutorialVistoIl: null }, { type: 'player/tutorialVisto/fulfilled', payload: { tutorialVistoIl: '2026-12-08T10:00:00.000Z' } });
+
+      expect(state.tutorialVistoIl).toBe('2026-12-08T10:00:00.000Z');
+    });
+
+    test('a failed telling keeps it unseen, without an error on the screen: it will be offered again at the next access', () => {
+      const state = playerReducer({ ...initialState, id: 'p1', tutorialVistoIl: null }, { type: 'player/tutorialVisto/rejected', payload: 'Impossibile contattare il server' });
+
+      expect(state.tutorialVistoIl).toBeNull();
+      expect(state.error).toBeNull();
+    });
+
+    test('the thunk calls the service with the player and gives its answer', async () => {
+      const { segnaTutorialVisto } = await import('../../store/slices/playerSlice');
+      const playerService = await import('../../services/playerService');
+      vi.spyOn(playerService, 'tutorialVisto').mockResolvedValue({ success: true, tutorialVistoIl: '2026-12-08T10:00:00.000Z' });
+      const dispatch = vi.fn();
+
+      const azione = await segnaTutorialVisto('p1')(dispatch, () => ({}), undefined);
+
+      expect(playerService.tutorialVisto).toHaveBeenCalledWith('p1');
+      expect(azione.payload).toEqual({ success: true, tutorialVistoIl: '2026-12-08T10:00:00.000Z' });
+      vi.restoreAllMocks();
+    });
+
+    test('the thunk rejects with the message when the server cannot be reached', async () => {
+      const { segnaTutorialVisto } = await import('../../store/slices/playerSlice');
+      const playerService = await import('../../services/playerService');
+      vi.spyOn(playerService, 'tutorialVisto').mockRejectedValue(new Error('Impossibile contattare il server'));
+
+      const azione = await segnaTutorialVisto('p1')(vi.fn(), () => ({}), undefined);
+
+      expect(azione.payload).toBe('Impossibile contattare il server');
+      vi.restoreAllMocks();
+    });
+  });
+
   describe('acceptance of the terms', () => {
     test('a login of a player who has not accepted says so', () => {
       const state = playerReducer(initialState, {

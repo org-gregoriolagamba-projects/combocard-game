@@ -135,6 +135,35 @@ describe('createPostgresStore', () => {
     expect(players.p2.regoleAccettateIl).toBeNull();
   });
 
+  test('recordTutorialSeen saves the date on which the player saw the tutorial', async () => {
+    const pool = createFakePool();
+
+    await createPostgresStore(pool).recordTutorialSeen('p1', '2026-12-08T10:00:00.000Z');
+
+    expect(pool.query).toHaveBeenCalledWith(expect.stringContaining('tutorial_seen_at = $2'), ['p1', '2026-12-08T10:00:00.000Z']);
+  });
+
+  test('loadState brings back who has seen the tutorial, and who has not (null: the players of before)', async () => {
+    const pool = createFakePool();
+    pool.query = jest.fn(async (sql) => ({
+      rows: sql.includes('FROM players')
+        ? [
+            { id: 'p1', name: 'Anna', credits: '10', created_at: new Date('2026-01-01'), tutorial_seen_at: new Date('2026-12-08T10:00:00.000Z') },
+            { id: 'p2', name: 'Bruno', credits: '0', created_at: new Date('2026-01-01'), tutorial_seen_at: null },
+          ]
+        : [],
+    }));
+
+    const { players } = await createPostgresStore(pool).loadState();
+
+    expect(players.p1.tutorialVistoIl).toBe('2026-12-08T10:00:00.000Z');
+    expect(players.p2.tutorialVistoIl).toBeNull();
+  });
+
+  test('the memory store ignores recordTutorialSeen, like recordRulesAccepted', async () => {
+    await expect(createMemoryStore().recordTutorialSeen('p1', '2026-12-08T10:00:00.000Z')).resolves.toBeUndefined();
+  });
+
   test('recordTermsAccepted saves the date and the version of the acceptance with the player', async () => {
     const pool = createFakePool();
 

@@ -27,6 +27,13 @@ router.get("/:playerId", requireAuth, requireSelf, playerController.getPlayer);
 router.post("/:playerId/accept-rules", requireAuth, requireSelf, playerController.acceptRules);
 
 /**
+ * @route   POST /api/players/:playerId/tutorial-seen
+ * @desc    The player saw the tutorial (finished or skipped): saved once
+ * @access  Authenticated, self only
+ */
+router.post("/:playerId/tutorial-seen", requireAuth, requireSelf, playerController.tutorialVisto);
+
+/**
  * @route   POST /api/players/:playerId/accept-terms
  * @desc    Accept the terms of use, with the version of the texts the player saw
  * @access  Authenticated, self only

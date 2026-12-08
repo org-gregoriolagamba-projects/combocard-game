@@ -373,11 +373,121 @@ describe('HallScreen', () => {
       expect(screen.getByRole('button', { name: 'Unisciti' })).toBeDisabled();
     });
 
+    describe('a list that is not refreshed says so', () => {
+      const conElenco = (secondiFa) => ({
+        ...state(),
+        game: { ...state().game, lobbies: [], lobbyAggiornataIl: Date.now() - secondiFa * 1000 },
+      });
+
+      test('a list refreshed a moment ago says nothing', () => {
+        renderWithProviders(<HallScreen />, { preloadedState: conElenco(2) });
+
+        expect(screen.queryByTestId('elenco-vecchio')).not.toBeInTheDocument();
+      });
+
+      test('a list that has not been refreshed for a while says how long, and that the connection may be slow', () => {
+        renderWithProviders(<HallScreen />, { preloadedState: conElenco(25) });
+
+        const nota = screen.getByTestId('elenco-vecchio');
+        expect(nota).toHaveTextContent('Elenco non aggiornato da 25 secondi');
+        expect(nota).toHaveAttribute('role', 'status');
+      });
+
+      test('one minute is "1 minuto"', () => {
+        renderWithProviders(<HallScreen />, { preloadedState: conElenco(70) });
+
+        expect(screen.getByTestId('elenco-vecchio')).toHaveTextContent('Elenco non aggiornato da 1 minuto:');
+      });
+
+      test('over a minute it says it in minutes', () => {
+        renderWithProviders(<HallScreen />, { preloadedState: conElenco(130) });
+
+        expect(screen.getByTestId('elenco-vecchio')).toHaveTextContent('Elenco non aggiornato da 2 minuti');
+      });
+    });
+
+    describe('the tutorial', () => {
+      const conTutorial = (tutorialVistoIl) => ({ ...state(), player: { id: 'p1', name: 'Anna', credits: 100, tutorialVistoIl } });
+      const dialogo = () => screen.queryByRole('dialog', { name: 'Questa è la tua cartella' });
+
+      beforeEach(() => {
+        playerService.tutorialVisto.mockResolvedValue({ success: true, tutorialVistoIl: '2026-12-08T10:00:00.000Z' });
+      });
+
+      test('a player the server says has not seen it finds it at the first access in the hall, with their own name', () => {
+        renderWithProviders(<HallScreen />, { preloadedState: conTutorial(null) });
+
+        expect(dialogo()).toBeInTheDocument();
+        expect(screen.getAllByText(/Anna/).length).toBeGreaterThan(0);
+      });
+
+      test.each([
+        ['one who saw it', '2026-12-01T10:00:00.000Z'],
+        ['a server that does not say (an old one)', undefined],
+      ])('%s does not get it by itself', (_, valore) => {
+        renderWithProviders(<HallScreen />, { preloadedState: conTutorial(valore) });
+
+        expect(dialogo()).not.toBeInTheDocument();
+      });
+
+      test('skipping it tells the server once, closes it, and it does not come back in this visit', async () => {
+        const { rerender } = renderWithProviders(<HallScreen />, { preloadedState: conTutorial(null) });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Salta il tutorial' }));
+
+        expect(dialogo()).not.toBeInTheDocument();
+        await waitFor(() => expect(playerService.tutorialVisto).toHaveBeenCalledWith('p1'));
+        expect(playerService.tutorialVisto).toHaveBeenCalledTimes(1);
+        rerender(<HallScreen />);
+        expect(dialogo()).not.toBeInTheDocument();
+      });
+
+      test('finishing it ("Inizia a giocare") tells the server too', { timeout: 30000 }, async () => {
+        renderWithProviders(<HallScreen />, { preloadedState: conTutorial(null) });
+
+        for (let i = 0; i < 9; i++) fireEvent.click(screen.getByRole('button', { name: /^Avanti$/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Inizia a giocare' }));
+
+        await waitFor(() => expect(playerService.tutorialVisto).toHaveBeenCalledWith('p1'));
+        expect(screen.queryByRole('dialog', { name: /crediti sono di gioco/ })).not.toBeInTheDocument();
+      });
+
+      test('if the server cannot be told it is not shown again in this visit, and nothing is said to the player', async () => {
+        playerService.tutorialVisto.mockRejectedValue(new Error('Impossibile contattare il server'));
+        const { store } = renderWithProviders(<HallScreen />, { preloadedState: conTutorial(null) });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Salta il tutorial' }));
+
+        await waitFor(() => expect(playerService.tutorialVisto).toHaveBeenCalled());
+        expect(dialogo()).not.toBeInTheDocument();
+        expect(store.getState().ui.toasts).toHaveLength(0);
+        expect(store.getState().player.tutorialVistoIl).toBeNull();
+      });
+
+      test('there is a button to see it again when one wants, also after seeing it; closing it then tells nothing to the server', () => {
+        renderWithProviders(<HallScreen />, { preloadedState: conTutorial('2026-12-01T10:00:00.000Z') });
+        expect(dialogo()).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: /Tutorial/ }));
+        expect(dialogo()).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Salta il tutorial' }));
+
+        expect(dialogo()).not.toBeInTheDocument();
+        expect(playerService.tutorialVisto).not.toHaveBeenCalled();
+      });
+    });
+
     describe('the pieces of the Hall', () => {
       test('the credits are a pile of lentils as high as the amount (100 credits: two)', () => {
         const { container } = renderWithProviders(<HallScreen />, { preloadedState: state(100) });
 
         expect(container.querySelector('[data-livelli]')).toHaveAttribute('data-livelli', '2');
+      });
+
+      test('the button "Prendi crediti" has the same lentil as the rest of the game, not an old symbol', () => {
+        renderWithProviders(<HallScreen />, { preloadedState: state() });
+
+        expect(screen.getByRole('button', { name: /Prendi crediti/ }).querySelector('[data-lenticchia]')).not.toBeNull();
       });
 
       test('the buttons that were flat are pieces now: "Prendi crediti" and "Unisciti a Partita Privata"', () => {

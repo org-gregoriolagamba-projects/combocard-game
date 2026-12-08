@@ -7,7 +7,7 @@
  */
 
 import { test, expect } from '@playwright/test';
-import { PASSWORD, acceptTermsOnForm, latestCode, uniqueUsername } from '../helpers/auth.js';
+import { PASSWORD, acceptTermsOnForm, latestCode, saltaIlTutorial, uniqueUsername } from '../helpers/auth.js';
 
 const API_URL = process.env.E2E_API_URL || 'http://localhost:3001';
 
@@ -25,6 +25,7 @@ async function signUp(page) {
   await page.getByLabel(/Ho letto l'essenziale delle regole/).check();
   await page.getByRole('button', { name: 'Confermo e continuo' }).click();
   await expect(page.getByRole('heading', { name: /hall/i })).toBeVisible({ timeout: 10000 });
+  await saltaIlTutorial(page);
   return email;
 }
 

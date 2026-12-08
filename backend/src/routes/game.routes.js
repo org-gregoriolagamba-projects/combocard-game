@@ -86,6 +86,20 @@ router.post("/:gameId/start", gameController.startGame);
 router.post("/:gameId/draw", gameController.drawCard);
 
 /**
+ * @route   POST /api/games/:gameId/pause
+ * @desc    The creator pauses the game
+ * @access  Authenticated (the creator)
+ */
+router.post("/:gameId/pause", gameController.pausaPartita);
+
+/**
+ * @route   POST /api/games/:gameId/resume
+ * @desc    The creator takes the game up again
+ * @access  Authenticated (the creator)
+ */
+router.post("/:gameId/resume", gameController.riprendiPartita);
+
+/**
  * @route   POST /api/games/:gameId/claim
  * @desc    Claim a collection
  * @access  Authenticated

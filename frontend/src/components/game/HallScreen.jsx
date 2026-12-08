@@ -6,8 +6,8 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { DoorOpen, History, Plus, ShieldCheck } from "lucide-react";
-import { takeCredits, logout } from "../../store/slices/playerSlice";
+import { DoorOpen, GraduationCap, History, Plus, ShieldCheck } from "lucide-react";
+import { takeCredits, logout, segnaTutorialVisto } from "../../store/slices/playerSlice";
 import { fetchLobby, createGame, joinGame, joinGameByCode } from "../../store/slices/gameSlice";
 import { fetchInviti } from "../../store/slices/rigiocaSlice";
 import { fetchSettings } from "../../store/slices/settingsSlice";
@@ -15,13 +15,14 @@ import { setScreen, addToast } from "../../store/slices/uiSlice";
 import { useEntraInPartita } from "../../hooks/useEntraInPartita";
 import { NOMI_RITMO, descrizioneRitmo } from "../../utils/ritmo.utils";
 import { Modal, Button, Input, Footer, Disclosure } from "../common";
-import Credito from "./Credito";
 import PilaCrediti from "./PilaCrediti";
 import DeleteAccountDialog from "./DeleteAccountDialog";
 import EmailBanner from "./EmailBanner";
 import InvitiRigioca from "./InvitiRigioca";
 import VerificaEmailDialog from "./VerificaEmailDialog";
 import RegoleLink from "./RegoleLink";
+import { Tutorial } from "../tutorial";
+import { daMostrare } from "../../utils/tutorial.utils";
 import CambiaEmailDialog from "./CambiaEmailDialog";
 import { cancellaCodiceInvito, formattaCodice, leggiCodiceInvito } from "../../utils/codicePartita";
 
@@ -32,10 +33,20 @@ const numero = (testo) => (/^\d+$/.test(testo) ? parseInt(testo, 10) : NaN);
 const creditiIniziali = (settings, limits, playerCredits) =>
   String(Math.max(limits.requiredCredits.min, Math.min(settings.requiredCredits, playerCredits)));
 
+// After how many seconds without a refresh the list of the games says it is old (it is refreshed every three)
+const SECONDI_ELENCO_VECCHIO = 10;
+
 function HallScreen() {
   const dispatch = useDispatch();
   const { id: playerId, name: playerName, credits: playerCredits, role } = useSelector((state) => state.player);
-  const { lobbies } = useSelector((state) => state.game);
+  const { lobbies, lobbyAggiornataIl } = useSelector((state) => state.game);
+  // A clock for the age of the list: a list that is no longer refreshed does not change the state, so nothing else would redraw it
+  const [ora, setOra] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setOra(Date.now()), 2000);
+    return () => clearInterval(timer);
+  }, []);
+  const secondiVecchio = lobbyAggiornataIl ? Math.floor((ora - lobbyAggiornataIl) / 1000) : 0;
   // The limits of a game are the ones of the server: nothing is invented while they are not there
   const { values: settings, limits, ritmi, status: settingsStatus, error: settingsError } = useSelector((state) => state.settings);
   
@@ -71,6 +82,24 @@ function HallScreen() {
   const [privateError, setPrivateError] = useState(null);
   const [showDelete, setShowDelete] = useState(false);
   const [confermaEsci, setConfermaEsci] = useState(false);
+  // The tutorial: by itself at the first access of a player who never saw it (the server says so, also for the ones registered
+  // before it existed), once in a visit; and when the player asks for it, without changing what the server remembers
+  const tutorialVistoIl = useSelector((state) => state.player.tutorialVistoIl);
+  const [tutorial, setTutorial] = useState(null);
+  const tutorialProposto = useRef(false);
+  useEffect(() => {
+    if (!tutorialProposto.current && daMostrare(tutorialVistoIl)) {
+      tutorialProposto.current = true;
+      setTutorial("automatico");
+    }
+  }, [tutorialVistoIl]);
+  const chiudiTutorial = () => {
+    // Seen, finished or skipped: the server remembers it (a failure is silent, and it will be offered again at the next access)
+    if (tutorial === "automatico") {
+      dispatch(segnaTutorialVisto(playerId));
+    }
+    setTutorial(null);
+  };
   // The dialog of the e-mail that is open: 'verify', 'change' or none
   const [emailDialog, setEmailDialog] = useState(null);
   const hasEmail = useSelector((state) => Boolean(state.player.email));
@@ -277,7 +306,8 @@ function HallScreen() {
                 onClick={handleApriCassa}
                 className="flex min-h-[44px] max-w-full items-center gap-2 rounded-xl pezzo border-2 border-linea-forte bg-notte-700 px-5 py-3 max-[259px]:px-3 font-bold text-testo transition hover:bg-notte-600"
               >
-                <Credito className="h-6 w-6" />
+                {/* One lentil: the button is about taking credits, not about an amount */}
+                <PilaCrediti crediti={1} className="h-6 w-6" />
                 Prendi crediti
               </button>
             </div>
@@ -312,6 +342,14 @@ function HallScreen() {
               Storico e statistiche
             </button>
             <RegoleLink />
+            <button
+              type="button"
+              onClick={() => setTutorial("richiesta")}
+              className="flex min-h-[44px] max-w-full items-center gap-2 rounded-lg px-3 text-sm font-bold text-testo underline decoration-2 underline-offset-4 hover:text-oro"
+            >
+              <GraduationCap size={18} aria-hidden="true" />
+              Tutorial
+            </button>
             {/* Only an admin sees the way in: the server refuses everybody else anyway */}
             {role === "admin" ? (
               <button
@@ -349,6 +387,16 @@ function HallScreen() {
         {/* Games waiting for players */}
         <section className="superficie p-4 sm:p-6">
           <h2 className="titolo mb-3 text-xl text-testo sm:text-2xl">Partite in attesa</h2>
+          {/* The list is refreshed every three seconds: if it is not, it may not be true any more */}
+          {secondiVecchio >= SECONDI_ELENCO_VECCHIO && (
+            <p role="status" data-testid="elenco-vecchio" className="mb-3 text-sm font-bold text-testo-2 [text-wrap:pretty]">
+              Elenco non aggiornato da{" "}
+              {secondiVecchio < 60
+                ? `${secondiVecchio} secondi`
+                : `${Math.floor(secondiVecchio / 60)} ${Math.floor(secondiVecchio / 60) === 1 ? "minuto" : "minuti"}`}
+              : la connessione potrebbe essere lenta.
+            </p>
+          )}
 
           {lobbies.length === 0 ? (
             <p className="py-6 text-center text-testo-2 [text-wrap:pretty]">
@@ -600,6 +648,8 @@ function HallScreen() {
           </Button>
         </div>
       </Modal>
+
+      {tutorial && <Tutorial nome={playerName} onFine={chiudiTutorial} />}
 
       {showDelete && <DeleteAccountDialog onClose={() => setShowDelete(false)} />}
 

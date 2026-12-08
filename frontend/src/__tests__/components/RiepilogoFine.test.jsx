@@ -20,6 +20,12 @@ describe('RiepilogoFine: what the player got, at the end of a game', () => {
     expect(riepilogo).toHaveTextContent('Ora hai 450 crediti.');
   });
 
+  test('the credits the player has now come with their pile of lentils', () => {
+    const { container } = render(base([giocatore('bruno', { gettoni: 450 }), giocatore('anna')]));
+
+    expect(container.querySelector('[data-livelli]')).toHaveAttribute('data-livelli', '3');
+  });
+
   test('never says the credits "obtained": the credits of the game are the balance, not the prizes (the 470 of the critique)', () => {
     render(base([giocatore('bruno', { gettoni: 470 }), giocatore('anna')]));
 

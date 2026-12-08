@@ -94,6 +94,24 @@ export const drawCard = createAsyncThunk(
   }
 );
 
+// The creator pauses the game and takes it up again: the server answers with the pause (or null), and the event of the room
+// says the same to the others
+export const pausaPartita = createAsyncThunk("game/pausa", async ({ gameId }, { rejectWithValue }) => {
+  try {
+    return await gameService.pausaPartita(gameId);
+  } catch (error) {
+    return rejectWithValue(error.message);
+  }
+});
+
+export const riprendiPartita = createAsyncThunk("game/riprendi", async ({ gameId }, { rejectWithValue }) => {
+  try {
+    return await gameService.riprendiPartita(gameId);
+  } catch (error) {
+    return rejectWithValue(error.message);
+  }
+});
+
 export const playJolly = createAsyncThunk(
   "game/useJolly",
   async ({ gameId, row, col, tipo }, { rejectWithValue }) => {
@@ -155,6 +173,8 @@ const initialState = {
   
   // Lobby
   lobbies: [],
+  // When the list of the hall was last refreshed: a refresh that fails leaves it, so the screen can say the list is old
+  lobbyAggiornataIl: null,
   
   // Loading/Error
   isLoading: false,
@@ -216,6 +236,12 @@ const gameSlice = createSlice({
         state.game.jollyInCorso = null;
       }
     },
+    // The pause of the creator ({ da, di }), or null when the game goes on
+    setPausa: (state, action) => {
+      if (state.game) {
+        state.game.pausa = action.payload;
+      }
+    },
     setDrawCooldown: (state, action) => {
       state.drawCooldown = action.payload;
     },
@@ -266,10 +292,22 @@ const gameSlice = createSlice({
       .addCase(fetchLobby.fulfilled, (state, action) => {
         state.isLoading = false;
         state.lobbies = action.payload;
+        state.lobbyAggiornataIl = Date.now();
       })
       .addCase(fetchLobby.rejected, (state, action) => {
         state.isLoading = false;
         state.error = action.payload;
+      })
+      // The pause of the creator
+      .addCase(pausaPartita.fulfilled, (state, action) => {
+        if (state.game) {
+          state.game.pausa = action.payload?.pausa ?? null;
+        }
+      })
+      .addCase(riprendiPartita.fulfilled, (state) => {
+        if (state.game) {
+          state.game.pausa = null;
+        }
       })
       // Create game
       .addCase(createGame.pending, (state) => {
@@ -361,6 +399,7 @@ export const {
   setJollyMode,
   setJollyInCorso,
   clearJollyInCorso,
+  setPausa,
   setDrawCooldown,
   decrementDrawCooldown,
   updatePlayerCards,

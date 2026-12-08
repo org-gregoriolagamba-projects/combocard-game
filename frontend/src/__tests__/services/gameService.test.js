@@ -1,5 +1,5 @@
 import api from '../../services/api';
-import { createGame, rematchGame, getRematchInvites } from '../../services/gameService';
+import { createGame, rematchGame, getRematchInvites, pausaPartita, riprendiPartita } from '../../services/gameService';
 
 vi.mock('../../services/api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
 
@@ -44,5 +44,27 @@ describe('gameService: Rigioca', () => {
 
     expect(api.get).toHaveBeenCalledWith('/games/rematch-invites');
     expect(result).toEqual([{ gameId: 'nuova', creatore: 'Anna', scadenzaIn: 600000 }]);
+  });
+});
+
+describe('gameService: the pause of the creator', () => {
+  beforeEach(() => api.post.mockReset());
+
+  test('pausaPartita asks the server to pause and gives back the pause', async () => {
+    api.post.mockResolvedValue({ data: { pausa: { da: 1, di: 'anna' } } });
+
+    const risposta = await pausaPartita('g1');
+
+    expect(api.post).toHaveBeenCalledWith('/games/g1/pause');
+    expect(risposta).toEqual({ pausa: { da: 1, di: 'anna' } });
+  });
+
+  test('riprendiPartita asks the server to take the game up', async () => {
+    api.post.mockResolvedValue({ data: { pausa: null } });
+
+    const risposta = await riprendiPartita('g1');
+
+    expect(api.post).toHaveBeenCalledWith('/games/g1/resume');
+    expect(risposta).toEqual({ pausa: null });
   });
 });
