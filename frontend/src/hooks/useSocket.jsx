@@ -26,7 +26,7 @@ import { setAccessToken } from "../services/api";
 import { fetchStatus, setAnnouncement, setMaintenance } from "../store/slices/noticeSlice";
 import { fetchInviti, invitoRicevuto, invitoScaduto } from "../store/slices/rigiocaSlice";
 import { suona, setPartitaConSuoni } from "../services/soundService";
-import { misuraDisegno } from "../services/diagnostica";
+import { misuraDisegno, controllaRitardo } from "../services/diagnostica";
 import { useRitornoInPrimoPiano } from "./useRitornoInPrimoPiano";
 
 // While a game is in progress it is read again at this pace, in case the socket is dead without saying so
@@ -57,8 +57,10 @@ export function useSocket() {
           dispatch(setCurrentPlayer(currentPlayer));
         }
       }
+      return gameData;
     } catch (error) {
       console.error("Error refreshing game state:", error);
+      return null;
     }
   }, [currentGameId, playerId, dispatch]);
 
@@ -131,13 +133,23 @@ export function useSocket() {
   // sees the cards late, until the socket finds out. While the game is in progress and the page is in front, the game is read again
   // every few seconds, so that what is seen is never more than that old, whatever the socket does.
   const gameStatus = game?.status;
+  const gameRef = useRef(game);
+  useEffect(() => {
+    gameRef.current = game;
+  }, [game]);
   useEffect(() => {
     if (gameStatus !== "playing" || !currentGameId) {
       return undefined;
     }
-    const timer = setInterval(() => {
-      if (!document.hidden) {
-        refreshRef.current();
+    const timer = setInterval(async () => {
+      if (document.hidden) {
+        return;
+      }
+      // The cards the screen knows, before the re-read: if the server has more and no event comes, the events are late (diagnostics)
+      const locali = gameRef.current.carteEstratte?.length ?? 0;
+      const dati = await refreshRef.current();
+      if (dati) {
+        controllaRitardo({ locali, server: (dati.carteEstratte ?? []).length });
       }
     }, RILETTURA_PARTITA_MS);
     return () => clearInterval(timer);

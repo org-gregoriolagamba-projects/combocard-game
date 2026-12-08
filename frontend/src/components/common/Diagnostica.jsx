@@ -8,7 +8,7 @@
 
 import React, { useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { misuraRtt, testoDiagnostica } from "../../services/diagnostica";
+import { raccogliDiagnostica } from "../../services/diagnostica";
 import { copyText } from "../../utils/clipboard.utils";
 
 function Diagnostica() {
@@ -20,7 +20,7 @@ function Diagnostica() {
 
   const misura = async () => {
     setMisurando(true);
-    const testoFinale = testoDiagnostica({ rtt: await misuraRtt() });
+    const testoFinale = await raccogliDiagnostica();
     setTesto(testoFinale);
     setCopiato(await copyText(testoFinale));
     setMisurando(false);
@@ -35,7 +35,7 @@ function Diagnostica() {
         onClick={() => setAperto((corrente) => !corrente)}
         className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg text-left font-bold text-testo"
       >
-        Problemi di collegamento?
+        <span className="min-w-0 [overflow-wrap:anywhere]">Problemi di collegamento?</span>
         <ChevronDown size={20} aria-hidden="true" className={`shrink-0 transition-transform motion-reduce:transition-none ${aperto ? "rotate-180" : ""}`} />
       </button>
       <div id={idPannello} hidden={!aperto} className="space-y-2">

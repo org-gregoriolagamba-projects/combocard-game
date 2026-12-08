@@ -19,6 +19,11 @@ let campioni = [];
 let nascosti = 0;
 // When the cards drawn arrived (ms on the clock of the page): a stall of the connection shows as a wait, then a burst
 let arrivi = [];
+// The delays that the app found by itself: the server had cards that the screen did not, and no event came
+let ritardi = [];
+let totaleRitardi = 0;
+// An event that is only on its way arrives within this: if nothing came by then, it is late
+const ATTESA_EVENTO_MS = 2500;
 // Cards drawn closer than this to the previous one arrived together after a stall (the usual wait is 8 seconds)
 const QUASI_INSIEME_MS = 2000;
 
@@ -27,6 +32,8 @@ export function _reset() {
   campioni = [];
   nascosti = 0;
   arrivi = [];
+  ritardi = [];
+  totaleRitardi = 0;
 }
 
 const mediana = (ordinati) => ordinati[Math.floor((ordinati.length - 1) / 2)];
@@ -84,6 +91,36 @@ export function riepilogoArrivi() {
     quasiInsieme: attese.filter((a) => a < QUASI_INSIEME_MS).length,
     attesaMassimaMs: attese.length ? Math.max(...attese) : null,
   };
+}
+
+/**
+ * The game was read again: if the server has more cards drawn than the screen knew, the events are late, unless they were only on
+ * their way: it waits a moment, and if a card drawn arrives meanwhile there is no delay. Otherwise the delay is counted (the text of
+ * the diagnostics says how many were found and with how many cards missing the last time).
+ * @param {{locali: number, server: number}} carte - The cards drawn that the screen knew, and that the server says
+ * @returns {Promise<boolean>} True if a delay was found
+ */
+export async function controllaRitardo({ locali, server }) {
+  if (server <= locali) {
+    return false;
+  }
+  const inizio = performance.now();
+  await new Promise((resolve) => setTimeout(resolve, ATTESA_EVENTO_MS));
+  if (arrivi.some((t) => t >= inizio)) {
+    return false;
+  }
+  const mancanti = server - locali;
+  totaleRitardi += 1;
+  ritardi = [...ritardi, { mancanti }].slice(-MAX_CAMPIONI);
+  return true;
+}
+
+/**
+ * Measure and make the text to send: the server is asked a few times, then the text is made
+ * @returns {Promise<string>}
+ */
+export async function raccogliDiagnostica() {
+  return testoDiagnostica({ rtt: await misuraRtt() });
 }
 
 /**
@@ -145,6 +182,14 @@ function rigaArrivi() {
   return `${a.estrazioni}, di cui ${a.quasiInsieme} a meno di 2 s dalla precedente; attesa più lunga ${Math.round(a.attesaMassimaMs / 1000)} s`;
 }
 
+function rigaRitardi() {
+  if (totaleRitardi === 0) {
+    return "nessuno";
+  }
+  const ultimo = ritardi.at(-1).mancanti;
+  return `${totaleRitardi}, l'ultimo con ${ultimo} ${ultimo === 1 ? "carta mancante" : "carte mancanti"}`;
+}
+
 function rigaSocket() {
   const s = socketService.getDiagnostica();
   if (!s) {
@@ -183,6 +228,7 @@ export function testoDiagnostica({ rtt }) {
     `In linea: ${n.onLine === false ? "no" : "sì"}`,
     `Collegamento del gioco: ${rigaSocket()}`,
     `Risposta del server: ${rigaServer(rtt)}`,
+    `Ritardi rilevati dall'app: ${rigaRitardi()}`,
     `Estrazioni arrivate: ${rigaArrivi()}`,
     `Disegno della cartella: ${rigaDisegno()}`,
   ].join("\n");

@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { Diagnostica } from '../../components/common';
 import InfoDialog from '../../components/common/InfoDialog';
-import { misuraRtt, testoDiagnostica } from '../../services/diagnostica';
+import { raccogliDiagnostica } from '../../services/diagnostica';
 import { copyText } from '../../utils/clipboard.utils';
 
 vi.mock('../../services/diagnostica');
@@ -14,8 +14,7 @@ const TESTO = 'Diagnostica ComboCard\nVersione: 3.9.1';
 
 describe('Diagnostica: the player who sees the game late measures and sends', () => {
   beforeEach(() => {
-    misuraRtt.mockResolvedValue({ minimoMs: 80, medianaMs: 120, massimoMs: 200, errori: 0 });
-    testoDiagnostica.mockReturnValue(TESTO);
+    raccogliDiagnostica.mockResolvedValue(TESTO);
     copyText.mockResolvedValue(true);
   });
 
@@ -40,22 +39,21 @@ describe('Diagnostica: the player who sees the game late measures and sends', ()
     fireEvent.click(screen.getByRole('button', { name: 'Misura e copia' }));
 
     expect(await screen.findByText(/Versione: 3.9.1/)).toBeInTheDocument();
-    expect(misuraRtt).toHaveBeenCalled();
-    expect(testoDiagnostica).toHaveBeenCalledWith({ rtt: { minimoMs: 80, medianaMs: 120, massimoMs: 200, errori: 0 } });
+    expect(raccogliDiagnostica).toHaveBeenCalled();
     expect(copyText).toHaveBeenCalledWith(TESTO);
     expect(screen.getByRole('status')).toHaveTextContent(/copiat/i);
   });
 
   test('while it measures the button waits, and says so', async () => {
     let finisci;
-    misuraRtt.mockReturnValue(new Promise((resolve) => { finisci = resolve; }));
+    raccogliDiagnostica.mockReturnValue(new Promise((resolve) => { finisci = resolve; }));
     render(<Diagnostica />);
     fireEvent.click(screen.getByRole('button', { name: /Problemi di collegamento/ }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Misura e copia' }));
 
     expect(screen.getByRole('button', { name: /Misuro/ })).toBeDisabled();
-    finisci({ minimoMs: 1, medianaMs: 1, massimoMs: 1, errori: 0 });
+    finisci(TESTO);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Misura e copia' })).toBeEnabled());
   });
 

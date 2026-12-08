@@ -7,7 +7,7 @@ import * as statusService from '../../services/statusService';
 import { renderWithProviders, mockGameState } from '../test-utils';
 import * as gameService from '../../services/gameService';
 import { setGame } from '../../store/slices/gameSlice';
-import { misuraDisegno } from '../../services/diagnostica';
+import { misuraDisegno, controllaRitardo } from '../../services/diagnostica';
 
 vi.mock('../../services/gameService');
 vi.mock('../../services/soundService');
@@ -322,6 +322,46 @@ describe('the game is read again while it is in progress (a socket can be dead w
     expect(gameService.getGame).toHaveBeenCalledTimes(1);
     act(() => vi.advanceTimersByTime(10_000));
     expect(gameService.getGame).toHaveBeenCalledTimes(2);
+  });
+
+  test('the cards the screen knew before the re-read and the ones the server says go to the check of the delay', async () => {
+    const { store } = arrange('player-123');
+    const carte = (n) => Array.from({ length: n }, (_, i) => ({ valore: 'Asso', seme: 'Coppe', i }));
+    act(() => {
+      store.dispatch(setGame({ ...mockGameState.game, status: 'playing', carteEstratte: carte(10) }));
+    });
+    gameService.getGame.mockClear();
+    gameService.getGame.mockResolvedValue({ ...mockGameState.game, status: 'playing', carteEstratte: carte(12) });
+    vi.mocked(controllaRitardo).mockClear();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_500);
+    });
+
+    expect(controllaRitardo).toHaveBeenCalledWith({ locali: 10, server: 12 });
+  });
+
+  test('a game with no list of cards drawn counts as none, on the screen and on the server', async () => {
+    conStato('playing');
+    vi.mocked(controllaRitardo).mockClear();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_500);
+    });
+
+    expect(controllaRitardo).toHaveBeenCalledWith({ locali: 0, server: 0 });
+  });
+
+  test('when the re-read fails nothing is checked', async () => {
+    conStato('playing');
+    gameService.getGame.mockRejectedValue(new Error('offline'));
+    vi.mocked(controllaRitardo).mockClear();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_500);
+    });
+
+    expect(controllaRitardo).not.toHaveBeenCalled();
   });
 
   test('not while the game waits, nor when it is over: the events are enough', () => {

@@ -7,7 +7,7 @@ import {
   _reset,
 } from '../../services/diagnostica';
 import * as statusService from '../../services/statusService';
-import { riepilogoArrivi } from '../../services/diagnostica';
+import { riepilogoArrivi, controllaRitardo, raccogliDiagnostica } from '../../services/diagnostica';
 import socketService from '../../services/socketService';
 
 vi.mock('../../services/statusService');
@@ -349,5 +349,78 @@ describe('diagnostica: the version of the build and what the browser says of mem
     frame();
     expect(testoDiagnostica({ rtt: null })).toMatch(/Disegno della cartella: 2 misure:/);
     vi.restoreAllMocks();
+  });
+});
+
+describe('diagnostica: the app notices by itself that the events are late', () => {
+  let adesso;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    _reset();
+    adesso = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => adesso);
+    conFrame();
+    Object.defineProperty(document, 'hidden', { value: false, configurable: true });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  const attendi = async (ms) => {
+    adesso += ms;
+    await vi.advanceTimersByTimeAsync(ms);
+  };
+
+  test('the server has more cards than the screen and no event came in two and a half seconds: the events are late, and it is said', async () => {
+    const esito = controllaRitardo({ locali: 10, server: 12 });
+    await attendi(2600);
+
+    await expect(esito).resolves.toBe(true);
+    expect(testoDiagnostica({ rtt: null })).toMatch(/Ritardi rilevati dall'app: 1, l'ultimo con 2 carte mancanti/);
+  });
+
+  test('an event that comes within the wait was only on its way: nothing is late', async () => {
+    const esito = controllaRitardo({ locali: 10, server: 11 });
+    await attendi(500);
+    misuraDisegno('cardDrawn');
+    await attendi(2100);
+
+    await expect(esito).resolves.toBe(false);
+    expect(testoDiagnostica({ rtt: null })).toMatch(/Ritardi rilevati dall'app: nessuno/);
+  });
+
+  test('the screen knows as many cards as the server (or more): nothing to check, and nothing is waited for', async () => {
+    expect(await controllaRitardo({ locali: 12, server: 12 })).toBe(false);
+    expect(await controllaRitardo({ locali: 13, server: 12 })).toBe(false);
+  });
+
+  test('the delays found are counted, and the text says how many and with how many cards missing the last time', async () => {
+    for (const [locali, server] of [[0, 1], [5, 8]]) {
+      const esito = controllaRitardo({ locali, server });
+      await attendi(2600);
+      await esito;
+    }
+
+    expect(testoDiagnostica({ rtt: null })).toMatch(/Ritardi rilevati dall'app: 2, l'ultimo con 3 carte mancanti/);
+  });
+
+  test('one delay with one card missing is in the singular; none is "nessuno"', async () => {
+    expect(testoDiagnostica({ rtt: null })).toMatch(/Ritardi rilevati dall'app: nessuno/);
+    const esito = controllaRitardo({ locali: 0, server: 1 });
+    await attendi(2600);
+    await esito;
+
+    expect(testoDiagnostica({ rtt: null })).toMatch(/Ritardi rilevati dall'app: 1, l'ultimo con 1 carta mancante/);
+  });
+
+  test('raccogliDiagnostica measures the server and gives the text', async () => {
+    statusService.getStatus.mockResolvedValue({});
+
+    const testo = await raccogliDiagnostica();
+
+    expect(statusService.getStatus).toHaveBeenCalled();
+    expect(testo).toMatch(/^Diagnostica ComboCard/);
+    expect(testo).toMatch(/Risposta del server: minima/);
   });
 });
