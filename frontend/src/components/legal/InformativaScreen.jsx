@@ -66,6 +66,12 @@ function InformativaScreen() {
             che serve a risponderti.
           </li>
           <li>
+            Le <strong>segnalazioni</strong> che scegli di inviare: se l&apos;app ti dice che il collegamento è in ritardo e premi «Segnala», partono per
+            e-mail verso l&apos;assistenza il tuo <strong>nome utente</strong>, la partita in cui sei, la data e l&apos;ora e i <strong>dati
+            tecnici del dispositivo</strong> (programma di navigazione, schermo, memoria, rete e tempi di arrivo degli eventi del gioco). Non
+            parte niente se non premi il pulsante.
+          </li>
+          <li>
             Le <strong>sessioni aperte</strong> sui tuoi dispositivi, che teniamo come identificativi cifrati, e un
             <strong> cookie di sessione</strong>, tecnico, che serve a tenerti collegato (vedi «Cookie»).
           </li>
@@ -89,6 +95,10 @@ function InformativaScreen() {
             eseguire i termini d&apos;uso che accetti (art. 6.1.b GDPR). Senza questi dati non possiamo offrirti il gioco.
           </li>
           <li>
+            <strong>Per capire e risolvere un problema che segnali</strong> (le segnalazioni che invii con «Segnala»): è un interesse legittimo del
+            titolare (art. 6.1.f GDPR), quello di far funzionare il servizio, e parte solo da una tua scelta.
+          </li>
+          <li>
             <strong>Per la sicurezza</strong> (registro dell&apos;amministrazione, log, limite delle richieste): è un interesse
             legittimo del titolare (art. 6.1.f GDPR), quello di proteggere il servizio e gli altri giocatori dagli abusi.
           </li>
@@ -104,6 +114,10 @@ function InformativaScreen() {
             I <strong>codici di verifica e di recupero della password</strong> mandati per e-mail: li teniamo solo come impronta cifrata, valgono 10 minuti, si
             cancellano quando li usi e, se scadono, alla successiva operazione che li riguarda o quando elimini l&apos;account. Il
             messaggio con il codice passa da Resend (vedi «A chi li comunichiamo»), che può tenerlo nei suoi registri per un tempo che non dichiara.
+          </li>
+          <li>
+            Le <strong>segnalazioni</strong>: il messaggio passa da Resend (vedi «A chi li comunichiamo») e resta nella casella di posta dell&apos;assistenza
+            per il tempo che serve a capire il problema, poi lo cancelliamo.
           </li>
           <li>
             Quando un account viene eliminato cancelliamo il nome utente, la password e le sessioni, e il tuo nome diventa

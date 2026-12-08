@@ -11,5 +11,4 @@ export { default as Input } from "./Input";
 export { default as InstallaApp } from "./InstallaApp";
 export { default as Modal } from "./Modal";
 export { default as Disclosure } from "./Disclosure";
-export { default as Diagnostica } from "./Diagnostica";
 export { default as Footer } from "./Footer";

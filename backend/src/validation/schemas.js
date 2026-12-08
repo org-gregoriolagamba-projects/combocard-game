@@ -72,6 +72,11 @@ export const forgotPasswordSchema = Joi.object({
   email: email.required(),
 });
 
+// The report of a problem: the text of the diagnostics that the app collected (never the player: it is the one of the token)
+export const supportReportSchema = Joi.object({
+  diagnostica: Joi.string().trim().min(1).max(4000).required(),
+});
+
 // ... and answers with the address, the code and the new password (the same rules as at the registration)
 export const resetPasswordSchema = Joi.object({
   email: email.required(),

@@ -11,6 +11,9 @@ import config from "./index.js";
 
 export const MAIL_PROVIDERS = ["resend", "console", "memory"];
 
+// One address: no spaces, no second address after a comma
+const INDIRIZZO = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
+
 const integer = (value, fallback) => parseInt(value, 10) || fallback;
 
 /**
@@ -26,6 +29,8 @@ export function loadMailConfig(env = process.env, nodeEnv = config.nodeEnv) {
     from: env.MAIL_FROM || "",
     allowConsole: env.MAIL_ALLOW_CONSOLE === "true",
     allowMemory: env.MAIL_ALLOW_MEMORY === "true",
+    // Where the reports of a problem go (the "Segnala" of the game); with none, the reports are off
+    supportEmail: (env.SUPPORT_EMAIL || "").trim(),
     codeTtlMinutes: integer(env.EMAIL_CODE_TTL_MINUTES, 10),
     codeMaxAttempts: integer(env.EMAIL_CODE_MAX_ATTEMPTS, 5),
     codeResendSeconds: integer(env.EMAIL_CODE_RESEND_SECONDS, 60),
@@ -41,6 +46,7 @@ const mailConfig = loadMailConfig({
   MAIL_FROM: process.env.MAIL_FROM,
   MAIL_ALLOW_CONSOLE: process.env.MAIL_ALLOW_CONSOLE,
   MAIL_ALLOW_MEMORY: process.env.MAIL_ALLOW_MEMORY,
+  SUPPORT_EMAIL: process.env.SUPPORT_EMAIL,
   EMAIL_CODE_TTL_MINUTES: process.env.EMAIL_CODE_TTL_MINUTES,
   EMAIL_CODE_MAX_ATTEMPTS: process.env.EMAIL_CODE_MAX_ATTEMPTS,
   EMAIL_CODE_RESEND_SECONDS: process.env.EMAIL_CODE_RESEND_SECONDS,
@@ -55,6 +61,9 @@ const mailConfig = loadMailConfig({
  * @throws {Error} If the configuration is not safe
  */
 export function assertMailConfig(cfg = mailConfig, nodeEnv = config.nodeEnv) {
+  if (cfg.supportEmail && !INDIRIZZO.test(cfg.supportEmail)) {
+    throw new Error("SUPPORT_EMAIL must be one e-mail address");
+  }
   if (cfg.provider !== null && !MAIL_PROVIDERS.includes(cfg.provider)) {
     throw new Error(`MAIL_PROVIDER must be one of ${MAIL_PROVIDERS.join(", ")}`);
   }

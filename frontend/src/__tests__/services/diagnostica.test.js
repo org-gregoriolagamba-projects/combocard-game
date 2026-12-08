@@ -7,7 +7,7 @@ import {
   _reset,
 } from '../../services/diagnostica';
 import * as statusService from '../../services/statusService';
-import { riepilogoArrivi, controllaRitardo, raccogliDiagnostica } from '../../services/diagnostica';
+import { riepilogoArrivi, controllaRitardo, raccogliDiagnostica, ascoltaRitardo, proposteSospese, rinviaSegnalazione, RINVIO_SEGNALAZIONE_MS } from '../../services/diagnostica';
 import socketService from '../../services/socketService';
 
 vi.mock('../../services/statusService');
@@ -393,6 +393,45 @@ describe('diagnostica: the app notices by itself that the events are late', () =
   test('the screen knows as many cards as the server (or more): nothing to check, and nothing is waited for', async () => {
     expect(await controllaRitardo({ locali: 12, server: 12 })).toBe(false);
     expect(await controllaRitardo({ locali: 13, server: 12 })).toBe(false);
+  });
+
+  test('who listens is told when a delay is found: the cards the screen did not know and how many delays so far', async () => {
+    const sentiti = vi.fn();
+    ascoltaRitardo(sentiti);
+
+    const esito = controllaRitardo({ locali: 10, server: 12 });
+    await attendi(2600);
+    await esito;
+
+    expect(sentiti).toHaveBeenCalledWith({ mancanti: 2, numero: 1 });
+  });
+
+  test('who listens hears nothing when the event was only on its way, and nothing after it has stopped', async () => {
+    const sentiti = vi.fn();
+    const smetti = ascoltaRitardo(sentiti);
+
+    const inTransito = controllaRitardo({ locali: 10, server: 11 });
+    await attendi(500);
+    misuraDisegno('cardDrawn');
+    await attendi(2100);
+    await inTransito;
+    smetti();
+    const dopo = controllaRitardo({ locali: 0, server: 1 });
+    await attendi(2600);
+    await dopo;
+
+    expect(sentiti).not.toHaveBeenCalled();
+  });
+
+  test('the notice is offered, and not again for half an hour once the player has seen it', () => {
+    expect(proposteSospese()).toBe(false);
+    rinviaSegnalazione();
+    expect(proposteSospese()).toBe(true);
+
+    vi.setSystemTime(Date.now() + RINVIO_SEGNALAZIONE_MS - 1000);
+    expect(proposteSospese()).toBe(true);
+    vi.setSystemTime(Date.now() + 2000);
+    expect(proposteSospese()).toBe(false);
   });
 
   test('the delays found are counted, and the text says how many and with how many cards missing the last time', async () => {

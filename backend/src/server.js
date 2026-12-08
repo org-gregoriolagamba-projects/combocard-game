@@ -25,7 +25,7 @@ import { requestLogger } from "./middleware/requestLogger.js";
 import { apiLimiter } from "./middleware/rateLimiter.middleware.js";
 
 // Import routes
-import { adminRoutes, authRoutes, playerRoutes, gameRoutes, healthRoutes, meRoutes, settingsRoutes, statusRoutes } from "./routes/index.js";
+import { adminRoutes, authRoutes, playerRoutes, gameRoutes, healthRoutes, meRoutes, settingsRoutes, statusRoutes, supportRoutes } from "./routes/index.js";
 import { mountTestRoutes } from "./routes/test.routes.js";
 
 // Import socket handlers
@@ -129,6 +129,7 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/me", meRoutes);
 app.use("/api/settings", settingsRoutes);
 app.use("/api/status", statusRoutes);
+app.use("/api/support", supportRoutes);
 app.use("/api/players", playerRoutes);
 app.use("/api/games", gameRoutes);
 // The outbox of the end-to-end tests: only with MAIL_PROVIDER=memory

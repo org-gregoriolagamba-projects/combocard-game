@@ -86,6 +86,8 @@ jobs:
           # The mail stays in memory and the tests read the codes from /api/test/outbox: only for these tests
           MAIL_PROVIDER: memory
           MAIL_ALLOW_MEMORY: 'true'
+          # Where the reports of a problem go (the tests read them from the outbox)
+          SUPPORT_EMAIL: support@example.test
           DATABASE_URL: postgresql://combocard:combocard@localhost:5432/combocard_e2e
 
       - name: Start frontend server in background
@@ -222,6 +224,8 @@ jobs:
           # The mail stays in memory: without a provider the server does not start in production
           MAIL_PROVIDER: memory
           MAIL_ALLOW_MEMORY: 'true'
+          # Where the reports of a problem go (the tests read them from the outbox)
+          SUPPORT_EMAIL: support@example.test
 
       - name: Wait for servers to be ready
         run: |

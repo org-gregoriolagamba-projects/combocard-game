@@ -9,6 +9,7 @@ import {
   setEmailSchema,
   verifyEmailSchema,
   forgotPasswordSchema,
+  supportReportSchema,
   resetPasswordSchema,
   acceptTermsSchema,
   adminAnnouncementSchema,
@@ -541,5 +542,19 @@ describe('joinByCodeSchema', () => {
     expect(schema.validate({ code: { $ne: 1 } }).error).toBeDefined();
     expect(schema.validate({ code: 12345 }).error).toBeDefined();
     expect(schema.validate({ code: 'x'.repeat(65) }).error).toBeDefined();
+  });
+});
+
+describe('supportReportSchema', () => {
+  test('takes the text of the diagnostics, trimmed', () => {
+    expect(supportReportSchema.validate({ diagnostica: '  Diagnostica ComboCard  ' }).value).toEqual({ diagnostica: 'Diagnostica ComboCard' });
+  });
+
+  test.each([[{}], [{ diagnostica: '' }], [{ diagnostica: '   ' }], [{ diagnostica: 5 }], [{ diagnostica: 'a'.repeat(4001) }]])('refuses %j', (body) => {
+    expect(isValid(supportReportSchema, body)).toBe(false);
+  });
+
+  test('accepts the longest text', () => {
+    expect(isValid(supportReportSchema, { diagnostica: 'a'.repeat(4000) })).toBe(true);
   });
 });

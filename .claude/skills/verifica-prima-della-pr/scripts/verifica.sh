@@ -144,7 +144,7 @@ if [ "$E2E" = 1 ]; then
   libera_porta 3000 || fail "la porta 3000 è occupata da un altro processo e non si libera"
   libera_porta 3001 || fail "la porta 3001 è occupata da un altro processo e non si libera"
   (NODE_ENV=production JWT_SECRET=e2e-only-secret-not-used-anywhere-else-0123456789 COOKIE_SECURE=false PORT=3001 CORS_ORIGIN=http://localhost:3000 \
-    RATE_LIMIT_DISABLED=true MAIL_PROVIDER=memory MAIL_ALLOW_MEMORY=true DATABASE_URL="$DB_URL" setsid nohup npm --prefix backend start >/tmp/verifica-backend-e2e.log 2>&1 &)
+    RATE_LIMIT_DISABLED=true MAIL_PROVIDER=memory MAIL_ALLOW_MEMORY=true SUPPORT_EMAIL=support@example.test DATABASE_URL="$DB_URL" setsid nohup npm --prefix backend start >/tmp/verifica-backend-e2e.log 2>&1 &)
   (setsid nohup npx --prefix e2e serve -s frontend/build -l 3000 -c ../../e2e/serve.json >/tmp/verifica-frontend-e2e.log 2>&1 &)
   for _ in $(seq 1 40); do curl -sf http://localhost:3001/api/health >/dev/null && curl -sf http://localhost:3000 >/dev/null && break; sleep 1; done
   # Deve rispondere il backend appena avviato, non uno rimasto da una prova precedente (collegato a un altro database)

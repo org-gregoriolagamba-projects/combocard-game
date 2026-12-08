@@ -22,6 +22,11 @@ let arrivi = [];
 // The delays that the app found by itself: the server had cards that the screen did not, and no event came
 let ritardi = [];
 let totaleRitardi = 0;
+// Who wants to be told when a delay is found (the notice of the game screen), and when the player last saw the notice
+const ascoltatori = new Set();
+let rinviataA = null;
+// After the player has seen the notice it is not offered again for this long
+export const RINVIO_SEGNALAZIONE_MS = 30 * 60 * 1000;
 // An event that is only on its way arrives within this: if nothing came by then, it is late
 const ATTESA_EVENTO_MS = 2500;
 // Cards drawn closer than this to the previous one arrived together after a stall (the usual wait is 8 seconds)
@@ -34,6 +39,8 @@ export function _reset() {
   arrivi = [];
   ritardi = [];
   totaleRitardi = 0;
+  rinviataA = null;
+  ascoltatori.clear();
 }
 
 const mediana = (ordinati) => ordinati[Math.floor((ordinati.length - 1) / 2)];
@@ -94,6 +101,26 @@ export function riepilogoArrivi() {
 }
 
 /**
+ * Somebody wants to know when the app finds that the events are late (the notice in the game screen)
+ * @param {Function} funzione - Called with { mancanti, numero }: the cards the screen did not know, and how many delays so far
+ * @returns {Function} The function that stops listening
+ */
+export function ascoltaRitardo(funzione) {
+  ascoltatori.add(funzione);
+  return () => ascoltatori.delete(funzione);
+}
+
+/** The player saw the notice (to report or to leave it): it is not offered again for half an hour */
+export function rinviaSegnalazione() {
+  rinviataA = Date.now();
+}
+
+/** @returns {boolean} True while the notice must not be offered again */
+export function proposteSospese() {
+  return rinviataA !== null && Date.now() - rinviataA < RINVIO_SEGNALAZIONE_MS;
+}
+
+/**
  * The game was read again: if the server has more cards drawn than the screen knew, the events are late, unless they were only on
  * their way: it waits a moment, and if a card drawn arrives meanwhile there is no delay. Otherwise the delay is counted (the text of
  * the diagnostics says how many were found and with how many cards missing the last time).
@@ -112,6 +139,7 @@ export async function controllaRitardo({ locali, server }) {
   const mancanti = server - locali;
   totaleRitardi += 1;
   ritardi = [...ritardi, { mancanti }].slice(-MAX_CAMPIONI);
+  ascoltatori.forEach((funzione) => funzione({ mancanti, numero: totaleRitardi }));
   return true;
 }
 
