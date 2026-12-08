@@ -10,9 +10,12 @@ export const MAX_DIAGNOSTICA = 4000;
 export const OGGETTO_SEGNALAZIONE = "ComboCard: segnalazione di un problema di collegamento";
 
 // Control characters (carriage returns included) out; the line feeds of the text stay where they are asked to
-const CARATTERI_DI_CONTROLLO = /[\u0000-\u0009\u000b-\u001f\u007f]/g;
+const eCarattereDiTesto = (carattere) => {
+  const codice = carattere.codePointAt(0);
+  return codice === 10 || (codice >= 32 && codice !== 127);
+};
 
-const pulisci = (testo) => String(testo).replace(CARATTERI_DI_CONTROLLO, "");
+const pulisci = (testo) => [...String(testo)].filter(eCarattereDiTesto).join("");
 // A name or an id is one line: no line feed either
 const pulisciRiga = (testo) => pulisci(testo).replace(/\n/g, "");
 
