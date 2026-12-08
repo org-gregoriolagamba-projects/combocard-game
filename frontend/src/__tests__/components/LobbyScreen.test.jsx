@@ -116,6 +116,35 @@ describe('LobbyScreen', () => {
       expect(screen.getByTestId('invitati')).toHaveTextContent('Aspettiamo 2 giocatori invitati.');
     });
 
+    test('who gave up is not waited for, and the text says how many gave up', () => {
+      renderWithProviders(<LobbyScreen />, { preloadedState: rigiocata(['p2'], { rinunce: 2 }) });
+
+      const testo = screen.getByTestId('invitati');
+      expect(testo).toHaveTextContent('Aspettiamo 1 giocatore invitato');
+      expect(testo).toHaveTextContent('2 hanno rinunciato');
+    });
+
+    test('one who gave up is "ha rinunciato"', () => {
+      renderWithProviders(<LobbyScreen />, { preloadedState: rigiocata(['p2', 'p3'], { rinunce: 1 }) });
+
+      expect(screen.getByTestId('invitati')).toHaveTextContent('1 ha rinunciato');
+    });
+
+    test('with nobody who gave up the text is the one it was', () => {
+      renderWithProviders(<LobbyScreen />, { preloadedState: rigiocata(['p2'], { rinunce: 0 }) });
+
+      expect(screen.getByTestId('invitati')).not.toHaveTextContent('rinunciat');
+    });
+
+    test('everybody who wanted to is in: it says so, and who gave up', () => {
+      const s = rigiocata(['p2'], { rinunce: 1 });
+      s.game.game.players = [{ id: 'p1', name: 'Anna' }, { id: 'p2', name: 'Bruno' }];
+      renderWithProviders(<LobbyScreen />, { preloadedState: s });
+
+      expect(screen.getByTestId('invitati')).toHaveTextContent('Sono entrati tutti gli invitati');
+      expect(screen.getByTestId('invitati')).toHaveTextContent('1 ha rinunciato');
+    });
+
     test('with everybody in it says so', () => {
       const s = rigiocata(['p2']);
       s.game.game.players = [{ id: 'p1', name: 'Anna' }, { id: 'p2', name: 'Bruno' }];

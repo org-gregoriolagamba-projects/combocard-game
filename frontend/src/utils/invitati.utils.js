@@ -23,6 +23,8 @@ export function statoInvitati(game, adesso = Date.now()) {
   return {
     mancano: game.invitati.length - entrati,
     entrati,
+    // Who gave the rematch up: the server has taken them out of the invited, so they are not waited for
+    rinunce: game.rinunce ?? 0,
     scaduto,
     minuti: scadenza === null ? null : scaduto ? 0 : Math.ceil((scadenza - adesso) / MINUTO_MS),
   };

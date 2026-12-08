@@ -171,6 +171,7 @@ All the routes below require `Authorization: Bearer <access token>`. The acting 
 | POST | `/api/games/:gameId/join` | Join a game |
 | POST | `/api/games/join-by-code` | Join a game with its short code (`AB-123-CD`) or with its id; the failed attempts are limited |
 | POST | `/api/games/:gameId/rematch` | Rigioca: from a finished game, a new game by invitation with the same players and rules (one who stayed until the end; one rematch for each game) |
+| POST | `/api/games/:gameId/rematch/decline` | An invited player gives the rematch up (the id of the new game): out of the invited, a seat less; if the ones left are all in it starts, if nobody is left it is deleted |
 | GET | `/api/games/rematch-invites` | The invitations to a rematch that the player has now |
 | POST | `/api/games/:gameId/start` | Start the game (creator only) |
 | POST | `/api/games/:gameId/pause` | The creator pauses the game (no card, no time limit and no Jolly until it is taken up) |
@@ -229,6 +230,7 @@ Under `/api/admin`, for accounts with the admin role only: users (list, edit, ad
 - `jollyInCorso` / `jollyAnnullato` / `jollyUsato`: Jolly being chosen / given up / used
 - `regoleConfermate`: A player confirmed the rules
 - `gameFinished`: Game ended
+- `rigiocaRifiutata`: an invited player gave a rematch up (`gameId`, `name`, `maxPlayers`), to the ones in the new game
 - `rigiocaProposta` / `rigiocaScaduta`: a rematch was proposed to the player (new game, creator, fee, time left) / its invitation ended (`gameId`, and `motivo: "annullata"` when the creator left the new game alone before the time was over)
 - `gameCancelled`: Game cancelled by an admin
 - `sessionEnded`: The session of the player was closed

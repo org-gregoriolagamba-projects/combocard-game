@@ -9,7 +9,7 @@ import { sendSuccess, sendCreated } from "../utils/response.utils.js";
 import { AppError } from "../utils/AppError.js";
 import { findGameByCode, generateGameCode } from "../utils/gameCode.js";
 import { generateId, generaMazzo, shuffleArray } from "../utils/card.utils.js";
-import { INVITO_MS, annullaRigioca, armaScadenzaInvito, invitiDi, puoEntrare } from "../services/rigioca.service.js";
+import { INVITO_MS, annullaRigioca, armaScadenzaInvito, invitiDi, puoEntrare, rifiutaInvito } from "../services/rigioca.service.js";
 import {
   activeGameOf,
   autoClaimCollezioni,
@@ -204,7 +204,8 @@ export const rematchGame = asyncHandler(async (req, res) => {
     soundsEnabled: old.soundsEnabled ?? true,
     estrazione: old.estrazione ?? "creatore",
     ritmo: old.ritmo ?? RITMO_PREDEFINITO,
-    maxPlayers: old.maxPlayers,
+    // The seats are the ones who reached the end of the finished game (who asks and the invited), not the table it was created with
+    maxPlayers: invitati.length + 1,
     // The rules of the finished game, not what the admin may have changed since
     settings: settingsOfGame(old),
   });
@@ -234,6 +235,40 @@ export const rematchGame = asyncHandler(async (req, res) => {
   armaScadenzaInvito(nuova, { gameState: req.gameState, io: req.io, getStore: () => req.store });
 
   sendCreated(res, { gameId: newId, game: gameViewFor(nuova, playerId) }, "Rematch created");
+});
+
+/**
+ * Give up a rematch: the invited player says it does not want to play again. They are out of the invited and the game has a seat
+ * less; if the ones left are all in, it starts; if nobody is left, it goes. The game of anything else, or without the player
+ * invited, or over, is "not found" as for who joins.
+ * POST /api/games/:gameId/rematch/decline
+ */
+export const declineRematch = asyncHandler(async (req, res) => {
+  const { gameId } = req.params;
+  const { playerId } = req.auth;
+  const game = Object.hasOwn(req.gameState.games, gameId) ? req.gameState.games[gameId] : null;
+  const player = req.gameState.players[playerId];
+  if (
+    !game ||
+    !player ||
+    game.status !== GAME_STATUS.WAITING ||
+    !Array.isArray(game.invitati) ||
+    !game.invitati.includes(playerId) ||
+    Date.now() >= game.scadenzaInvito
+  ) {
+    throw new AppError("Game not found", 404);
+  }
+  if (game.players.some((p) => p.id === playerId)) {
+    throw new AppError("You are already in this game", 409);
+  }
+
+  const esito = await rifiutaInvito({ gameState: req.gameState, game, player, io: req.io, getStore: () => req.store });
+
+  sendSuccess(res, { success: true, partita: esito });
+  // Respond BEFORE auto-start, as for who joins
+  if (esito === "pieno") {
+    setTimeout(() => autoStartGame(game, gameId, req.io, req.gameState, req.store), 100);
+  }
 });
 
 /**

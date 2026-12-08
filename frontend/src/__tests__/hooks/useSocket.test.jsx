@@ -487,6 +487,24 @@ describe('the events of Rigioca', () => {
     expect(store.getState().ui.toasts.map((t) => t.message)).toContain("L'invito a rigiocare è scaduto");
   });
 
+  test('rigiocaRifiutata tells the ones in the game who gave up and reads the game again (a seat less, who is still waited for)', () => {
+    gameService.getGame.mockResolvedValue({ ...mockGameState.game, maxPlayers: 2 });
+    const { store, emit } = arrange();
+
+    emit('rigiocaRifiutata', { gameId: 'g2', name: 'Bruno', maxPlayers: 2 });
+
+    expect(store.getState().ui.toasts.map((t) => t.message)).toContain('Bruno ha rinunciato a rigiocare');
+    expect(gameService.getGame).toHaveBeenCalledWith(store.getState().game.currentGameId);
+  });
+
+  test('rigiocaRifiutata without the data is ignored', () => {
+    const { store, emit } = arrange();
+
+    emit('rigiocaRifiutata', undefined);
+
+    expect(store.getState().ui.toasts).toHaveLength(0);
+  });
+
   test('rigiocaScaduta for an invitation that is not known says nothing', () => {
     const { store, emit } = arrange();
 

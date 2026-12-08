@@ -391,7 +391,17 @@ export function useSocket() {
     };
 
     // Register event listeners
+    // Rigioca: an invited player gave up. The game has a seat less and one invited less: it is read again
+    const handleRigiocaRifiutata = (payload) => {
+      if (!payload?.name) {
+        return;
+      }
+      dispatch(addToast({ message: `${payload.name} ha rinunciato a rigiocare`, type: "info" }));
+      refreshGameState();
+    };
+
     socket.on("playerJoined", handlePlayerJoined);
+    socket.on("rigiocaRifiutata", handleRigiocaRifiutata);
     socket.on("playerLeft", handlePlayerLeft);
     socket.on("gameStarted", handleGameStarted);
     socket.on("cardDrawn", handleCardDrawn);
@@ -413,6 +423,7 @@ export function useSocket() {
     // Cleanup
     return () => {
       socket.off("playerJoined", handlePlayerJoined);
+      socket.off("rigiocaRifiutata", handleRigiocaRifiutata);
       socket.off("playerLeft", handlePlayerLeft);
       socket.off("gameStarted", handleGameStarted);
       socket.off("cardDrawn", handleCardDrawn);

@@ -52,6 +52,16 @@ test.describe('Rigioca @games', () => {
     expect(response.status()).toBe(404);
   });
 
+  test('giving up the invitation of a game that is not a rematch, or that does not exist, is "not found"', async ({ request }) => {
+    const { bruno, gameId } = await startedGame(request);
+
+    const usuale = await request.post(`${API_URL}/api/games/${gameId}/rematch/decline`, { headers: bruno.headers });
+    const inesistente = await request.post(`${API_URL}/api/games/inesistente/rematch/decline`, { headers: bruno.headers });
+
+    expect(usuale.status()).toBe(404);
+    expect(inesistente.status()).toBe(404);
+  });
+
   test('with two players, when one leaves the game ends and there is nobody to invite: no rematch', async ({ request }) => {
     const { anna, bruno, gameId } = await startedGame(request);
     await request.post(`${API_URL}/api/games/${gameId}/leave`, { headers: bruno.headers });
