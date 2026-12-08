@@ -15,6 +15,7 @@ import morgan from "morgan";
 import compression from "compression";
 import cookieParser from "cookie-parser";
 import { Server as SocketIO } from "socket.io";
+import { SOCKET_SERVER_OPTIONS } from "./config/socket.js";
 
 import config, { assertAuthConfig } from "./config/index.js";
 import mailConfig, { assertMailConfig } from "./config/mail.js";
@@ -61,6 +62,8 @@ const corsOriginHandler = buildCorsOriginHandler(config.corsOrigin);
 
 // Create Socket.IO server
 const io = new SocketIO(server, {
+  // A connection that is dead without saying so is found out sooner than with the defaults (see config/socket.js)
+  ...SOCKET_SERVER_OPTIONS,
   cors: {
     origin: corsOriginHandler,
     methods: ["GET", "POST"],

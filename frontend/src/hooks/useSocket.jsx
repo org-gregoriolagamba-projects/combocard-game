@@ -26,7 +26,11 @@ import { setAccessToken } from "../services/api";
 import { fetchStatus, setAnnouncement, setMaintenance } from "../store/slices/noticeSlice";
 import { fetchInviti, invitoRicevuto, invitoScaduto } from "../store/slices/rigiocaSlice";
 import { suona, setPartitaConSuoni } from "../services/soundService";
+import { misuraDisegno } from "../services/diagnostica";
 import { useRitornoInPrimoPiano } from "./useRitornoInPrimoPiano";
+
+// While a game is in progress it is read again at this pace, in case the socket is dead without saying so
+const RILETTURA_PARTITA_MS = 10_000;
 
 // A lapse shorter than this is not shown (the banner waits as long), and its return is not told
 export const RITARDO_BANDA_MS = 2000;
@@ -122,6 +126,22 @@ export function useSocket() {
   useEffect(() => {
     refreshRef.current = refreshGameState;
   }, [refreshGameState]);
+
+  // A connection can be dead without saying so (a phone whose Wi-Fi sleeps, a battery saver): the events do not arrive and the player
+  // sees the cards late, until the socket finds out. While the game is in progress and the page is in front, the game is read again
+  // every few seconds, so that what is seen is never more than that old, whatever the socket does.
+  const gameStatus = game?.status;
+  useEffect(() => {
+    if (gameStatus !== "playing" || !currentGameId) {
+      return undefined;
+    }
+    const timer = setInterval(() => {
+      if (!document.hidden) {
+        refreshRef.current();
+      }
+    }, RILETTURA_PARTITA_MS);
+    return () => clearInterval(timer);
+  }, [gameStatus, currentGameId]);
   useEffect(() => {
     if (!playerId || mustChangePassword) return undefined;
 
@@ -205,6 +225,8 @@ export function useSocket() {
     // Card drawn
     const handleCardDrawn = ({ carta }) => {
       if (!carta) return;
+      // How long the screen takes to show it on this device (for "Problemi di collegamento?" in "Info e contatti")
+      misuraDisegno("cardDrawn");
       dispatch(setUltimaCartaEstratta(carta));
       suona("estratta", { seme: carta.seme });
       // The card is in the own sheet: a second chime, just after the tone of the draw
@@ -217,11 +239,13 @@ export function useSocket() {
 
     // Card covered: the server notifies only the owner of the grid
     const handleCardCovered = ({ row, col }) => {
+      misuraDisegno("cardCovered");
       dispatch(updatePlayerCards({ row, col, covered: true }));
     };
 
     // Collection won
     const handleCollezioneVinta = ({ tipo, vincitore, vincitori, ammontare, divided }) => {
+      misuraDisegno("collezioneVinta");
       const nome = tipo.toUpperCase().replace("_", " ");
       const winnerNames = vincitori.map((v) => v.name).join(", ");
       const iHaveWon = vincitori.some((v) => v.id === playerId);

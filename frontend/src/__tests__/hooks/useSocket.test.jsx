@@ -7,9 +7,11 @@ import * as statusService from '../../services/statusService';
 import { renderWithProviders, mockGameState } from '../test-utils';
 import * as gameService from '../../services/gameService';
 import { setGame } from '../../store/slices/gameSlice';
+import { misuraDisegno } from '../../services/diagnostica';
 
 vi.mock('../../services/gameService');
 vi.mock('../../services/soundService');
+vi.mock('../../services/diagnostica');
 vi.mock('../../services/statusService');
 
 function Probe() {
@@ -291,6 +293,82 @@ describe('gameCancelled', () => {
     emit('gameCancelled', { gameId: 'another-game', gettoni: 450, refund: 100 });
 
     expect(store.getState().game.currentGameId).not.toBeNull();
+  });
+});
+
+describe('the game is read again while it is in progress (a socket can be dead without saying so)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    gameService.getGame.mockReset();
+    gameService.getGame.mockResolvedValue(mockGameState.game);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const conStato = (status) => {
+    const base = arrange('player-123');
+    act(() => {
+      base.store.dispatch(setGame({ ...mockGameState.game, status }));
+    });
+    gameService.getGame.mockClear();
+    return base;
+  };
+
+  test('every ten seconds, so what is seen is never older than that', () => {
+    conStato('playing');
+
+    act(() => vi.advanceTimersByTime(9_000));
+    expect(gameService.getGame).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1_500));
+    expect(gameService.getGame).toHaveBeenCalledTimes(1);
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(gameService.getGame).toHaveBeenCalledTimes(2);
+  });
+
+  test('not while the game waits, nor when it is over: the events are enough', () => {
+    for (const status of ['waiting', 'finished']) {
+      const { unmount } = conStato(status);
+
+      act(() => vi.advanceTimersByTime(35_000));
+
+      expect(gameService.getGame, status).not.toHaveBeenCalled();
+      unmount();
+    }
+  });
+
+  test('not while the page is in the background: nobody sees it, and the phone is spared', () => {
+    conStato('playing');
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+
+    act(() => vi.advanceTimersByTime(35_000));
+
+    expect(gameService.getGame).not.toHaveBeenCalled();
+    Object.defineProperty(document, 'hidden', { value: false, configurable: true });
+  });
+
+  test('it stops when the player leaves the screen of the game', () => {
+    const { unmount } = conStato('playing');
+    unmount();
+
+    act(() => vi.advanceTimersByTime(35_000));
+
+    expect(gameService.getGame).not.toHaveBeenCalled();
+  });
+});
+
+describe('the diagnostics of the events that change the sheet', () => {
+  beforeEach(() => vi.mocked(misuraDisegno).mockClear());
+
+  test.each([
+    ['cardDrawn', { carta: { valore: 'Asso', seme: 'Coppe', valoreNum: 1 } }],
+    ['cardCovered', { row: 0, col: 0 }],
+    ['collezioneVinta', { tipo: 'tris', vincitore: 'anna', vincitori: [{ id: 'anna', name: 'Anna' }], ammontare: 20, divided: false }],
+  ])('%s: the time to draw the screen after it is measured', (evento, payload) => {
+    const { emit } = arrange('carlo');
+
+    emit(evento, payload);
+
+    expect(misuraDisegno).toHaveBeenCalledTimes(1);
+    expect(misuraDisegno).toHaveBeenCalledWith(evento);
   });
 });
 

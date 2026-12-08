@@ -187,6 +187,50 @@ describe('the state of the connection', () => {
   });
 });
 
+describe('what the socket says for the diagnostics', () => {
+  let fake;
+  beforeEach(() => {
+    socketService.disconnect();
+    fake = makeSocket();
+    fake.socket.io.engine = { transport: { name: 'polling' } };
+    io.mockReturnValue(fake.socket);
+    socketService.connect();
+  });
+  afterEach(() => socketService.disconnect());
+
+  test('the transport in use (websocket or polling), the state, how many times it tried again and why it was last closed', () => {
+    expect(socketService.getDiagnostica()).toEqual({ trasporto: 'polling', stato: 'ok', tentativo: 0, riconnessioni: 0, ultimaDisconnessione: null });
+
+    fake.fire('disconnect', 'transport close');
+    fake.fireManager('reconnect_attempt', 1);
+    fake.fireManager('reconnect_attempt', 2);
+    fake.socket.io.engine.transport.name = 'websocket';
+
+    expect(socketService.getDiagnostica()).toMatchObject({ trasporto: 'websocket', stato: 'riprovo', tentativo: 2, riconnessioni: 2, ultimaDisconnessione: 'transport close' });
+  });
+
+  test('a logout is not a problem: the reason of a disconnection asked by the app is not kept', () => {
+    fake.fire('disconnect', 'io client disconnect');
+
+    expect(socketService.getDiagnostica().ultimaDisconnessione).toBeNull();
+  });
+
+  test('without a socket it says nothing', () => {
+    socketService.disconnect();
+
+    expect(socketService.getDiagnostica()).toBeNull();
+  });
+
+  test('a socket that has no engine yet (it is not connected) has no transport, and nothing fails', () => {
+    socketService.disconnect();
+    const senza = makeSocket();
+    io.mockReturnValue(senza.socket);
+    socketService.connect();
+
+    expect(socketService.getDiagnostica().trasporto).toBeNull();
+  });
+});
+
 describe('the token that expired while the phone was asleep', () => {
   let fake;
   let states;
