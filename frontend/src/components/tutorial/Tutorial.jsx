@@ -128,7 +128,7 @@ function Tutorial({ nome, onFine }) {
   }, [passo]);
 
   useLayoutEffect(() => {
-    const primo = [...(schermo.current?.querySelectorAll(passo.bersagli[0]) ?? [])].find(eVisibile);
+    const primo = [...schermo.current.querySelectorAll(passo.bersagli[0])].find(eVisibile);
     // What is lit is brought into view (the header and the bar are always there)
     if (primo && !primo.closest("header") && !primo.closest('[data-testid="barra-azione"]')) {
       primo.scrollIntoView?.({ block: "center", behavior: "auto" });
