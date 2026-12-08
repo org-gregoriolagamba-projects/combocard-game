@@ -298,8 +298,13 @@ describe('BarraAzione', () => {
   });
 
   describe('while a player chooses the jolly card', () => {
-    const scadenza = Date.now() + 25_000;
-    const altro = { nome: 'Bruno', scadenza, mia: false };
+    // The time left is counted from the moment of each test (not of the loading of the file): on a slow machine the seconds do not run out
+    let scadenza;
+    let altro;
+    beforeEach(() => {
+      scadenza = Date.now() + 25_000;
+      altro = { nome: 'Bruno', scadenza, mia: false };
+    });
 
     test('the creator cannot draw and is told why', () => {
       const onDraw = vi.fn();
