@@ -8,9 +8,21 @@
  */
 
 import { VALORI_IN_ORDINE } from "./mazzo.utils";
+import { durata } from "./ritmo.utils";
 
 // Only a player the server says has not seen it (null): a server that says nothing (an old one) never shows it by itself
 export const daMostrare = (tutorialVistoIl) => tutorialVistoIl === null;
+
+// The times of the practice game (a game at the rhythm Normale). The texts of the steps and the settings of the game are made from the
+// same numbers, so what the lesson says is what its screen shows
+export const TURNO_SECONDI = 60;
+export const ATTESA_SECONDI = 8;
+export const JOLLY_SECONDI = 30;
+export const JOLLY_DICHIARAZIONI = 3;
+
+// The main action of the game is in a bar fixed at the bottom of a phone and in the panel beside the sheet on a wide screen (the other is
+// hidden): the lesson lights the one that is shown
+const BARRA_O_PANNELLO = '[data-testid="barra-azione"], [data-testid="azione-pannello"]';
 
 const ID_TU = "tu";
 const ID_ALTRO = "altro";
@@ -84,14 +96,14 @@ export function partitaDiProva(nome) {
     carteRimaste: 40 - carteEstratte.length,
     carteEstratte,
     // The turn of the player, stopped: a lesson has no clock that runs
-    turno: { playerId: ID_TU, attesaIn: 0, scadenzaIn: 45000, sospeso: true, ricevutoA: 0 },
+    turno: { playerId: ID_TU, attesaIn: 0, scadenzaIn: TURNO_SECONDI * 1000, sospeso: true, ricevutoA: 0 },
     players: [
       { id: ID_ALTRO, name: "Giocatore di prova", gettoni: 300, collezioni: [], jollyUsato: false, regoleLette: true, ammonizioni: 0, espulso: false },
       { id: ID_TU, name: nome, gettoni: tu.gettoni, collezioni: [], jollyUsato: false, regoleLette: true, ammonizioni: 0, espulso: false },
     ],
     collezioni: Object.fromEntries(Object.keys(PREMI).map((tipo) => [tipo, collezioneAperta()])),
     collezioniDistribuzione: { ...PREMI },
-    settings: { minPlayers: 2, maxPlayers: 2, drawCooldownSeconds: 8, drawTurnSeconds: 45, jollyHoldSeconds: 30 },
+    settings: { minPlayers: 2, maxPlayers: 2, drawCooldownSeconds: ATTESA_SECONDI, drawTurnSeconds: TURNO_SECONDI, jollyHoldSeconds: JOLLY_SECONDI, jollyMaxDeclarations: JOLLY_DICHIARAZIONI },
     jollyInCorso: null,
     pausa: null,
   };
@@ -173,6 +185,18 @@ export function passiDelTutorial() {
       applica: (stato) => esceUnaCarta(stato, "Cinque", "Coppe"),
     },
     {
+      id: "tempi",
+      titolo: "Il tempo del turno",
+      testo: `Quando tocca a te, premi «Estrai Carta»: accanto c'è il conto del tuo turno, ${durata(TURNO_SECONDI)} in questa partita. Tra una carta e l'altra c'è un'attesa di ${durata(ATTESA_SECONDI)}. Nella lezione il conto è fermo.`,
+      bersagli: [BARRA_O_PANNELLO],
+      dettagli: [
+        "Negli ultimi 5 secondi del turno si sente un bip per ogni secondo, e una sirena a zero (se i suoni sono accesi).",
+        "Se il tempo finisce, la carta esce da sola e ricevi un cartellino giallo. La seconda volta il cartellino è rosso: non estrai più, ma continui a giocare e le tue collezioni restano tue.",
+        "Chi crea la partita sceglie il ritmo. Tranquillo: attese e turni più lunghi e niente cartellini. Normale: quello del server. Veloce: attese e turni più corti.",
+      ],
+      applica: () => {},
+    },
+    {
       id: "a-un-passo",
       titolo: "A un passo",
       testo:
@@ -209,6 +233,10 @@ export function passiDelTutorial() {
       testo:
         "Il Jolly si usa una volta sola in tutta la partita. La Sequenza ha Asso, Due, Quattro e Cinque ma sulla tua cartella non c'è nessun Tre: non uscirà mai a completarla. Il Jolly sì: tocca «Jolly».",
       bersagli: ['[data-testid="a-un-passo-sequenza"]'],
+      dettagli: [
+        `Toccare «Jolly» lo dichiara: le estrazioni si fermano per tutti, anche per il creatore, per al massimo ${durata(JOLLY_SECONDI)}. Gli altri vedono «Anna sta scegliendo il Jolly» con i secondi che restano.`,
+        `Puoi dichiararlo al massimo ${JOLLY_DICHIARAZIONI} volte in una partita, anche se poi lo annulli: pensaci prima di toccarlo.`,
+      ],
       applica: (stato) => {
         stato.vittoriaRecente = null;
       },
@@ -218,7 +246,13 @@ export function passiDelTutorial() {
       titolo: "Scegli la carta",
       testo:
         "Le carte che il Jolly può cambiare sono illuminate: ne tocchi una e prima di confermare ti dice in che carta si trasforma.",
-      bersagli: ["table", '[data-testid="barra-azione"]'],
+      bersagli: ["table", BARRA_O_PANNELLO],
+      dettagli: [
+        "Tocca una carta illuminata: l'anteprima dice in che carta si trasforma. «Usa Jolly» la copre subito, «Cambia carta» ti lascia sceglierne un'altra.",
+        "Nel Tris, nella Sequenza e nella Napola cambia il numero e il seme resta; nella Scopa cambia il seme e il numero resta.",
+        "«Annulla» lo rinuncia e le estrazioni ripartono; se il tempo finisce, ripartono da sole.",
+        "Non vale per la Combocard Reale, non può chiudere la partita e non può diventare una carta che hai già nella cartella.",
+      ],
       punti: [
         "Le carte illuminate sono quelle che il Jolly può cambiare (di solito cambia il numero, il seme resta).",
         "La barra dice cosa fare e ha «Annulla»: il Jolly non può chiudere la partita.",
@@ -245,6 +279,11 @@ export function passiDelTutorial() {
       testo:
         "Le lenticchie sono i crediti: servono solo a giocare, non hanno valore reale e non si cambiano con denaro. In alto vedi quelli in palio e i tuoi. La partita finisce con la Combocard Reale. Tocca a te: buon divertimento!",
       bersagli: ["header dl"],
+      dettagli: [
+        "La partita finisce quando qualcuno completa la Combocard Reale, o quando tutti gli altri escono: chi resta ottiene i premi non ancora assegnati.",
+        "Se esci prima della fine perdi i crediti d'ingresso; quelli che hai ottenuto restano tuoi.",
+        "Il creatore può mettere in pausa la partita: il turno e il Jolly restano fermi. Se il creatore resta assente per 5 minuti, la partita riparte da sola.",
+      ],
       applica: (stato) => {
         stato.vittoriaRecente = null;
       },

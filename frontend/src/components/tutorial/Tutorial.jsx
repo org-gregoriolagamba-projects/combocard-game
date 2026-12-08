@@ -26,11 +26,13 @@ import { posizionaFumetto } from "../../utils/tutorial.layout";
 const MARGINE = 6;
 // The width the bubble would like: a phone gets what the screen gives it, a desktop a narrower one, beside the sheet
 const LARGHEZZA_TELEFONO = 360;
-const LARGHEZZA_DESKTOP = 340;
+const LARGHEZZA_DESKTOP = 372;
 const QUERY_DESKTOP = "(min-width: 1024px)";
 
 // The list of the media query, or null where the browser has none to give
 const listaDesktop = () => window.matchMedia?.(QUERY_DESKTOP) ?? null;
+// A part that the screen hides at this width (display: none) is not there to be lit; where the browser cannot tell, it is
+const eVisibile = (el) => el.checkVisibility?.() ?? true;
 const eDesktop = () => listaDesktop()?.matches === true;
 
 // Which side of the bubble has the arrow: the corner that points to the lit part (two borders of a turned square)
@@ -64,6 +66,8 @@ function Tutorial({ nome, onFine }) {
   const [buchi, setBuchi] = useState([]);
   const [desktop, setDesktop] = useState(eDesktop);
   const [posizione, setPosizione] = useState(null);
+  const [dettagliAperti, setDettagliAperti] = useState(false);
+  const idDettagli = useId();
   const idMaschera = useId();
   const idTitolo = useId();
   const idTesto = useId();
@@ -114,7 +118,8 @@ function Tutorial({ nome, onFine }) {
   // The parts of the real screen that the step lights up: measured, and measured again when the screen moves or changes
   const misura = useCallback(() => {
     const dentro = schermo.current;
-    const trovati = passo.bersagli.map((selettore) => dentro.querySelector(selettore)).filter(Boolean);
+    // A selector can have two places (the bar of a phone, the panel of a desktop): the one that is shown is lit
+    const trovati = passo.bersagli.map((selettore) => [...dentro.querySelectorAll(selettore)].find(eVisibile)).filter(Boolean);
     const nuovi = trovati
       .map((el) => el.getBoundingClientRect())
       .map((r) => ({ x: r.left - MARGINE, y: r.top - MARGINE, w: r.width + MARGINE * 2, h: r.height + MARGINE * 2 }));
@@ -123,7 +128,7 @@ function Tutorial({ nome, onFine }) {
   }, [passo]);
 
   useLayoutEffect(() => {
-    const primo = schermo.current?.querySelector(passo.bersagli[0]);
+    const primo = [...schermo.current.querySelectorAll(passo.bersagli[0])].find(eVisibile);
     // What is lit is brought into view (the header and the bar are always there)
     if (primo && !primo.closest("header") && !primo.closest('[data-testid="barra-azione"]')) {
       primo.scrollIntoView?.({ block: "center", behavior: "auto" });
@@ -155,7 +160,7 @@ function Tutorial({ nome, onFine }) {
         desktop,
       }),
     );
-  }, [buchi, desktop, indice]);
+  }, [buchi, desktop, indice, dettagliAperti]);
 
   // The key of the step is on "Avanti": a keyboard goes through the lesson with Enter
   // (the bubble is hidden until it has its place, and a hidden button cannot take the focus: it is asked again when it is placed)
@@ -165,7 +170,12 @@ function Tutorial({ nome, onFine }) {
   }, [indice, collocato]);
 
   const salta = () => onFine({ completato: false });
-  const avanti = () => (ultimo ? onFine({ completato: true }) : setIndice((i) => i + 1));
+  // A step opens with its details closed (the ones of the step before are not the ones of this)
+  const vaiAlPasso = (i) => {
+    setDettagliAperti(false);
+    setIndice(i);
+  };
+  const avanti = () => (ultimo ? onFine({ completato: true }) : vaiAlPasso(indice + 1));
 
   const handleKeyDown = (event) => {
     if (event.key === "Escape") {
@@ -297,10 +307,17 @@ function Tutorial({ nome, onFine }) {
             {passo.testo}
           </p>
         )}
+        {passo.dettagli && dettagliAperti && (
+          <div id={idDettagli} className="mt-1.5 max-h-[38vh] space-y-1.5 overflow-y-auto border-t border-linea pt-1.5 text-[13px] leading-snug text-testo-2">
+            {passo.dettagli.map((d, i) => (
+              <p key={i}>{d}</p>
+            ))}
+          </div>
+        )}
         <div className="mt-2 flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setIndice((i) => Math.max(0, i - 1))}
+            onClick={() => vaiAlPasso(Math.max(0, indice - 1))}
             disabled={indice === 0}
             className="pezzo min-h-[44px] rounded-xl border-2 border-linea-forte bg-notte-700 px-3 text-sm font-bold text-testo hover:bg-notte-600 disabled:cursor-not-allowed disabled:text-testo-3"
           >
@@ -310,10 +327,21 @@ function Tutorial({ nome, onFine }) {
             ref={avantiRef}
             type="button"
             onClick={avanti}
-            className="pezzo pezzo-oro min-h-[44px] flex-1 rounded-xl bg-oro px-3 text-sm font-bold text-inchiostro-900 hover:bg-oro-dark"
+            className="pezzo pezzo-oro min-h-[44px] min-w-0 flex-1 rounded-xl bg-oro px-3 text-sm font-bold text-inchiostro-900 hover:bg-oro-dark"
           >
             {ultimo ? "Inizia a giocare" : "Avanti"}
           </button>
+          {passo.dettagli && (
+            <button
+              type="button"
+              onClick={() => setDettagliAperti((aperti) => !aperti)}
+              aria-expanded={dettagliAperti}
+              aria-controls={idDettagli}
+              className="min-h-[44px] whitespace-nowrap rounded-lg px-1.5 text-sm font-bold text-testo-2 underline decoration-2 underline-offset-4 hover:text-testo"
+            >
+              Dettagli {dettagliAperti ? "▴" : "▾"}
+            </button>
+          )}
           {!ultimo && (
             <button
               type="button"

@@ -31,7 +31,7 @@ describe('Tutorial: the practice game on the real screen', () => {
 
     const dialogo = screen.getByRole('dialog', { name: 'Questa è la tua cartella' });
     expect(dialogo).toHaveAttribute('aria-modal', 'true');
-    expect(within(dialogo).getByText('Passo 1 di 9')).toBeInTheDocument();
+    expect(within(dialogo).getByText('Passo 1 di 10')).toBeInTheDocument();
     expect(within(dialogo).getByText(/ricevi 25 carte/)).toBeInTheDocument();
   });
 
@@ -67,7 +67,7 @@ describe('Tutorial: the practice game on the real screen', () => {
     fireEvent.click(avanti());
 
     expect(screen.getByRole('dialog', { name: 'Esce una carta' })).toBeInTheDocument();
-    expect(screen.getByText('Passo 2 di 9')).toBeInTheDocument();
+    expect(screen.getByText('Passo 2 di 10')).toBeInTheDocument();
     expect(schermo().querySelector('button[aria-label="Cinque di Coppe, coperta"]')).not.toBeNull();
     expect(within(schermo().querySelector('header')).getByText(/Cinque/)).toBeInTheDocument();
   });
@@ -75,7 +75,7 @@ describe('Tutorial: the practice game on the real screen', () => {
   test('"A un passo": the strip of the real screen says what is missing and the card has its ring', () => {
     const { schermo, avanti } = apri();
 
-    vai(avanti, 2);
+    vai(avanti, 3);
 
     expect(screen.getByRole('dialog', { name: 'A un passo' })).toBeInTheDocument();
     expect(within(schermo()).getByText(/Ti servono:/)).toHaveTextContent('Cinque di Spade');
@@ -85,7 +85,7 @@ describe('Tutorial: the practice game on the real screen', () => {
   test('the ring has a step of its own: the card that is missing is lit alone, so the card of the lesson does not cover it', async () => {
     const { container, avanti } = apri();
 
-    vai(avanti, 3);
+    vai(avanti, 4);
 
     expect(screen.getByRole('dialog', { name: 'La carta che ti serve' })).toBeInTheDocument();
     await waitFor(() => expect(container.querySelectorAll('[data-buco]')).toHaveLength(1));
@@ -95,7 +95,7 @@ describe('Tutorial: the practice game on the real screen', () => {
     const { schermo, avanti } = apri();
     expect(within(schermo().querySelector('header')).getByText('400')).toBeInTheDocument();
 
-    vai(avanti, 4);
+    vai(avanti, 5);
 
     expect(screen.getByRole('dialog', { name: 'La collezione si ottiene da sola' })).toBeInTheDocument();
     expect(within(schermo().querySelector('header')).getByText('420')).toBeInTheDocument();
@@ -105,7 +105,7 @@ describe('Tutorial: the practice game on the real screen', () => {
   test('the Jolly steps: the pill of the strip, then the mode with the bar of the real screen, then the card changed', () => {
     const { schermo, avanti } = apri();
 
-    vai(avanti, 5);
+    vai(avanti, 6);
     expect(within(schermo()).getByTestId('a-un-passo-sequenza')).toBeInTheDocument();
 
     fireEvent.click(avanti());
@@ -126,7 +126,7 @@ describe('Tutorial: the practice game on the real screen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Indietro' }));
     fireEvent.click(screen.getByRole('button', { name: 'Indietro' }));
 
-    expect(screen.getByText('Passo 1 di 9')).toBeInTheDocument();
+    expect(screen.getByText('Passo 1 di 10')).toBeInTheDocument();
     expect(schermo().querySelector('button[aria-label="Cinque di Coppe, coperta"]')).toBeNull();
     expect(within(schermo().querySelector('header')).getByText('400')).toBeInTheDocument();
   });
@@ -140,9 +140,9 @@ describe('Tutorial: the practice game on the real screen', () => {
   test('the last step says "Inizia a giocare", has no "Salta", and ends the lesson as done', () => {
     const { avanti, onFine } = apri();
 
-    vai(avanti, 8);
+    vai(avanti, 9);
 
-    expect(screen.getByText('Passo 9 di 9')).toBeInTheDocument();
+    expect(screen.getByText('Passo 10 di 10')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Salta/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Inizia a giocare' }));
     expect(onFine).toHaveBeenCalledWith({ completato: true });
@@ -200,15 +200,16 @@ describe('Tutorial: the practice game on the real screen', () => {
     expect(onFine).not.toHaveBeenCalled();
   });
 
-  test('at the last step the first button is "Indietro" (there is no "Salta")', () => {
+  test('at the last step there is no "Salta": the key Tab goes from "Indietro" back to "Dettagli", the last button', () => {
     const { avanti } = apri();
-    vai(avanti, 8);
+    vai(avanti, 9);
 
     const indietro = screen.getByRole('button', { name: 'Indietro' });
     indietro.focus();
     fireEvent.keyDown(indietro, { key: 'Tab', shiftKey: true });
 
-    expect(screen.getByRole('button', { name: 'Inizia a giocare' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: /Dettagli/ })).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Salta il tutorial' })).toBeNull();
   });
 
   const conDesktop = (si) => {
@@ -305,6 +306,91 @@ describe('Tutorial: the practice game on the real screen', () => {
     expect(schermo().className).toMatch(/animate-estrai\]:animate-none/);
   });
 
+  test('a step with details has "Dettagli": it opens the long explanations in the bubble, and the next step has it closed again', () => {
+    const { avanti } = apri();
+    expect(screen.queryByRole('button', { name: /Dettagli/ })).toBeNull();
+
+    vai(avanti, 2);
+    const dettagli = screen.getByRole('button', { name: /Dettagli/ });
+    expect(dettagli).toHaveAttribute('aria-expanded', 'false');
+    expect(within(fumetto()).queryByText(/cartellino giallo/)).toBeNull();
+
+    fireEvent.click(dettagli);
+
+    expect(dettagli).toHaveAttribute('aria-expanded', 'true');
+    expect(within(fumetto()).getByText(/cartellino giallo/)).toBeInTheDocument();
+    expect(within(fumetto()).getByText(/Tranquillo/)).toBeInTheDocument();
+
+    fireEvent.click(dettagli);
+    expect(within(fumetto()).queryByText(/cartellino giallo/)).toBeNull();
+
+    fireEvent.click(dettagli);
+    fireEvent.click(avanti());
+    expect(screen.queryByRole('button', { name: /Dettagli/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Indietro' }));
+    expect(screen.getByRole('button', { name: /Dettagli/ })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('the details are in the bubble that is told to the readers of the screen, and the key Tab goes through "Dettagli" too', () => {
+    const { avanti } = apri();
+    vai(avanti, 2);
+    const dettagli = screen.getByRole('button', { name: /Dettagli/ });
+
+    expect(dettagli).toHaveAttribute('aria-controls');
+    fireEvent.click(dettagli);
+    expect(document.getElementById(dettagli.getAttribute('aria-controls'))).toHaveTextContent(/ultimi 5 secondi/);
+    const salta = screen.getByRole('button', { name: 'Salta il tutorial' });
+    salta.focus();
+    fireEvent.keyDown(salta, { key: 'Tab' });
+    expect(screen.getByRole('button', { name: 'Indietro' })).toHaveFocus();
+  });
+
+  test('the bubble is placed again when the details open (it is taller)', async () => {
+    const ripristina = conRettangolo({ top: 300, bottom: 350, left: 100, right: 200, width: 100, height: 50, x: 100, y: 300 });
+    let altezza = 150;
+    const originale = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => altezza });
+    try {
+      const { avanti } = apri();
+      vai(avanti, 2);
+      await waitFor(() => expect(fumetto()).toHaveAttribute('data-lato', 'sotto'));
+      const prima = fumetto().style.top;
+
+      altezza = 400;
+      fireEvent.click(screen.getByRole('button', { name: /Dettagli/ }));
+
+      // Taller, it does not fit under what is lit any more: it goes over it
+      await waitFor(() => expect(fumetto().style.top).not.toBe(prima));
+    } finally {
+      Object.defineProperty(HTMLElement.prototype, 'offsetHeight', originale);
+      ripristina();
+    }
+  });
+
+  test('the bar of a phone and the panel of a desktop are the same place for the lesson: the one that is shown is lit', async () => {
+    const rettangolo = Element.prototype.getBoundingClientRect;
+    const visibilita = Element.prototype.checkVisibility;
+    // On a wide screen the fixed bar is hidden (display: none) and the panel beside the sheet is shown
+    Element.prototype.checkVisibility = function () {
+      return !this.matches('[data-testid="barra-azione"]');
+    };
+    Element.prototype.getBoundingClientRect = function () {
+      return this.matches('[data-testid="azione-pannello"]')
+        ? { top: 500, bottom: 560, left: 40, right: 400, width: 360, height: 60, x: 40, y: 500 }
+        : { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0 };
+    };
+    try {
+      const { container, avanti } = apri();
+      vai(avanti, 2);
+
+      await waitFor(() => expect(container.querySelector('[data-buco]')).toHaveAttribute('x', '34'));
+      expect(container.querySelector('[data-buco]')).toHaveAttribute('y', '494');
+    } finally {
+      Element.prototype.getBoundingClientRect = rettangolo;
+      Element.prototype.checkVisibility = visibilita;
+    }
+  });
+
   test('the bubble is small: the progress, the title, a short text and the three buttons', () => {
     apri();
 
@@ -388,7 +474,7 @@ describe('Tutorial: the practice game on the real screen', () => {
   test('nothing is asked of the server and nothing of the real game is touched', () => {
     const { avanti } = apri();
 
-    vai(avanti, 8);
+    vai(avanti, 9);
 
     for (const nome of Object.keys(gameService)) {
       expect(gameService[nome]).not.toHaveBeenCalled();
@@ -401,9 +487,9 @@ describe('Tutorial: the practice game on the real screen', () => {
   test('the words are the ones of the game: no money, no winning', () => {
     const { avanti } = apri();
     const testi = [];
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 10; i++) {
       testi.push(screen.getByRole('dialog').textContent);
-      if (i < 8) fireEvent.click(avanti());
+      if (i < 9) fireEvent.click(avanti());
     }
 
     expect(testi.join(' ')).not.toMatch(/vint[oaie]|vinc|montepremi|€|euro|soldi|premio in denaro/i);

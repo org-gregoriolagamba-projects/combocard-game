@@ -445,7 +445,7 @@ describe('HallScreen', () => {
       test('finishing it ("Inizia a giocare") tells the server too', { timeout: 30000 }, async () => {
         renderWithProviders(<HallScreen />, { preloadedState: conTutorial(null) });
 
-        for (let i = 0; i < 8; i++) fireEvent.click(screen.getByRole('button', { name: /^Avanti$/ }));
+        for (let i = 0; i < 9; i++) fireEvent.click(screen.getByRole('button', { name: /^Avanti$/ }));
         fireEvent.click(screen.getByRole('button', { name: 'Inizia a giocare' }));
 
         await waitFor(() => expect(playerService.tutorialVisto).toHaveBeenCalledWith('p1'));
