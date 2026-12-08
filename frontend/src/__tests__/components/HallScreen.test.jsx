@@ -38,6 +38,71 @@ describe('HallScreen', () => {
     serve();
   });
 
+  describe('"Invita gli amici"', () => {
+    afterEach(() => {
+      delete navigator.share;
+      delete navigator.clipboard;
+    });
+
+    test('is among the links of the hall, easy to tap', async () => {
+      renderWithProviders(<HallScreen />, { preloadedState: state() });
+
+      const pulsante = await screen.findByRole('button', { name: /Invita gli amici/ });
+      expect(pulsante.className).toContain('min-h-[44px]');
+    });
+
+    test('hands the phone the text and the link of the app, with nothing of the player', async () => {
+      const share = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+      renderWithProviders(<HallScreen />, { preloadedState: state() });
+
+      fireEvent.click(await screen.findByRole('button', { name: /Invita gli amici/ }));
+
+      await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
+      const dato = share.mock.calls[0][0];
+      expect(dato.title).toBe('ComboCard');
+      expect(dato.url).toBe(`${window.location.origin}/`);
+      expect(dato.text).toMatch(/^Scarica ComboCard/);
+      expect(dato.text).toMatch(/crediti di gioco/);
+      expect(JSON.stringify(dato)).not.toMatch(/Anna|p1/);
+    });
+
+    test('a player who closes the sheet gets no message', async () => {
+      Object.defineProperty(navigator, 'share', {
+        value: vi.fn().mockRejectedValue(Object.assign(new Error('closed'), { name: 'AbortError' })),
+        configurable: true,
+      });
+      const { store } = renderWithProviders(<HallScreen />, { preloadedState: state() });
+
+      fireEvent.click(await screen.findByRole('button', { name: /Invita gli amici/ }));
+
+      await waitFor(() => expect(navigator.share).toHaveBeenCalled());
+      expect(store.getState().ui.toasts).toHaveLength(0);
+    });
+
+    test('where the phone cannot share it copies the text and the link and says so', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+      const { store } = renderWithProviders(<HallScreen />, { preloadedState: state() });
+
+      fireEvent.click(await screen.findByRole('button', { name: /Invita gli amici/ }));
+
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining(`${window.location.origin}/`)));
+      await waitFor(() => expect(store.getState().ui.toasts.at(-1).message).toMatch(/invito copiato/i));
+    });
+
+    test('if it cannot copy either it says how to do it by hand', async () => {
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockRejectedValue(new Error('no')) }, configurable: true });
+      document.execCommand = vi.fn().mockReturnValue(false);
+      const { store } = renderWithProviders(<HallScreen />, { preloadedState: state() });
+
+      fireEvent.click(await screen.findByRole('button', { name: /Invita gli amici/ }));
+
+      await waitFor(() => expect(store.getState().ui.toasts.at(-1)).toMatchObject({ type: 'error' }));
+      delete document.execCommand;
+    });
+  });
+
   describe('the invitations to play again', () => {
     const invito = { gameId: 'g2', daGameId: 'g1', creatore: 'Anna', maxPlayers: 4, requiredCredits: 100, scadenzaIn: 600000 };
 

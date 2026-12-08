@@ -6,7 +6,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { DoorOpen, GraduationCap, History, Plus, ShieldCheck } from "lucide-react";
+import { DoorOpen, GraduationCap, History, Plus, Share2, ShieldCheck } from "lucide-react";
 import { takeCredits, logout, segnaTutorialVisto } from "../../store/slices/playerSlice";
 import { fetchLobby, createGame, joinGame, joinGameByCode } from "../../store/slices/gameSlice";
 import { fetchInviti } from "../../store/slices/rigiocaSlice";
@@ -14,6 +14,8 @@ import { fetchSettings } from "../../store/slices/settingsSlice";
 import { setScreen, addToast } from "../../store/slices/uiSlice";
 import { useEntraInPartita } from "../../hooks/useEntraInPartita";
 import { NOMI_RITMO, descrizioneRitmo } from "../../utils/ritmo.utils";
+import { condividi } from "../../utils/condividi.utils";
+import { linkApp, testoInvitoApp } from "../../utils/codicePartita";
 import { Modal, Button, Input, Footer, Disclosure } from "../common";
 import PilaCrediti from "./PilaCrediti";
 import DeleteAccountDialog from "./DeleteAccountDialog";
@@ -86,6 +88,16 @@ function HallScreen() {
   // before it existed), once in a visit; and when the player asks for it, without changing what the server remembers
   const tutorialVistoIl = useSelector((state) => state.player.tutorialVistoIl);
   const [tutorial, setTutorial] = useState(null);
+
+  // The invitation to download the app: the sheet of the phone, or the text and the link copied. Closing the sheet is not an error.
+  const invitaAmici = async () => {
+    const esito = await condividi({ titolo: "ComboCard", testo: testoInvitoApp(), url: linkApp(window.location.origin) });
+    if (esito === "copiato") {
+      dispatch(addToast({ message: "Invito copiato: incollalo dove vuoi", type: "success" }));
+    } else if (esito === "non-copiato") {
+      dispatch(addToast({ message: "Non riesco a copiare: manda agli amici l'indirizzo del sito", type: "error" }));
+    }
+  };
   const tutorialProposto = useRef(false);
   useEffect(() => {
     if (!tutorialProposto.current && daMostrare(tutorialVistoIl)) {
@@ -349,6 +361,14 @@ function HallScreen() {
             >
               <GraduationCap size={18} aria-hidden="true" />
               Tutorial
+            </button>
+            <button
+              type="button"
+              onClick={invitaAmici}
+              className="flex min-h-[44px] max-w-full items-center gap-2 rounded-lg px-3 text-sm font-bold text-testo underline decoration-2 underline-offset-4 hover:text-oro"
+            >
+              <Share2 size={18} aria-hidden="true" />
+              Invita gli amici a scaricare l&apos;app
             </button>
             {/* Only an admin sees the way in: the server refuses everybody else anyway */}
             {role === "admin" ? (
