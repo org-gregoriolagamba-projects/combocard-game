@@ -63,13 +63,15 @@ SELECT json_build_object(
 );
 ```
 
+**Le segnalazioni.** Chi ha premuto «Segnala» ha mandato per e-mail il suo nome utente, la partita e i dati del dispositivo (oggetto «ComboCard: segnalazione di un problema di collegamento»): stanno nella **casella di info@combocard.it** (`support@` è un alias che vi inoltra), per 90 giorni. Per ogni richiesta di accesso si cerca lì il nome utente e si aggiunge alla copia ciò che si trova (il testo dei messaggi, senza altro); se non c'è niente, lo si scrive.
+
 Si rilegge il file prima di mandarlo (nei motivi scritti dall'admin potrebbe esserci qualcosa su altre persone: si toglie) e si manda **all'e-mail dell'account**, insieme a: per quali scopi si trattano i dati, per quanto, a chi li comunichiamo (i fornitori del [registro](REGISTRO_TRATTAMENTI.md)) e i suoi diritti (è quello che dice già l'informativa). Chi chiede solo «quali dati avete» si può rimandare all'informativa, se basta.
 
 ### Correzione (art. 16)
 Il **nome utente** lo cambia l'admin (scheda «Utenti» → «Modifica»). L'**e-mail** la cambia l'utente dalla hall («Il tuo account» → «Cambia e-mail»), con la password. Altri dati da correggere non ce ne sono.
 
 ### Cancellazione (art. 17)
-Può farlo da solo: hall → «Il tuo account» → «Elimina il mio account» (con la password). Se non riesce, o non ricorda la password, lo fa l'admin (scheda «Utenti» → «Accesso» → «Elimina l'account», con il motivo «richiesta dell'utente»). Non si può eliminare chi è in una partita in attesa o in corso: prima la lascia, o l'admin la annulla (con rimborso dei crediti). Nella risposta si dice **cosa resta, senza il suo nome**, come scrive l'informativa: i movimenti di crediti, le partite concluse, il registro delle operazioni, la data di creazione e le accettazioni dei termini. Si scrive anche che i crediti si azzerano senza rimborso, perché non hanno valore reale.
+Può farlo da solo: hall → «Il tuo account» → «Elimina il mio account» (con la password). Se non riesce, o non ricorda la password, lo fa l'admin (scheda «Utenti» → «Accesso» → «Elimina l'account», con il motivo «richiesta dell'utente»). Non si può eliminare chi è in una partita in attesa o in corso: prima la lascia, o l'admin la annulla (con rimborso dei crediti). Nella risposta si dice **cosa resta, senza il suo nome**, come scrive l'informativa: i movimenti di crediti, le partite concluse, il registro delle operazioni, la data di creazione e le accettazioni dei termini. Si scrive anche che i crediti si azzerano senza rimborso, perché non hanno valore reale. **Si cercano anche le segnalazioni** del giocatore nella casella di info@ (per nome utente, oggetto «ComboCard: segnalazione di un problema di collegamento») e si cancellano; nella risposta si dice se ce n'erano.
 
 ### Limitazione e opposizione (artt. 18 e 21)
 Per la **limitazione** si sospende l'account (scheda «Utenti» → «Accesso» → «Sospendi l'accesso», con il motivo): chiude le sessioni e non fa più entrare. Per l'**opposizione** si valuta (l'unico trattamento a legittimo interesse è la sicurezza: log, limiti, registro); se non ci sono motivi più forti si cancella l'account.

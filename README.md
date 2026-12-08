@@ -171,6 +171,7 @@ All the routes below require `Authorization: Bearer <access token>`. The acting 
 | POST | `/api/games/:gameId/join` | Join a game |
 | POST | `/api/games/join-by-code` | Join a game with its short code (`AB-123-CD`) or with its id; the failed attempts are limited |
 | POST | `/api/games/:gameId/rematch` | Rigioca: from a finished game, a new game by invitation with the same players and rules (one who stayed until the end; one rematch for each game) |
+| POST | `/api/support/report` | The player reports a problem of connection ("Segnala"): the data of the device go by e-mail to `SUPPORT_EMAIL` (3 an hour for each player; `503` if there is no address) |
 | POST | `/api/games/:gameId/rematch/decline` | An invited player gives the rematch up (the id of the new game): out of the invited, a seat less; if the ones left are all in it starts, if nobody is left it is deleted |
 | GET | `/api/games/rematch-invites` | The invitations to a rematch that the player has now |
 | POST | `/api/games/:gameId/start` | Start the game (creator only) |

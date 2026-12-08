@@ -126,6 +126,7 @@ test.describe('Protected routes @critical', () => {
     ['post', '/api/games/any/leave'],
     ['post', '/api/games/any/rematch'],
     ['post', '/api/games/any/rematch/decline'],
+    ['post', '/api/support/report'],
     ['get', '/api/players/any'],
     ['post', '/api/players/any/take-credits'],
     ['get', '/api/game/lobby'],

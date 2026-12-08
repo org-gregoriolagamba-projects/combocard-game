@@ -249,6 +249,7 @@ chmod 600 backend/.env
 | `TRUST_PROXY` | The number of proxies between the visitor and the server: `1` behind Nginx, **`3` on Render behind Cloudflare** (see [TRUST_PROXY](#trust_proxy-behind-proxies)). Without it every user appears to have the IP of the first proxy and they all share the same request and login attempt limits |
 | `COOKIE_SECURE` | Not needed: it is already on in production |
 | `MAIL_PROVIDER`, `RESEND_API_KEY`, `MAIL_FROM` | The server **does not start** in production without them: every new account is asked for an e-mail and gets a code by mail. See [E-mail](#e-mail-resend) |
+| `SUPPORT_EMAIL` | **Optional.** The address where the **reports of a problem** go (the button "Segnala" of the game screen), for example `support@combocard.it`; one address (the server does not start if it is set and is not one). With none, the reports are off: the route answers `503` and the game does not show the button. Each report is an e-mail written with the same provider as the codes; a player can send three an hour. |
 
 Migrations run automatically at startup.
 

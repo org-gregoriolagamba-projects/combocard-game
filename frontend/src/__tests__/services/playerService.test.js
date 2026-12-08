@@ -9,7 +9,7 @@ describe('playerService.acceptTerms', () => {
 
     const result = await playerService.acceptTerms('p1');
 
-    expect(api.post).toHaveBeenCalledWith('/players/p1/accept-terms', { version: '2026-2' });
+    expect(api.post).toHaveBeenCalledWith('/players/p1/accept-terms', { version: '2026-3' });
     expect(result).toEqual({ success: true, terminiAccettatiIl: '2026-11-22T10:00:00.000Z', terminiVersione: '2026-1' });
   });
 });

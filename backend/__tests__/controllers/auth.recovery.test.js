@@ -68,7 +68,7 @@ function createContext() {
 }
 
 const signUp = (ctx, { username = 'Anna', email = ANNA } = {}) =>
-  ctx.call(register, { body: { username, password: PASSWORD, email, acceptTerms: true, termsVersion: '2026-2', confirmAdult: true } });
+  ctx.call(register, { body: { username, password: PASSWORD, email, acceptTerms: true, termsVersion: '2026-3', confirmAdult: true } });
 const asPlayer = (res) => ({ playerId: res.data.player.id, role: 'player' });
 const lastCode = (address) => getOutbox(address).at(-1)?.text.match(/\b(\d{6})\b/)?.[1];
 // The work after the answer (the code is issued and sent when the answer has already left)

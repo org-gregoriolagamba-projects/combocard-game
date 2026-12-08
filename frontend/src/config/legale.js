@@ -12,7 +12,7 @@
  */
 
 export const LEGALE = {
-  versione: "2026-2",
+  versione: "2026-3",
   titolare: "Gregorio La Gamba",
   // 18 years, after the opinion of the lawyer (28 November 2026): the game has draws, a fee and prizes, even if in credits
   etaMinima: 18,
@@ -53,7 +53,7 @@ export const LEGALE = {
       nome: "Resend",
       societa: "Plus Five Five, Inc.",
       paese: "Stati Uniti",
-      ruolo: "invio dei messaggi con i codici di verifica e di recupero della password",
+      ruolo: "invio dei messaggi con i codici di verifica e di recupero della password, e delle segnalazioni che il giocatore sceglie di inviare",
       // Its documentation (28/11/2026): the region chosen decides where the messages are sent from, not where
       // the data are kept: account data, metadata, logs and API records stay in the United States
       dove: "i metadati, i log e i registri restano negli Stati Uniti anche con la regione UE, e Resend non dichiara per quanto tempo li conserva",
@@ -78,8 +78,12 @@ export const LEGALE = {
   // What Cloudflare keeps about the traffic: we use the free plan and have switched on no log of the requests
   conservazioneCloudflare: "non conserviamo i log delle richieste: non ne abbiamo attivato nessuno nel nostro account",
   // How long Neon keeps the history of the database for the restore: the free plan keeps 6 hours of it
+  // The reports that a player sends with "Segnala" stay in the mailbox of the support this long, then they are deleted by hand
+  conservazioneSegnalazioni: "90 giorni",
   conservazioneBackup: "6 ore (la cronologia del piano gratuito di Neon, che poi viene eliminata)",
   // The day the texts came into force, written as the texts show it (28 November 2026, said by the owner).
   // If the site is published later, change it and the version of the texts if they changed.
-  vigenteDal: "28 novembre 2026",
+  // The version 2026-3 (the reports of a problem) comes into force on the day of the release: the release writes the date here.
+  // With `null` the texts say "[da indicare]" and `check-docs.mjs --release` stops a release that still has it
+  vigenteDal: null,
 };

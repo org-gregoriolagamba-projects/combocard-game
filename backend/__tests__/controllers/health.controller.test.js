@@ -6,6 +6,7 @@
 
 import { jest } from '@jest/globals';
 import { healthCheck, publicStatus } from '../../src/controllers/health.controller.js';
+import mailConfig from '../../src/config/mail.js';
 
 describe('Health Controller', () => {
   let mockReq;
@@ -94,14 +95,41 @@ describe('maintenance in the health check and the public status', () => {
 
     const status = answer(publicStatus, state);
 
-    expect(status).toEqual({
+    expect(status).toMatchObject({
       maintenance: { active: true, message: 'Torno alle 22', endsAt: null },
       announcement: { id: 2, message: 'Ciao', severity: 'info', startsAt: null, endsAt: null },
     });
     expect(JSON.stringify(status)).not.toMatch(/Anna|p9|updatedBy/);
   });
 
+  test('the status says whether the reports of a problem are on (there is an address for them), and not the address', () => {
+    const prima = mailConfig.supportEmail;
+    try {
+      mailConfig.supportEmail = 'support@example.com';
+      const attive = answer(publicStatus, { announcement: { active: false }, maintenance: { active: false } });
+      mailConfig.supportEmail = '';
+      const spente = answer(publicStatus, { announcement: { active: false }, maintenance: { active: false } });
+
+      expect(attive.segnalazioni).toBe(true);
+      expect(spente.segnalazioni).toBe(false);
+      expect(JSON.stringify(attive)).not.toContain('example.com');
+    } finally {
+      mailConfig.supportEmail = prima;
+    }
+  });
+
+  test('with no state at all the status says nothing is published and the reports are off', () => {
+    const prima = mailConfig.supportEmail;
+    try {
+      mailConfig.supportEmail = '';
+
+      expect(answer(publicStatus, undefined)).toEqual({ maintenance: null, announcement: null, segnalazioni: false });
+    } finally {
+      mailConfig.supportEmail = prima;
+    }
+  });
+
   test('with nothing published the status has nothing', () => {
-    expect(answer(publicStatus, { announcement: { active: false }, maintenance: { active: false } })).toEqual({ maintenance: null, announcement: null });
+    expect(answer(publicStatus, { announcement: { active: false }, maintenance: { active: false } })).toMatchObject({ maintenance: null, announcement: null });
   });
 });

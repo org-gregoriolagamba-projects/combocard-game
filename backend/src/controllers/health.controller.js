@@ -6,6 +6,7 @@
 
 import { sendSuccess } from "../utils/response.utils.js";
 import { isMaintenance, statusView } from "../services/notices.service.js";
+import mailConfig from "../config/mail.js";
 
 /**
  * Health check endpoint
@@ -25,7 +26,8 @@ export const healthCheck = (req, res) => {
  * GET /api/status
  */
 export const publicStatus = (req, res) => {
-  sendSuccess(res, statusView(req.gameState ?? {}));
+  // `segnalazioni`: the reports of a problem are on (there is an address for them); the address is not told
+  sendSuccess(res, { ...statusView(req.gameState ?? {}), segnalazioni: Boolean(mailConfig.supportEmail) });
 };
 
 /**

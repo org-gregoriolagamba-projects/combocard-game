@@ -9,6 +9,22 @@ import { loadMailConfig, assertMailConfig } from '../../src/config/mail.js';
 
 const RESEND = { MAIL_PROVIDER: 'resend', RESEND_API_KEY: 're_key', MAIL_FROM: 'ComboCard <no-reply@combocard.it>' };
 
+describe('SUPPORT_EMAIL: where the reports of a problem go', () => {
+  test('is read, and by default there is none: the reports are off', () => {
+    expect(loadMailConfig({ SUPPORT_EMAIL: 'support@combocard.it' }, 'development').supportEmail).toBe('support@combocard.it');
+    expect(loadMailConfig({}, 'development').supportEmail).toBe('');
+    expect(loadMailConfig({}, 'production').supportEmail).toBe('');
+  });
+
+  test('is not needed to start, in production either; but if it is set it must be an address', () => {
+    expect(() => assertMailConfig(loadMailConfig({ ...RESEND }, 'production'), 'production')).not.toThrow();
+    expect(() => assertMailConfig(loadMailConfig({ ...RESEND, SUPPORT_EMAIL: 'support@combocard.it' }, 'production'), 'production')).not.toThrow();
+    for (const sbagliato of ['support', 'support@', '@combocard.it', 'a b@combocard.it', 'support@combocard.it, altro@x.it']) {
+      expect(() => assertMailConfig(loadMailConfig({ SUPPORT_EMAIL: sbagliato }, 'development'), 'development')).toThrow(/SUPPORT_EMAIL/);
+    }
+  });
+});
+
 describe('loadMailConfig', () => {
   test('outside production the defaults are the console, 10 minutes, 5 tries and 60 seconds', () => {
     expect(loadMailConfig({}, 'development')).toMatchObject({
