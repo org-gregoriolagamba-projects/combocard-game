@@ -2,14 +2,14 @@
  * InvitiRigioca Component
  *
  * In the hall: the invitations to play again. Somebody who stayed until the end of a game proposed a new game with the
- * same players and rules; the player can enter it (the fee is charged when it starts) or ignore the invitation. Each one
+ * same players and rules; the player can enter it (the fee is charged when it starts) or ignore the invitation (the server is told: the new game has a seat less). Each one
  * says who proposed it, the fee, and the minutes left, and goes away by itself when it ends.
  */
 
 import React, { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { joinGame } from "../../store/slices/gameSlice";
-import { removeInvito } from "../../store/slices/rigiocaSlice";
+import { ignoraInvito, removeInvito } from "../../store/slices/rigiocaSlice";
 import { addToast } from "../../store/slices/uiSlice";
 import { useAdesso } from "../../hooks/useAdesso";
 import { useEntraInPartita } from "../../hooks/useEntraInPartita";
@@ -73,7 +73,7 @@ function InvitiRigioca() {
                 <Button type="button" onClick={() => entra(invito)} disabled={pochiCrediti || entrando} className="min-h-[44px]">
                   Entra
                 </Button>
-                <Button type="button" variant="outline" onClick={() => dispatch(removeInvito(invito.gameId))} disabled={entrando} className="min-h-[44px]">
+                <Button type="button" variant="outline" onClick={() => dispatch(ignoraInvito(invito.gameId))} disabled={entrando} className="min-h-[44px]">
                   Ignora
                 </Button>
               </div>

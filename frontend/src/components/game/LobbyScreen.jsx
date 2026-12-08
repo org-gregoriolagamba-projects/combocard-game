@@ -158,6 +158,8 @@ function LobbyScreen() {
                       ? "."
                       : `: ${invitati.mancano === 1 ? "ha" : "hanno"} ancora ${invitati.minuti} ${invitati.minuti === 1 ? "minuto" : "minuti"} per entrare.`
                   }`}
+              {/* Who gave up is not waited for: it is said, so that nobody wonders where they are */}
+              {invitati.rinunce > 0 && ` (${invitati.rinunce} ${invitati.rinunce === 1 ? "ha rinunciato" : "hanno rinunciato"})`}
             </p>
           )}
 

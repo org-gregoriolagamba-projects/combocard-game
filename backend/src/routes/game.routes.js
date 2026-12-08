@@ -72,6 +72,13 @@ router.post("/:gameId/join", gameController.joinGame);
 router.post("/:gameId/rematch", gameController.rematchGame);
 
 /**
+ * @route   POST /api/games/:gameId/rematch/decline
+ * @desc    An invited player gives up the rematch: a seat less, and the game goes on without them
+ * @access  Private
+ */
+router.post("/:gameId/rematch/decline", gameController.declineRematch);
+
+/**
  * @route   POST /api/games/:gameId/start
  * @desc    Start a game
  * @access  Authenticated
