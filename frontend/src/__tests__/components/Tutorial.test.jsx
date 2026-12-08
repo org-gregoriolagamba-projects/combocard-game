@@ -276,12 +276,14 @@ describe('Tutorial: the practice game on the real screen', () => {
   test('on a desktop what is lit at the right edge has the bubble on its left, with the arrow toward it', async () => {
     const ripristinaMedia = conDesktop(true);
     const ripristina = conRettangolo({ top: 300, bottom: 350, left: 850, right: 950, width: 100, height: 50, x: 850, y: 300 });
+    const ripristinaAltezza = conAltezza(150);
     try {
       apri();
 
       await waitFor(() => expect(fumetto()).toHaveAttribute('data-lato', 'sinistra'));
       expect(fumetto().querySelector('[data-freccia="destra"]')).not.toBeNull();
     } finally {
+      ripristinaAltezza();
       ripristina();
       ripristinaMedia();
     }
