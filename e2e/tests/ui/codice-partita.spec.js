@@ -60,7 +60,12 @@ test.describe('The short code of a game @codice', () => {
     await signIn(page, friend);
     await page.getByRole('button', { name: /Unisciti a Partita Privata/ }).click();
     const field = page.getByLabel('Codice Partita');
-    await field.fill(code.replaceAll('-', '').toLowerCase());
+    const scritto = code.replaceAll('-', '').toLowerCase();
+    await field.fill(scritto);
+    // While it is typed the field is left alone (a phone keyboard that is composing loses characters if it is rewritten); the capitals are a style
+    await expect(field).toHaveValue(scritto);
+    // Leaving the field gives the code its format
+    await field.blur();
     await expect(field).toHaveValue(code);
     // In the dialog: the hall lists the waiting games of the other tests, each with its own "Unisciti"
     await page.getByRole('dialog').getByRole('button', { name: 'Unisciti', exact: true }).click();
