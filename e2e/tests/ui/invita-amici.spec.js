@@ -39,7 +39,9 @@ test.describe('Installa @invita', () => {
 });
 
 test.describe('Invitation to the app @invita', () => {
-  test('the hall has no "Installa" where there is nothing to install (a desktop browser without the invitation)', async ({ page, request }) => {
+  test('the hall has no "Installa" where there is nothing to install (a desktop browser without the invitation)', async ({ page, request }, testInfo) => {
+    // On iOS (the project mobile-safari) Safari has the steps of "Aggiungi a Home": there "Installa" is there, as the test above says
+    test.skip(/safari|webkit/i.test(testInfo.project.name), 'on iOS the hall has "Installa"');
     const player = await registerPlayer(request, API_URL, 'Amico');
     await signIn(page, player);
 
