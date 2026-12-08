@@ -26,11 +26,13 @@ import { posizionaFumetto } from "../../utils/tutorial.layout";
 const MARGINE = 6;
 // The width the bubble would like: a phone gets what the screen gives it, a desktop a narrower one, beside the sheet
 const LARGHEZZA_TELEFONO = 360;
-const LARGHEZZA_DESKTOP = 340;
+const LARGHEZZA_DESKTOP = 372;
 const QUERY_DESKTOP = "(min-width: 1024px)";
 
 // The list of the media query, or null where the browser has none to give
 const listaDesktop = () => window.matchMedia?.(QUERY_DESKTOP) ?? null;
+// A part that the screen hides at this width (display: none) is not there to be lit; where the browser cannot tell, it is
+const eVisibile = (el) => el.checkVisibility?.() ?? true;
 const eDesktop = () => listaDesktop()?.matches === true;
 
 // Which side of the bubble has the arrow: the corner that points to the lit part (two borders of a turned square)
@@ -116,7 +118,8 @@ function Tutorial({ nome, onFine }) {
   // The parts of the real screen that the step lights up: measured, and measured again when the screen moves or changes
   const misura = useCallback(() => {
     const dentro = schermo.current;
-    const trovati = passo.bersagli.map((selettore) => dentro.querySelector(selettore)).filter(Boolean);
+    // A selector can have two places (the bar of a phone, the panel of a desktop): the one that is shown is lit
+    const trovati = passo.bersagli.map((selettore) => [...dentro.querySelectorAll(selettore)].find(eVisibile)).filter(Boolean);
     const nuovi = trovati
       .map((el) => el.getBoundingClientRect())
       .map((r) => ({ x: r.left - MARGINE, y: r.top - MARGINE, w: r.width + MARGINE * 2, h: r.height + MARGINE * 2 }));
@@ -125,7 +128,7 @@ function Tutorial({ nome, onFine }) {
   }, [passo]);
 
   useLayoutEffect(() => {
-    const primo = schermo.current?.querySelector(passo.bersagli[0]);
+    const primo = [...(schermo.current?.querySelectorAll(passo.bersagli[0]) ?? [])].find(eVisibile);
     // What is lit is brought into view (the header and the bar are always there)
     if (primo && !primo.closest("header") && !primo.closest('[data-testid="barra-azione"]')) {
       primo.scrollIntoView?.({ block: "center", behavior: "auto" });
@@ -324,7 +327,7 @@ function Tutorial({ nome, onFine }) {
             ref={avantiRef}
             type="button"
             onClick={avanti}
-            className="pezzo pezzo-oro min-h-[44px] flex-1 rounded-xl bg-oro px-3 text-sm font-bold text-inchiostro-900 hover:bg-oro-dark"
+            className="pezzo pezzo-oro min-h-[44px] min-w-0 flex-1 rounded-xl bg-oro px-3 text-sm font-bold text-inchiostro-900 hover:bg-oro-dark"
           >
             {ultimo ? "Inizia a giocare" : "Avanti"}
           </button>
@@ -334,7 +337,7 @@ function Tutorial({ nome, onFine }) {
               onClick={() => setDettagliAperti((aperti) => !aperti)}
               aria-expanded={dettagliAperti}
               aria-controls={idDettagli}
-              className="min-h-[44px] rounded-lg px-1.5 text-sm font-bold text-testo-2 underline decoration-2 underline-offset-4 hover:text-testo"
+              className="min-h-[44px] whitespace-nowrap rounded-lg px-1.5 text-sm font-bold text-testo-2 underline decoration-2 underline-offset-4 hover:text-testo"
             >
               Dettagli {dettagliAperti ? "▴" : "▾"}
             </button>

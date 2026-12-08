@@ -367,6 +367,30 @@ describe('Tutorial: the practice game on the real screen', () => {
     }
   });
 
+  test('the bar of a phone and the panel of a desktop are the same place for the lesson: the one that is shown is lit', async () => {
+    const rettangolo = Element.prototype.getBoundingClientRect;
+    const visibilita = Element.prototype.checkVisibility;
+    // On a wide screen the fixed bar is hidden (display: none) and the panel beside the sheet is shown
+    Element.prototype.checkVisibility = function () {
+      return !this.matches('[data-testid="barra-azione"]');
+    };
+    Element.prototype.getBoundingClientRect = function () {
+      return this.matches('[data-testid="azione-pannello"]')
+        ? { top: 500, bottom: 560, left: 40, right: 400, width: 360, height: 60, x: 40, y: 500 }
+        : { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0 };
+    };
+    try {
+      const { container, avanti } = apri();
+      vai(avanti, 2);
+
+      await waitFor(() => expect(container.querySelector('[data-buco]')).toHaveAttribute('x', '34'));
+      expect(container.querySelector('[data-buco]')).toHaveAttribute('y', '494');
+    } finally {
+      Element.prototype.getBoundingClientRect = rettangolo;
+      Element.prototype.checkVisibility = visibilita;
+    }
+  });
+
   test('the bubble is small: the progress, the title, a short text and the three buttons', () => {
     apri();
 

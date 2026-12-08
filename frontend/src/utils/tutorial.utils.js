@@ -20,6 +20,10 @@ export const ATTESA_SECONDI = 8;
 export const JOLLY_SECONDI = 30;
 export const JOLLY_DICHIARAZIONI = 3;
 
+// The main action of the game is in a bar fixed at the bottom of a phone and in the panel beside the sheet on a wide screen (the other is
+// hidden): the lesson lights the one that is shown
+const BARRA_O_PANNELLO = '[data-testid="barra-azione"], [data-testid="azione-pannello"]';
+
 const ID_TU = "tu";
 const ID_ALTRO = "altro";
 const PREMI = { tris: 20, sequenza: 20, scopa: 25, napola: 25, combocard_reale: 60 };
@@ -183,8 +187,8 @@ export function passiDelTutorial() {
     {
       id: "tempi",
       titolo: "Il tempo del turno",
-      testo: `Quando tocca a te, la barra in basso ha «Estrai Carta» e il conto del tuo turno: ${durata(TURNO_SECONDI)} in questa partita. Tra una carta e l'altra c'è un'attesa di ${durata(ATTESA_SECONDI)}. Nella lezione il conto è fermo.`,
-      bersagli: ['[data-testid="barra-azione"]'],
+      testo: `Quando tocca a te, premi «Estrai Carta»: accanto c'è il conto del tuo turno, ${durata(TURNO_SECONDI)} in questa partita. Tra una carta e l'altra c'è un'attesa di ${durata(ATTESA_SECONDI)}. Nella lezione il conto è fermo.`,
+      bersagli: [BARRA_O_PANNELLO],
       dettagli: [
         "Negli ultimi 5 secondi del turno si sente un bip per ogni secondo, e una sirena a zero (se i suoni sono accesi).",
         "Se il tempo finisce, la carta esce da sola e ricevi un cartellino giallo. La seconda volta il cartellino è rosso: non estrai più, ma continui a giocare e le tue collezioni restano tue.",
@@ -242,7 +246,7 @@ export function passiDelTutorial() {
       titolo: "Scegli la carta",
       testo:
         "Le carte che il Jolly può cambiare sono illuminate: ne tocchi una e prima di confermare ti dice in che carta si trasforma.",
-      bersagli: ["table", '[data-testid="barra-azione"]'],
+      bersagli: ["table", BARRA_O_PANNELLO],
       dettagli: [
         "Tocca una carta illuminata: l'anteprima dice in che carta si trasforma. «Usa Jolly» la copre subito, «Cambia carta» ti lascia sceglierne un'altra.",
         "Nel Tris, nella Sequenza e nella Napola cambia il numero e il seme resta; nella Scopa cambia il seme e il numero resta.",

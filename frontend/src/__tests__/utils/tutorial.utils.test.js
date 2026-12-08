@@ -81,7 +81,8 @@ describe('the steps', () => {
     const indice = passi.findIndex((p) => p.id === 'tempi');
 
     expect(indice).toBe(passi.findIndex((p) => p.id === 'carta-uscita') + 1);
-    expect(passi[indice].bersagli).toEqual(['[data-testid="barra-azione"]']);
+    // The bar of a phone or the panel of a desktop: the screen shows one of the two
+    expect(passi[indice].bersagli).toEqual(['[data-testid="barra-azione"], [data-testid="azione-pannello"]']);
   });
 
   test('the times of the text are the ones of the practice game and of its clock (what is said is what the screen shows)', () => {
