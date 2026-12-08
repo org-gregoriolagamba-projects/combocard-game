@@ -20,7 +20,7 @@ describe('sendReport', () => {
 
   const call = (playerId, body = { diagnostica: 'Diagnostica ComboCard\nVersione: 3.9.1' }) =>
     new Promise((resolve, reject) => {
-      const res = { status: () => res, json: (payload) => resolve(payload.data); };
+      const res = { status: () => res, json: (payload) => resolve(payload.data) };
       sendReport({ auth: { playerId }, body, gameState }, res, reject);
     });
 
