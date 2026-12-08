@@ -6,7 +6,7 @@
  * without an account.
  */
 
-import React from "react";
+import React, { useLayoutEffect } from "react";
 import PropTypes from "prop-types";
 import { useDispatch } from "react-redux";
 import { ArrowLeft } from "lucide-react";
@@ -47,20 +47,33 @@ LinkTesto.propTypes = {
   children: PropTypes.node.isRequired,
 };
 
-function LegalLayout({ titolo, children }) {
+// The same button above the text and under it: the texts are long, and who reaches the end should not have to go back up
+function PulsanteIndietro() {
   const dispatch = useDispatch();
+
+  return (
+    <button
+      type="button"
+      onClick={() => dispatch(closeLegal())}
+      className="flex min-h-[44px] items-center gap-2 rounded-xl border-2 border-linea-forte bg-notte-700 px-4 font-bold text-testo transition hover:bg-notte-600"
+    >
+      <ArrowLeft size={20} aria-hidden="true" />
+      Indietro
+    </button>
+  );
+}
+
+function LegalLayout({ titolo, children }) {
+  // A text always opens from the top: the page keeps the scroll of the one before (the terms opened from the end of the notice
+  // started at their end)
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [titolo]);
 
   return (
     <div className="min-h-[100dvh] tavolo p-4 max-[359px]:p-2">
       <div className="mx-auto max-w-2xl space-y-4">
-        <button
-          type="button"
-          onClick={() => dispatch(closeLegal())}
-          className="flex min-h-[44px] items-center gap-2 rounded-xl border-2 border-linea-forte bg-notte-700 px-4 font-bold text-testo transition hover:bg-notte-600"
-        >
-          <ArrowLeft size={20} aria-hidden="true" />
-          Indietro
-        </button>
+        <PulsanteIndietro />
 
         <article className="superficie space-y-5 p-5 text-testo-2 max-[359px]:p-3 sm:p-6 [&_li]:ml-5 [&_li]:list-disc [&_p]:leading-relaxed">
           <header>
@@ -71,6 +84,8 @@ function LegalLayout({ titolo, children }) {
           </header>
           {children}
         </article>
+
+        <PulsanteIndietro />
       </div>
     </div>
   );

@@ -23,6 +23,9 @@ vi.mock('socket.io-client', () => {
   };
 });
 
+// jsdom does not scroll: the texts that open from the top call window.scrollTo
+window.scrollTo = vi.fn();
+
 // Mock window.matchMedia
 Object.defineProperty(window, 'matchMedia', {
   writable: true,

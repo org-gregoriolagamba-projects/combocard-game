@@ -182,7 +182,7 @@ describe('AppContent: the terms of use come before the rules', () => {
     fireEvent.click(await screen.findByRole('button', { name: /informativa sulla privacy/i }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Informativa sulla privacy' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /indietro/i }));
+    fireEvent.click(screen.getAllByRole('button', { name: /indietro/i })[0]);
 
     expect(await screen.findByRole('heading', { name: 'Prima di continuare' })).toBeInTheDocument();
     expect(store.getState().ui.currentScreen).toBe('hall');
@@ -207,7 +207,7 @@ describe('AppContent: reading a text from the registration form', () => {
     fireEvent.click(screen.getByLabelText("Ho letto l'informativa sulla privacy e accetto i termini d'uso"));
     fireEvent.click(screen.getByRole('button', { name: 'Informativa sulla privacy' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Informativa sulla privacy' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /indietro/i }));
+    fireEvent.click(screen.getAllByRole('button', { name: /indietro/i }).at(-1));
 
     expect(await screen.findByRole('button', { name: /registrati/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/nome utente/i)).toHaveValue('Anna');
