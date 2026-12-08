@@ -289,6 +289,22 @@ describe('Tutorial: the practice game on the real screen', () => {
     }
   });
 
+  test('no scene of the drawn card on the screen of the lesson, going forward or back: the sheet is never covered or animated', async () => {
+    const { container, avanti, schermo } = apri();
+
+    vai(avanti, 1);
+    await waitFor(() => expect(container.querySelectorAll('[data-buco]')).toHaveLength(2));
+    expect(screen.queryByTestId('rivelazione-carta')).toBeNull();
+
+    vai(avanti, 2);
+    fireEvent.click(screen.getByRole('button', { name: 'Indietro' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Indietro' }));
+    expect(screen.queryByTestId('rivelazione-carta')).toBeNull();
+    // The little movements of the real screen (the new seal, the drawn card, the credits) are off in the lesson
+    expect(schermo().className).toMatch(/animate-sigillo\]:animate-none/);
+    expect(schermo().className).toMatch(/animate-estrai\]:animate-none/);
+  });
+
   test('the bubble is small: the progress, the title, a short text and the three buttons', () => {
     apri();
 

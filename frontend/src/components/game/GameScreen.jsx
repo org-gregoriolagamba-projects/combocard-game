@@ -451,7 +451,8 @@ function GameScreen({ demo = false }) {
       className="min-h-[100dvh] tavolo pb-32 lg:pb-6"
       style={ultimaCartaEstratta ? { "--tinta": TINTE[ultimaCartaEstratta.seme] } : undefined}
     >
-      <RivelazioneCarta carta={ultimaCartaEstratta} />
+      {/* The lesson of the tutorial has no scene of the drawn card: it would cover the sheet it is talking about */}
+      <RivelazioneCarta carta={demo ? null : ultimaCartaEstratta} />
       {vittoriaRecente && <Coriandoli id={vittoriaRecente.tipo} />}
       {/* The header stays on top: the last card, the prize pool, the credits, the way out */}
       <header className="sticky top-[var(--banda-h,0px)] z-30 border-b border-linea-forte bg-notte-800/95 shadow-lg">

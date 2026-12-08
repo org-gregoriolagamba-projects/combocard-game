@@ -203,6 +203,9 @@ function Tutorial({ nome, onFine }) {
       <div
         ref={schermo}
         data-schermo-di-prova
+        // The movements of the real screen (a new seal, the card that is drawn, the credits that count) are off: the lesson says what
+        // happens, and a step that is reached by going back must not replay what had happened
+        className="[&_.animate-conta]:animate-none [&_.animate-estrai]:animate-none [&_.animate-onda]:animate-none [&_.animate-sigillo]:animate-none"
         inert
         aria-hidden="true"
         onClickCapture={FERMA}
