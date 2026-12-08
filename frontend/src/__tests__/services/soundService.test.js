@@ -46,6 +46,33 @@ describe('soundService', () => {
     }
   });
 
+  // The frequencies of the notes of a sound, in order (the fake context keeps them)
+  const frequenze = (nome) => {
+    const prima = note();
+    suona(nome);
+    // The service keeps its context: the notes of this sound are the ones added after the count before
+    return FakeContext.istanze
+      .flatMap((c) => c.oscillatori)
+      .slice(prima)
+      .map((o) => o.frequency.setValueAtTime.mock.calls[0][0]);
+  };
+
+  test('the pause and the resume have a sound each: the pause goes down, the resume goes up (two sounds that are not any other)', () => {
+    expect(NOMI_SUONI).toEqual(expect.arrayContaining(['pausa', 'ripresa']));
+
+    const pausa = frequenze('pausa');
+    const ripresa = frequenze('ripresa');
+
+    expect(pausa.length).toBeGreaterThanOrEqual(2);
+    expect(ripresa.length).toBeGreaterThanOrEqual(3);
+    expect(pausa).toEqual([...pausa].sort((a, b) => b - a));
+    expect(ripresa).toEqual([...ripresa].sort((a, b) => a - b));
+    for (const altro of NOMI_SUONI.filter((n) => !['pausa', 'ripresa', 'estratta'].includes(n))) {
+      expect(frequenze(altro)).not.toEqual(pausa);
+      expect(frequenze(altro)).not.toEqual(ripresa);
+    }
+  });
+
   test('a game without sounds plays nothing', () => {
     setPartitaConSuoni(false);
 
