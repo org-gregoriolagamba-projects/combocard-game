@@ -17,6 +17,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import PropTypes from "prop-types";
 import { useDispatch, useSelector } from "react-redux";
 import { DoorOpen, Pause } from "lucide-react";
 import {
@@ -75,12 +76,14 @@ const guidaLetta = () => {
   }
 };
 
-function GameScreen() {
+// `demo`: the screen as the lesson of the tutorial shows it, with a game that is made on the spot (the tutorial keeps it inert).
+// The only difference is that the guide of the first game is not shown on it, and its closing is not written on the device
+function GameScreen({ demo = false }) {
   const dispatch = useDispatch();
   const gridRef = useRef(null);
   const [jollyCarta, setJollyCarta] = useState(null);
   const [confermaUscita, setConfermaUscita] = useState(false);
-  const [guidaChiusa, setGuidaChiusa] = useState(guidaLetta);
+  const [guidaChiusa, setGuidaChiusa] = useState(() => demo || guidaLetta());
   const { id: playerId } = useSelector((state) => state.player);
   const vittoriaRecente = useSelector((state) => state.ui.vittoriaRecente);
   const {
@@ -448,7 +451,8 @@ function GameScreen() {
       className="min-h-[100dvh] tavolo pb-32 lg:pb-6"
       style={ultimaCartaEstratta ? { "--tinta": TINTE[ultimaCartaEstratta.seme] } : undefined}
     >
-      <RivelazioneCarta carta={ultimaCartaEstratta} />
+      {/* The lesson of the tutorial has no scene of the drawn card: it would cover the sheet it is talking about */}
+      <RivelazioneCarta carta={demo ? null : ultimaCartaEstratta} />
       {vittoriaRecente && <Coriandoli id={vittoriaRecente.tipo} />}
       {/* The header stays on top: the last card, the prize pool, the credits, the way out */}
       <header className="sticky top-[var(--banda-h,0px)] z-30 border-b border-linea-forte bg-notte-800/95 shadow-lg">
@@ -654,5 +658,7 @@ function GameScreen() {
     </div>
   );
 }
+
+GameScreen.propTypes = { demo: PropTypes.bool };
 
 export default GameScreen;

@@ -406,6 +406,77 @@ describe('HallScreen', () => {
       });
     });
 
+    describe('the tutorial', () => {
+      const conTutorial = (tutorialVistoIl) => ({ ...state(), player: { id: 'p1', name: 'Anna', credits: 100, tutorialVistoIl } });
+      const dialogo = () => screen.queryByRole('dialog', { name: 'Questa è la tua cartella' });
+
+      beforeEach(() => {
+        playerService.tutorialVisto.mockResolvedValue({ success: true, tutorialVistoIl: '2026-12-08T10:00:00.000Z' });
+      });
+
+      test('a player the server says has not seen it finds it at the first access in the hall, with their own name', () => {
+        renderWithProviders(<HallScreen />, { preloadedState: conTutorial(null) });
+
+        expect(dialogo()).toBeInTheDocument();
+        expect(screen.getAllByText(/Anna/).length).toBeGreaterThan(0);
+      });
+
+      test.each([
+        ['one who saw it', '2026-12-01T10:00:00.000Z'],
+        ['a server that does not say (an old one)', undefined],
+      ])('%s does not get it by itself', (_, valore) => {
+        renderWithProviders(<HallScreen />, { preloadedState: conTutorial(valore) });
+
+        expect(dialogo()).not.toBeInTheDocument();
+      });
+
+      test('skipping it tells the server once, closes it, and it does not come back in this visit', async () => {
+        const { rerender } = renderWithProviders(<HallScreen />, { preloadedState: conTutorial(null) });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Salta il tutorial' }));
+
+        expect(dialogo()).not.toBeInTheDocument();
+        await waitFor(() => expect(playerService.tutorialVisto).toHaveBeenCalledWith('p1'));
+        expect(playerService.tutorialVisto).toHaveBeenCalledTimes(1);
+        rerender(<HallScreen />);
+        expect(dialogo()).not.toBeInTheDocument();
+      });
+
+      test('finishing it ("Inizia a giocare") tells the server too', { timeout: 30000 }, async () => {
+        renderWithProviders(<HallScreen />, { preloadedState: conTutorial(null) });
+
+        for (let i = 0; i < 8; i++) fireEvent.click(screen.getByRole('button', { name: /^Avanti$/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Inizia a giocare' }));
+
+        await waitFor(() => expect(playerService.tutorialVisto).toHaveBeenCalledWith('p1'));
+        expect(screen.queryByRole('dialog', { name: /crediti sono di gioco/ })).not.toBeInTheDocument();
+      });
+
+      test('if the server cannot be told it is not shown again in this visit, and nothing is said to the player', async () => {
+        playerService.tutorialVisto.mockRejectedValue(new Error('Impossibile contattare il server'));
+        const { store } = renderWithProviders(<HallScreen />, { preloadedState: conTutorial(null) });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Salta il tutorial' }));
+
+        await waitFor(() => expect(playerService.tutorialVisto).toHaveBeenCalled());
+        expect(dialogo()).not.toBeInTheDocument();
+        expect(store.getState().ui.toasts).toHaveLength(0);
+        expect(store.getState().player.tutorialVistoIl).toBeNull();
+      });
+
+      test('there is a button to see it again when one wants, also after seeing it; closing it then tells nothing to the server', () => {
+        renderWithProviders(<HallScreen />, { preloadedState: conTutorial('2026-12-01T10:00:00.000Z') });
+        expect(dialogo()).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: /Tutorial/ }));
+        expect(dialogo()).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Salta il tutorial' }));
+
+        expect(dialogo()).not.toBeInTheDocument();
+        expect(playerService.tutorialVisto).not.toHaveBeenCalled();
+      });
+    });
+
     describe('the pieces of the Hall', () => {
       test('the credits are a pile of lentils as high as the amount (100 credits: two)', () => {
         const { container } = renderWithProviders(<HallScreen />, { preloadedState: state(100) });

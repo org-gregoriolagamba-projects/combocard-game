@@ -236,6 +236,23 @@ describe('GameScreen', () => {
     expect(within(screen.getByTestId('collezione-tris')).queryByRole('button')).not.toBeInTheDocument();
   });
 
+  describe('as the lesson of the tutorial (demo)', () => {
+    beforeEach(() => window.localStorage.clear());
+
+    test('the guide of the first game is shown on its own when the player never read it', () => {
+      renderWithProviders(<GameScreen />, { preloadedState: stateFor('carlo') });
+
+      expect(screen.getByRole('region', { name: 'Come si gioca' })).toBeInTheDocument();
+    });
+
+    test('in the tutorial there is no second guide: the lesson is the guide, and nothing is written in the storage of the device', () => {
+      renderWithProviders(<GameScreen demo />, { preloadedState: stateFor('carlo') });
+
+      expect(screen.queryByRole('region', { name: 'Come si gioca' })).not.toBeInTheDocument();
+      expect(window.localStorage.getItem('combocard.guida-letta')).toBeNull();
+    });
+  });
+
   describe('the pause of the creator', () => {
     beforeEach(() => window.localStorage.setItem('combocard.guida-letta', '1'));
     afterAll(() => window.localStorage.clear());

@@ -7,7 +7,7 @@
  */
 
 import { test, expect } from '@playwright/test';
-import { PASSWORD, acceptTermsOnForm, uniqueUsername } from '../helpers/auth.js';
+import { PASSWORD, acceptTermsOnForm, saltaIlTutorial, uniqueUsername } from '../helpers/auth.js';
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
@@ -22,6 +22,7 @@ async function signUpAndAcceptRules(page) {
   await page.getByLabel(/Ho letto l'essenziale delle regole/).check();
   await page.getByRole('button', { name: 'Confermo e continuo' }).click();
   await expect(page.getByRole('heading', { name: /hall/i })).toBeVisible({ timeout: 10000 });
+  await saltaIlTutorial(page);
 }
 
 test.describe('The rules can be read again @regole', () => {

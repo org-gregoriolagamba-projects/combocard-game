@@ -6,8 +6,8 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { DoorOpen, History, Plus, ShieldCheck } from "lucide-react";
-import { takeCredits, logout } from "../../store/slices/playerSlice";
+import { DoorOpen, GraduationCap, History, Plus, ShieldCheck } from "lucide-react";
+import { takeCredits, logout, segnaTutorialVisto } from "../../store/slices/playerSlice";
 import { fetchLobby, createGame, joinGame, joinGameByCode } from "../../store/slices/gameSlice";
 import { fetchInviti } from "../../store/slices/rigiocaSlice";
 import { fetchSettings } from "../../store/slices/settingsSlice";
@@ -21,6 +21,8 @@ import EmailBanner from "./EmailBanner";
 import InvitiRigioca from "./InvitiRigioca";
 import VerificaEmailDialog from "./VerificaEmailDialog";
 import RegoleLink from "./RegoleLink";
+import { Tutorial } from "../tutorial";
+import { daMostrare } from "../../utils/tutorial.utils";
 import CambiaEmailDialog from "./CambiaEmailDialog";
 import { cancellaCodiceInvito, formattaCodice, leggiCodiceInvito } from "../../utils/codicePartita";
 
@@ -80,6 +82,24 @@ function HallScreen() {
   const [privateError, setPrivateError] = useState(null);
   const [showDelete, setShowDelete] = useState(false);
   const [confermaEsci, setConfermaEsci] = useState(false);
+  // The tutorial: by itself at the first access of a player who never saw it (the server says so, also for the ones registered
+  // before it existed), once in a visit; and when the player asks for it, without changing what the server remembers
+  const tutorialVistoIl = useSelector((state) => state.player.tutorialVistoIl);
+  const [tutorial, setTutorial] = useState(null);
+  const tutorialProposto = useRef(false);
+  useEffect(() => {
+    if (!tutorialProposto.current && daMostrare(tutorialVistoIl)) {
+      tutorialProposto.current = true;
+      setTutorial("automatico");
+    }
+  }, [tutorialVistoIl]);
+  const chiudiTutorial = () => {
+    // Seen, finished or skipped: the server remembers it (a failure is silent, and it will be offered again at the next access)
+    if (tutorial === "automatico") {
+      dispatch(segnaTutorialVisto(playerId));
+    }
+    setTutorial(null);
+  };
   // The dialog of the e-mail that is open: 'verify', 'change' or none
   const [emailDialog, setEmailDialog] = useState(null);
   const hasEmail = useSelector((state) => Boolean(state.player.email));
@@ -322,6 +342,14 @@ function HallScreen() {
               Storico e statistiche
             </button>
             <RegoleLink />
+            <button
+              type="button"
+              onClick={() => setTutorial("richiesta")}
+              className="flex min-h-[44px] max-w-full items-center gap-2 rounded-lg px-3 text-sm font-bold text-testo underline decoration-2 underline-offset-4 hover:text-oro"
+            >
+              <GraduationCap size={18} aria-hidden="true" />
+              Tutorial
+            </button>
             {/* Only an admin sees the way in: the server refuses everybody else anyway */}
             {role === "admin" ? (
               <button
@@ -620,6 +648,8 @@ function HallScreen() {
           </Button>
         </div>
       </Modal>
+
+      {tutorial && <Tutorial nome={playerName} onFine={chiudiTutorial} />}
 
       {showDelete && <DeleteAccountDialog onClose={() => setShowDelete(false)} />}
 

@@ -5,7 +5,7 @@
  */
 
 import { test, expect } from '@playwright/test';
-import { PASSWORD, acceptTermsOnForm, uniqueUsername } from '../helpers/auth.js';
+import { PASSWORD, acceptTermsOnForm, saltaIlTutorial, uniqueUsername } from '../helpers/auth.js';
 
 const usernameInput = (page) => page.getByLabel(/nome utente/i);
 const passwordInput = (page) => page.getByLabel(/password/i);
@@ -26,6 +26,7 @@ async function signUp(page, username = uniqueUsername('Ui')) {
   await page.getByRole('button', { name: /registrati/i }).click();
   await confirmRules(page);
   await expect(hallHeading(page)).toBeVisible({ timeout: 10000 });
+  await saltaIlTutorial(page);
   return username;
 }
 
