@@ -83,7 +83,6 @@ export const LEGALE = {
   conservazioneBackup: "6 ore (la cronologia del piano gratuito di Neon, che poi viene eliminata)",
   // The day the texts came into force, written as the texts show it (28 November 2026, said by the owner).
   // If the site is published later, change it and the version of the texts if they changed.
-  // The version 2026-3 (the reports of a problem) comes into force on the day of the release: the release writes the date here.
-  // With `null` the texts say "[da indicare]" and `check-docs.mjs --release` stops a release that still has it
-  vigenteDal: null,
+  // The version 2026-3 (the reports of a problem) comes into force with the release 3.9.1
+  vigenteDal: "9 dicembre 2026",
 };

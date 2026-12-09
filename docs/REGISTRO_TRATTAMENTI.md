@@ -3,7 +3,7 @@
 Il registro dice quali dati personali tratta ComboCard, perché, su quale base, dove stanno, per quanto tempo e con quali fornitori. L'art. 30 del GDPR non lo impone a un servizio così piccolo, ma il parere del 28 novembre 2026 lo raccomanda: dimostra che si sa cosa si tratta e aiuta a tenere allineati l'informativa, i fornitori e il codice.
 
 **Titolare:** Gregorio La Gamba, persona fisica. **Contatto per la privacy:** privacy@combocard.it. Nessun responsabile della protezione dei dati (non è obbligatorio).
-**Ultima revisione:** 29 novembre 2026. **Prossima:** entro il 28 novembre 2027 (ogni anno, vedi «Revisione annuale»).
+**Ultima revisione:** 8 dicembre 2026. **Prossima:** entro il 28 novembre 2027 (ogni anno, vedi «Revisione annuale»).
 
 Il testo che leggono i giocatori è l'informativa (`frontend/src/components/legal/InformativaScreen.jsx`, valori in `frontend/src/config/legale.js`). Se cambia uno, cambia l'altro: `check-docs.mjs` fallisce se un fornitore dell'informativa non compare qui.
 
