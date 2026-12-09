@@ -21,6 +21,42 @@ async function toHall(page, player) {
   await expect(page.getByRole('heading', { name: 'Hall' })).toBeVisible({ timeout: 10000 });
 }
 
+const senzaScorrimento = (page) =>
+  page.evaluate(() => {
+    const dialog = document.querySelector('[role=dialog]');
+    return { eccesso: dialog.scrollHeight - dialog.clientHeight };
+  });
+
+test.describe('Info e contatti senza scorrimento @mobile', () => {
+  for (const [width, height] of [[360, 640], [390, 844], [412, 915]]) {
+    test(`on a phone of ${width}x${height} the whole dialog fits: no vertical scroll`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+
+      await page.getByRole('contentinfo').getByRole('button', { name: 'Info e contatti' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+
+      expect((await senzaScorrimento(page)).eccesso).toBeLessThanOrEqual(0);
+    });
+  }
+
+  test.describe('on an iPhone, with the steps of "Aggiungi a Home" (the tallest case)', () => {
+    test.use({
+      viewport: { width: 390, height: 844 },
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1',
+    });
+
+    test('it fits at 390x844 with the steps: no vertical scroll', async ({ page }) => {
+      await page.goto('/');
+
+      await page.getByRole('contentinfo').getByRole('button', { name: 'Info e contatti' }).click();
+      await expect(page.getByRole('dialog').getByText('Aggiungi a Home').first()).toBeVisible();
+
+      expect((await senzaScorrimento(page)).eccesso).toBeLessThanOrEqual(0);
+    });
+  });
+});
+
 test.describe('Info e contatti @mobile', () => {
   test('opens from the login screen with version, date and contacts, and closes with the button', async ({ page }) => {
     await page.goto('/');
