@@ -36,20 +36,21 @@ ExternalLink.propTypes = {
 };
 
 function InfoDialog({ onClose }) {
+  // Compact on purpose: on a phone it must fit the screen with no scroll (the padding is smaller, the parts that are short sit in two columns)
   return (
-    <Modal isOpen onClose={onClose} title="Info e contatti">
-      <p className="text-testo-2 [overflow-wrap:anywhere] [text-wrap:pretty]">
+    <Modal isOpen onClose={onClose} title="Info e contatti" className="!p-4 min-[400px]:!p-6">
+      <p className="text-sm text-testo-2 [overflow-wrap:anywhere] [text-wrap:pretty]">
         ComboCard è un gioco di carte napoletane per più giocatori, in tempo reale: si estraggono le carte,
         si completano le combinazioni e si ottengono i crediti in palio. Si gioca con crediti di gioco,
         senza valore reale.
       </p>
 
-      <dl className="mt-4 space-y-2 border-t border-linea pt-4 text-sm">
-        <div>
+      <dl className="mt-3 grid grid-cols-1 gap-x-3 gap-y-2 border-t border-linea pt-3 text-sm min-[260px]:grid-cols-2">
+        <div className="min-w-0">
           <dt className="font-bold text-testo-2">Versione</dt>
           <dd className="text-testo [overflow-wrap:anywhere]">{APP_VERSION || "non disponibile"}</dd>
         </div>
-        <div>
+        <div className="min-w-0">
           <dt className="font-bold text-testo-2">Ultimo aggiornamento</dt>
           <dd className="text-testo [overflow-wrap:anywhere]">
             <time dateTime={BUILD_DATE || undefined}>{formatBuildDate(BUILD_DATE)}</time>
@@ -59,33 +60,34 @@ function InfoDialog({ onClose }) {
 
       <InstallaApp />
 
-      <div className="mt-4 border-t border-linea pt-4">
-        <h3 className="titolo text-lg text-testo">Le carte</h3>
-        <p className="mt-1 text-sm text-testo-2 [overflow-wrap:anywhere] [text-wrap:pretty]">
+      <div className="mt-3 border-t border-linea pt-3">
+        <h3 className="titolo inline text-base text-testo">Le carte. </h3>
+        <p className="inline text-sm text-testo-2 [overflow-wrap:anywhere] [text-wrap:pretty]">
           Le illustrazioni derivano da un {CREDITI_MAZZO.descrizione}. Fonte:{" "}
           <ExternalLink href={CREDITI_MAZZO.url} inline>{CREDITI_MAZZO.fonte}</ExternalLink>, nelle fotografie di
           Wikimedia Commons.
         </p>
       </div>
 
-      <div className="mt-4 border-t border-linea pt-4">
-        <h3 className="titolo text-lg text-testo">L&apos;autore</h3>
-        <ul className="mt-1">
-          <li><ExternalLink href={CONTATTI.blog}>{CONTATTI.autore}</ExternalLink></li>
-          <li><ExternalLink href={CONTATTI.linkedin}>LinkedIn</ExternalLink></li>
-        </ul>
-      </div>
-
-      <div className="mt-4 border-t border-linea pt-4">
-        <h3 className="titolo text-lg text-testo">Il gioco</h3>
-        <ul className="mt-1">
-          <li><ExternalLink href={CONTATTI.repository}>Repository su GitHub</ExternalLink></li>
-          {CONTATTI.email && (
-            <li>
-              <a href={`mailto:${CONTATTI.email}`} className={linkClass}>{CONTATTI.email}</a>
-            </li>
-          )}
-        </ul>
+      <div className="mt-3 grid grid-cols-1 gap-x-3 gap-y-2 border-t border-linea pt-3 min-[260px]:grid-cols-2">
+        <div className="min-w-0">
+          <h3 className="titolo text-base text-testo">L&apos;autore</h3>
+          <ul className="mt-1 text-sm">
+            <li><ExternalLink href={CONTATTI.blog}>{CONTATTI.autore}</ExternalLink></li>
+            <li><ExternalLink href={CONTATTI.linkedin}>LinkedIn</ExternalLink></li>
+          </ul>
+        </div>
+        <div className="min-w-0">
+          <h3 className="titolo text-base text-testo">Il gioco</h3>
+          <ul className="mt-1 text-sm">
+            <li><ExternalLink href={CONTATTI.repository}>Repository su GitHub</ExternalLink></li>
+            {CONTATTI.email && (
+              <li>
+                <a href={`mailto:${CONTATTI.email}`} className={linkClass}>{CONTATTI.email}</a>
+              </li>
+            )}
+          </ul>
+        </div>
       </div>
     </Modal>
   );
