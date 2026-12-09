@@ -42,7 +42,29 @@ test.describe('Terms of use on screen @terms', () => {
     await expect(page.getByRole('heading', { level: 1, name: "Termini d'uso" })).toBeVisible();
     await expect(page.getByText(/almeno 18 anni/)).toBeVisible();
 
-    await page.getByRole('button', { name: /indietro/i }).click();
+    await page.getByRole('button', { name: /indietro/i }).first().click();
+    await expect(page.getByRole('heading', { name: /combocard/i })).toBeVisible();
+  });
+
+  test('the long texts have "Indietro" at the end too, and a text opens from the top even if the other was read to its end', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('contentinfo').getByRole('button', { name: 'Informativa' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Informativa sulla privacy' })).toBeVisible();
+
+    // At the end of the notice there is a way back
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const indietroInFondo = page.getByRole('button', { name: /indietro/i }).last();
+    await expect(indietroInFondo).toBeInViewport();
+    expect((await indietroInFondo.boundingBox()).height).toBeGreaterThanOrEqual(43.5);
+
+    // The terms are opened from the middle of the notice (the link is in the text): the page was scrolled, and they start from the top
+    await page.getByRole('button', { name: "Termini d'uso" }).first().click();
+    await expect(page.getByRole('heading', { level: 1, name: "Termini d'uso" })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+
+    // And back from the end of the terms
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await page.getByRole('button', { name: /indietro/i }).last().click();
     await expect(page.getByRole('heading', { name: /combocard/i })).toBeVisible();
   });
 

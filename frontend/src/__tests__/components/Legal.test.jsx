@@ -1,4 +1,5 @@
 import React from 'react';
+import { useSelector } from 'react-redux';
 import { screen, fireEvent, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { InformativaScreen, TerminiScreen } from '../../components/legal';
@@ -362,12 +363,15 @@ describe('InformativaScreen', () => {
     expect(voce).toHaveTextContent(/partner/);
   });
 
-  test('"Indietro" goes back to the screen the player came from', () => {
-    const { store } = renderWithProviders(<InformativaScreen />, { preloadedState: ui('informativa', 'hall') });
+  test('"Indietro" goes back to the screen the player came from, from the top and from the bottom of the text', () => {
+    for (const quale of [0, 1]) {
+      const { store, unmount } = renderWithProviders(<InformativaScreen />, { preloadedState: ui('informativa', 'hall') });
 
-    fireEvent.click(screen.getByRole('button', { name: /indietro/i }));
+      fireEvent.click(screen.getAllByRole('button', { name: /indietro/i })[quale]);
 
-    expect(store.getState().ui.currentScreen).toBe('hall');
+      expect(store.getState().ui.currentScreen).toBe('hall');
+      unmount();
+    }
   });
 
   test('a link takes to the terms', () => {
@@ -449,8 +453,63 @@ describe('TerminiScreen', () => {
   test('"Indietro" goes back and a link takes to the privacy notice', () => {
     const { store } = renderWithProviders(<TerminiScreen />, { preloadedState: ui('termini', 'home') });
 
+    fireEvent.click(screen.getAllByRole('button', { name: /indietro/i }).at(-1));
+    expect(store.getState().ui.currentScreen).toBe('home');
+
     fireEvent.click(screen.getByRole('button', { name: /informativa sulla privacy/i }));
     expect(store.getState().ui.currentScreen).toBe('informativa');
     expect(store.getState().ui.legalReturn).toBe('home');
+  });
+});
+
+describe('the long texts: "Indietro" at the bottom too, and always from the top', () => {
+  const Ospite = () => {
+    const schermo = useSelector((state) => state.ui.currentScreen);
+    return schermo === 'termini' ? <TerminiScreen /> : <InformativaScreen />;
+  };
+
+  beforeEach(() => {
+    window.scrollTo = vi.fn();
+  });
+
+  test.each([
+    ['the privacy notice', InformativaScreen, 'informativa'],
+    ['the terms', TerminiScreen, 'termini'],
+  ])('%s has two identical "Indietro": one before the text and one after it', (_nome, Schermo, chiave) => {
+    renderWithProviders(<Schermo />, { preloadedState: ui(chiave, 'hall') });
+
+    const pulsanti = screen.getAllByRole('button', { name: /indietro/i });
+    const articolo = document.querySelector('article');
+    expect(pulsanti).toHaveLength(2);
+    expect(pulsanti[0].className).toBe(pulsanti[1].className);
+    expect(pulsanti[0].className).toContain('min-h-[44px]');
+    // One comes before the article, one after it
+    expect(pulsanti[0].compareDocumentPosition(articolo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(pulsanti[1].compareDocumentPosition(articolo) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    // And neither is inside the text
+    expect(articolo.contains(pulsanti[0])).toBe(false);
+    expect(articolo.contains(pulsanti[1])).toBe(false);
+  });
+
+  test.each([
+    ['the privacy notice', InformativaScreen, 'informativa'],
+    ['the terms', TerminiScreen, 'termini'],
+  ])('%s opens from the top of the page', (_nome, Schermo, chiave) => {
+    renderWithProviders(<Schermo />, { preloadedState: ui(chiave, 'hall') });
+
+    expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
+  });
+
+  test('a text opened from the end of the other opens from the top: the page is brought back to the top at every change', () => {
+    renderWithProviders(<Ospite />, { preloadedState: ui('informativa', 'hall') });
+    window.scrollTo.mockClear();
+
+    fireEvent.click(screen.getByRole('button', { name: /termini d'uso/i }));
+    expect(screen.getByRole('heading', { level: 1, name: /Termini/ })).toBeInTheDocument();
+    expect(window.scrollTo).toHaveBeenCalledTimes(1);
+    expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
+
+    fireEvent.click(screen.getByRole('button', { name: /informativa sulla privacy/i }));
+    expect(window.scrollTo).toHaveBeenCalledTimes(2);
   });
 });
