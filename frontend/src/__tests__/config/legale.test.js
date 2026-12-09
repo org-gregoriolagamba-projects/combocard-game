@@ -65,11 +65,12 @@ describe('LEGALE', () => {
     expect(LEGALE.conservazioneSegnalazioni).toBe('90 giorni');
   });
 
-  test('the date of the version 2026-3 is written by the release: until then it is null (the release check stops a release without it); when written it is a date in words', () => {
-    expect(LEGALE.vigenteDal === null || /^\d{1,2} [a-z]+ \d{4}$/.test(LEGALE.vigenteDal)).toBe(true);
+  test('the version 2026-3 of the texts comes into force on 9 December 2026, with the release 3.9.1 (a new version needs a new date)', () => {
+    expect(LEGALE.versione).toBe('2026-3');
+    expect(LEGALE.vigenteDal).toBe('9 dicembre 2026');
   });
 
-  test('nothing else is left to be set: no other value of the texts is null', () => {
-    expect(Object.entries(LEGALE).filter(([chiave, value]) => value === null && chiave !== 'vigenteDal')).toEqual([]);
+  test('nothing is left to be set: no value of the texts is null', () => {
+    expect(Object.entries(LEGALE).filter(([, value]) => value === null)).toEqual([]);
   });
 });
