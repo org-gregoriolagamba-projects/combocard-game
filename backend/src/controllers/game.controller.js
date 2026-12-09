@@ -8,7 +8,7 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { sendSuccess, sendCreated } from "../utils/response.utils.js";
 import { AppError } from "../utils/AppError.js";
 import { findGameByCode, generateGameCode } from "../utils/gameCode.js";
-import { generateId, generaMazzo, shuffleArray } from "../utils/card.utils.js";
+import { diversificaCartelle, generateId, generaMazzo, shuffleArray } from "../utils/card.utils.js";
 import { INVITO_MS, annullaRigioca, armaScadenzaInvito, invitiDi, puoEntrare, rifiutaInvito } from "../services/rigioca.service.js";
 import {
   activeGameOf,
@@ -435,6 +435,9 @@ export const startGame = asyncHandler(async (req, res) => {
       montepremi += game.requiredCredits;
     }
   }
+
+  // The sheets of the players are made different where it matters, in a random order of the players, now that the players are known
+  diversificaCartelle(game.players);
 
   game.status = GAME_STATUS.PLAYING;
   game.mazzo = shuffleArray(generaMazzo());
@@ -1009,6 +1012,9 @@ async function autoStartGame(game, gameId, io, gameState, store) {
       montepremi += game.requiredCredits;
     }
   }
+
+  // The sheets of the players are made different where it matters, in a random order of the players, now that the players are known
+  diversificaCartelle(game.players);
 
   game.status = GAME_STATUS.PLAYING;
   game.mazzo = shuffleArray(generaMazzo());
