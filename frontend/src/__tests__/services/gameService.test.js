@@ -1,5 +1,5 @@
 import api from '../../services/api';
-import { createGame, rematchGame, getRematchInvites, pausaPartita, riprendiPartita } from '../../services/gameService';
+import { createGame, rematchGame, declineRematch, getRematchInvites, pausaPartita, riprendiPartita } from '../../services/gameService';
 
 vi.mock('../../services/api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
 
@@ -35,6 +35,15 @@ describe('gameService: Rigioca', () => {
 
     expect(api.post).toHaveBeenCalledWith('/games/vecchia/rematch');
     expect(result).toEqual({ gameId: 'nuova', game: { id: 'nuova' } });
+  });
+
+  test('declineRematch tells the server that the invited player gives the rematch up', async () => {
+    api.post.mockResolvedValue({ data: { success: true, partita: 'attende' } });
+
+    const result = await declineRematch('nuova');
+
+    expect(api.post).toHaveBeenCalledWith('/games/nuova/rematch/decline');
+    expect(result).toEqual({ success: true, partita: 'attende' });
   });
 
   test('getRematchInvites reads the invitations of the player', async () => {

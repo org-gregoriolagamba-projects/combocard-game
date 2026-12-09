@@ -84,6 +84,22 @@ export const emailLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+/**
+ * Limit on the reports of a problem (each one is an e-mail to the support): a few an hour, per player
+ */
+export const supportReportLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  limit: 3,
+  keyGenerator: emailLimitKey,
+  skip: () => config.nodeEnv === "test" || config.rateLimitDisabled,
+  message: {
+    status: "error",
+    message: "Too many reports, please try again later.",
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 // The short code of a game has 456 million combinations: it is a way in that can be guessed in theory, so
 // the route that takes it counts the failed attempts, and the ones that succeed do not count
 export const JOIN_CODE_LIMIT = 10;

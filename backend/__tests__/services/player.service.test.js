@@ -44,7 +44,7 @@ describe('Player Service', () => {
     test('a registration carries the acceptance of the current terms', () => {
       const player = registerPlayer(gameState, 'Anna');
 
-      expect(player.terminiVersione).toBe('2026-2');
+      expect(player.terminiVersione).toBe('2026-3');
       expect(new Date(player.terminiAccettatiIl).toString()).not.toBe('Invalid Date');
     });
 
@@ -64,7 +64,7 @@ describe('Player Service', () => {
   });
 
   describe('toPlayerView', () => {
-    test.each([['2026-2', false], [null, true], ['2025-1', true]])(
+    test.each([['2026-3', false], [null, true], ['2025-1', true]])(
       'a player with version %j has terminiDaAccettare %j',
       (terminiVersione, expected) => {
         expect(toPlayerView({ id: 'p1', terminiVersione }).terminiDaAccettare).toBe(expected);
@@ -83,11 +83,11 @@ describe('Player Service', () => {
     test('writes the date and the version once; a repetition keeps the first date', () => {
       const player = registerPlayer(gameState, 'Anna', { termsVersion: null });
 
-      acceptTerms(gameState, player.id, '2026-2');
+      acceptTerms(gameState, player.id, '2026-3');
       const first = player.terminiAccettatiIl;
-      acceptTerms(gameState, player.id, '2026-2');
+      acceptTerms(gameState, player.id, '2026-3');
 
-      expect(player.terminiVersione).toBe('2026-2');
+      expect(player.terminiVersione).toBe('2026-3');
       expect(player.terminiAccettatiIl).toBe(first);
     });
   });

@@ -3,6 +3,8 @@ import {
   codiceDaUrl,
   linkInvito,
   testoInvito,
+  testoInvitoApp,
+  linkApp,
   salvaCodiceInvito,
   leggiCodiceInvito,
   cancellaCodiceInvito,
@@ -78,5 +80,22 @@ describe('the code that is waiting for the login', () => {
 
     broken.mockRestore();
     reading.mockRestore();
+  });
+});
+
+describe('the invitation to the app', () => {
+  test('the link is the home page of the site, with nothing added (no tracking, no name)', () => {
+    expect(linkApp('https://combocard.example')).toBe('https://combocard.example/');
+  });
+
+  test('the text invites to download the app (not to a game) and says how: open the link and add it to the Home screen; the credits are play money; no name, no prize, no money', () => {
+    const testo = testoInvitoApp();
+
+    expect(testo).toMatch(/^Scarica ComboCard/);
+    expect(testo).toMatch(/schermata Home/);
+    expect(testo).not.toMatch(/partita/i);
+    expect(testo).toMatch(/crediti di gioco/);
+    expect(testo).toMatch(/senza valore reale/);
+    expect(testo).not.toMatch(/€|euro|premi|bonus|vinci|regal/i);
   });
 });

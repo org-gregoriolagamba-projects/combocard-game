@@ -17,10 +17,10 @@ function InstallaApp() {
   }
 
   return (
-    <div className="mt-4 border-t border-linea pt-4">
-      <h3 className="titolo text-lg text-testo">Installa l&apos;app</h3>
+    <div className="mt-3 border-t border-linea pt-3">
+      <h3 className="titolo text-base text-testo">Installa l&apos;app</h3>
       <p className="mt-1 text-sm text-testo-2 [overflow-wrap:anywhere] [text-wrap:pretty]">
-        Aggiungi ComboCard alla schermata Home: si apre a schermo intero, con la sua icona, come un&apos;app.
+        Aggiungila alla schermata Home: si apre a schermo intero, come un&apos;app.
       </p>
       {modo === "prompt" ? (
         <button
@@ -31,10 +31,10 @@ function InstallaApp() {
           Installa l&apos;app
         </button>
       ) : (
-        <ol className="mt-2 list-decimal space-y-1 pl-5 text-left text-sm text-testo [overflow-wrap:anywhere]">
-          <li>Tocca <strong>Condividi</strong> (il quadrato con la freccia in su) nella barra di Safari.</li>
+        <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-left text-sm text-testo [overflow-wrap:anywhere]">
+          <li>Tocca <strong>Condividi</strong> (il quadrato con la freccia) in Safari.</li>
           <li>Scorri e tocca <strong>Aggiungi a Home</strong>.</li>
-          <li>Tocca <strong>Aggiungi</strong>: l&apos;icona di ComboCard compare sulla Home.</li>
+          <li>Tocca <strong>Aggiungi</strong>.</li>
         </ol>
       )}
     </div>

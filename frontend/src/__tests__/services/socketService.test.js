@@ -187,6 +187,79 @@ describe('the state of the connection', () => {
   });
 });
 
+describe('what the socket says for the diagnostics', () => {
+  let fake;
+  beforeEach(() => {
+    socketService.disconnect();
+    fake = makeSocket();
+    fake.socket.io.engine = { transport: { name: 'polling' } };
+    io.mockReturnValue(fake.socket);
+    socketService.connect();
+  });
+  afterEach(() => socketService.disconnect());
+
+  test('the transport in use (websocket or polling), the state, how many times it tried again and why it was last closed', () => {
+    expect(socketService.getDiagnostica()).toEqual({ trasporto: 'polling', stato: 'ok', tentativo: 0, riconnessioni: 0, ultimaDisconnessione: null, pausaMassimaPingMs: null });
+
+    fake.fire('disconnect', 'transport close');
+    fake.fireManager('reconnect_attempt', 1);
+    fake.fireManager('reconnect_attempt', 2);
+    fake.socket.io.engine.transport.name = 'websocket';
+
+    expect(socketService.getDiagnostica()).toMatchObject({ trasporto: 'websocket', stato: 'riprovo', tentativo: 2, riconnessioni: 2, ultimaDisconnessione: 'transport close' });
+  });
+
+  test('the longest wait between two pings of the server: a connection that stalls shows it (the server pings every 10 s)', () => {
+    vi.useFakeTimers({ now: 0 });
+    fake.fireManager('ping');
+    vi.setSystemTime(10_000);
+    fake.fireManager('ping');
+    vi.setSystemTime(41_000);
+    fake.fireManager('ping');
+    vi.setSystemTime(51_000);
+    fake.fireManager('ping');
+
+    expect(socketService.getDiagnostica().pausaMassimaPingMs).toBe(31_000);
+    vi.useRealTimers();
+  });
+
+  test('a connection that is lost and comes back does not count its time away as a wait of the server', () => {
+    vi.useFakeTimers({ now: 0 });
+    fake.fireManager('ping');
+    vi.setSystemTime(10_000);
+    fake.fireManager('ping');
+    fake.fire('disconnect', 'transport close');
+    vi.setSystemTime(100_000);
+    fake.fireManager('ping');
+    vi.setSystemTime(110_000);
+    fake.fireManager('ping');
+
+    expect(socketService.getDiagnostica().pausaMassimaPingMs).toBe(10_000);
+    vi.useRealTimers();
+  });
+
+  test('a logout is not a problem: the reason of a disconnection asked by the app is not kept', () => {
+    fake.fire('disconnect', 'io client disconnect');
+
+    expect(socketService.getDiagnostica().ultimaDisconnessione).toBeNull();
+  });
+
+  test('without a socket it says nothing', () => {
+    socketService.disconnect();
+
+    expect(socketService.getDiagnostica()).toBeNull();
+  });
+
+  test('a socket that has no engine yet (it is not connected) has no transport, and nothing fails', () => {
+    socketService.disconnect();
+    const senza = makeSocket();
+    io.mockReturnValue(senza.socket);
+    socketService.connect();
+
+    expect(socketService.getDiagnostica().trasporto).toBeNull();
+  });
+});
+
 describe('the token that expired while the phone was asleep', () => {
   let fake;
   let states;

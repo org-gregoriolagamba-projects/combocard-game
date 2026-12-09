@@ -116,6 +116,35 @@ describe('LobbyScreen', () => {
       expect(screen.getByTestId('invitati')).toHaveTextContent('Aspettiamo 2 giocatori invitati.');
     });
 
+    test('who gave up is not waited for, and the text says how many gave up', () => {
+      renderWithProviders(<LobbyScreen />, { preloadedState: rigiocata(['p2'], { rinunce: 2 }) });
+
+      const testo = screen.getByTestId('invitati');
+      expect(testo).toHaveTextContent('Aspettiamo 1 giocatore invitato');
+      expect(testo).toHaveTextContent('2 hanno rinunciato');
+    });
+
+    test('one who gave up is "ha rinunciato"', () => {
+      renderWithProviders(<LobbyScreen />, { preloadedState: rigiocata(['p2', 'p3'], { rinunce: 1 }) });
+
+      expect(screen.getByTestId('invitati')).toHaveTextContent('1 ha rinunciato');
+    });
+
+    test('with nobody who gave up the text is the one it was', () => {
+      renderWithProviders(<LobbyScreen />, { preloadedState: rigiocata(['p2'], { rinunce: 0 }) });
+
+      expect(screen.getByTestId('invitati')).not.toHaveTextContent('rinunciat');
+    });
+
+    test('everybody who wanted to is in: it says so, and who gave up', () => {
+      const s = rigiocata(['p2'], { rinunce: 1 });
+      s.game.game.players = [{ id: 'p1', name: 'Anna' }, { id: 'p2', name: 'Bruno' }];
+      renderWithProviders(<LobbyScreen />, { preloadedState: s });
+
+      expect(screen.getByTestId('invitati')).toHaveTextContent('Sono entrati tutti gli invitati');
+      expect(screen.getByTestId('invitati')).toHaveTextContent('1 ha rinunciato');
+    });
+
     test('with everybody in it says so', () => {
       const s = rigiocata(['p2']);
       s.game.game.players = [{ id: 'p1', name: 'Anna' }, { id: 'p2', name: 'Bruno' }];
@@ -180,6 +209,17 @@ describe('LobbyScreen', () => {
         expect(writeText).toHaveBeenCalledWith(`Entra nella mia partita su ComboCard: AB-123-CD\n${window.location.origin}/?codice=AB-123-CD`),
       );
       await waitFor(() => expect(store.getState().ui.toasts.at(-1).message).toMatch(/invito copiato/i));
+    });
+
+    test('if it cannot copy either it says how to do it by hand', async () => {
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockRejectedValue(new Error('no')) }, configurable: true });
+      document.execCommand = vi.fn().mockReturnValue(false);
+      const { store } = renderWithProviders(<LobbyScreen />, { preloadedState: state() });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Condividi' }));
+
+      await waitFor(() => expect(store.getState().ui.toasts.at(-1)).toMatchObject({ type: 'error', message: expect.stringMatching(/non riesco a copiare/i) }));
+      delete document.execCommand;
     });
 
     test('its button is easy to tap', () => {

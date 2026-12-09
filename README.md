@@ -21,7 +21,7 @@ The shares are the defaults and can be changed with the `PRIZE_*` variables (see
 Each player has one Jolly that can turn a card of the sheet into the card needed to complete a collection (when only that card is missing), as long as that card is not already in the player's sheet. The Jolly never ends a game: it is not used for the Combocard Reale, nor when the new card would complete it. While a player chooses, the draws are paused. Use it strategically!
 
 ### Additional Gameplay Features
-- **Installable app (PWA)**: "Aggiungi a Home" on Android and iOS, full screen, with its icon; an invitation to install it in "Info e contatti" (a button on Android, the steps of Safari on iOS); a new version is offered to the player and never applied in the middle of a game; the socket connects again at once when the app comes back in front; it is not playable offline ([how it works](docs/DEPLOYMENT.md#the-app-that-can-be-installed-pwa))
+- **Installable app (PWA)**: "Aggiungi a Home" on Android and iOS, full screen, with its icon; an invitation to install it in "Info e contatti" (a button on Android, the steps of Safari on iOS); in the hall, **"Invita gli amici a scaricare l'app"** hands the phone a short text (download ComboCard, open the link, add it to the Home screen) and the link of the home page, or copies them (nothing of the player, no prize); a link "Installa" in the hall opens "Info e contatti" where the app can be installed; a new version is offered to the player and never applied in the middle of a game; the socket connects again at once when the app comes back in front; it is not playable offline ([how it works](docs/DEPLOYMENT.md#the-app-that-can-be-installed-pwa))
 - **Private games** with a **short code** (`AB-123-CD`) that the lobby shows big, with "Copia codice" and "Condividi" (the text and a link that opens the code); the wrong codes are limited
 - **Max players** per game (2–10) with **auto-start** when the table is full
 - **Drawing by turns**: the creator chooses who draws, every player in turn (default in the app) or only the creator. The player on turn has 60 seconds, with a countdown for everybody and beeps in the last five seconds; if the time runs out the card is drawn automatically and the player gets a yellow card, then a red card (no more draws until the end of the game)
@@ -171,6 +171,8 @@ All the routes below require `Authorization: Bearer <access token>`. The acting 
 | POST | `/api/games/:gameId/join` | Join a game |
 | POST | `/api/games/join-by-code` | Join a game with its short code (`AB-123-CD`) or with its id; the failed attempts are limited |
 | POST | `/api/games/:gameId/rematch` | Rigioca: from a finished game, a new game by invitation with the same players and rules (one who stayed until the end; one rematch for each game) |
+| POST | `/api/support/report` | The player reports a problem of connection ("Segnala"): the data of the device go by e-mail to `SUPPORT_EMAIL` (3 an hour for each player; `503` if there is no address) |
+| POST | `/api/games/:gameId/rematch/decline` | An invited player gives the rematch up (the id of the new game): out of the invited, a seat less; if the ones left are all in it starts, if nobody is left it is deleted |
 | GET | `/api/games/rematch-invites` | The invitations to a rematch that the player has now |
 | POST | `/api/games/:gameId/start` | Start the game (creator only) |
 | POST | `/api/games/:gameId/pause` | The creator pauses the game (no card, no time limit and no Jolly until it is taken up) |
@@ -229,6 +231,7 @@ Under `/api/admin`, for accounts with the admin role only: users (list, edit, ad
 - `jollyInCorso` / `jollyAnnullato` / `jollyUsato`: Jolly being chosen / given up / used
 - `regoleConfermate`: A player confirmed the rules
 - `gameFinished`: Game ended
+- `rigiocaRifiutata`: an invited player gave a rematch up (`gameId`, `name`, `maxPlayers`), to the ones in the new game
 - `rigiocaProposta` / `rigiocaScaduta`: a rematch was proposed to the player (new game, creator, fee, time left) / its invitation ended (`gameId`, and `motivo: "annullata"` when the creator left the new game alone before the time was over)
 - `gameCancelled`: Game cancelled by an admin
 - `sessionEnded`: The session of the player was closed

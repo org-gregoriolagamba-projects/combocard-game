@@ -14,6 +14,7 @@ import { gameService } from "../../services";
 import { Button } from "../common";
 import { copyText, statoInvitati } from "../../utils";
 import { linkInvito, testoInvito } from "../../utils/codicePartita";
+import { condividi } from "../../utils/condividi.utils";
 import { NOMI_RITMO, descrizioneRitmo } from "../../utils/ritmo.utils";
 import RegoleLink from "./RegoleLink";
 
@@ -100,26 +101,12 @@ function LobbyScreen() {
   // The invitation: the phone offers its own sheet with the text and the link that opens the code; where it
   // cannot, the invitation is copied. Closing the sheet is not an error.
   const handleCondividi = async () => {
-    const testo = testoInvito(codice);
-    const url = linkInvito(codice, window.location.origin);
-    if (typeof navigator.share === "function") {
-      try {
-        await navigator.share({ title: "ComboCard", text: testo, url });
-        return;
-      } catch (error) {
-        if (error?.name === "AbortError") {
-          return;
-        }
-      }
+    const esito = await condividi({ titolo: "ComboCard", testo: testoInvito(codice), url: linkInvito(codice, window.location.origin) });
+    if (esito === "copiato") {
+      dispatch(addToast({ message: "Invito copiato: incollalo dove vuoi", type: "success" }));
+    } else if (esito === "non-copiato") {
+      dispatch(addToast({ message: "Non riesco a copiare: tieni premuto sul codice e scegli Copia", type: "error" }));
     }
-    const copied = await copyText(`${testo}\n${url}`);
-    dispatch(
-      addToast(
-        copied
-          ? { message: "Invito copiato: incollalo dove vuoi", type: "success" }
-          : { message: "Non riesco a copiare: tieni premuto sul codice e scegli Copia", type: "error" }
-      )
-    );
   };
 
   // Check if current user is the creator
@@ -171,6 +158,8 @@ function LobbyScreen() {
                       ? "."
                       : `: ${invitati.mancano === 1 ? "ha" : "hanno"} ancora ${invitati.minuti} ${invitati.minuti === 1 ? "minuto" : "minuti"} per entrare.`
                   }`}
+              {/* Who gave up is not waited for: it is said, so that nobody wonders where they are */}
+              {invitati.rinunce > 0 && ` (${invitati.rinunce} ${invitati.rinunce === 1 ? "ha rinunciato" : "hanno rinunciato"})`}
             </p>
           )}
 

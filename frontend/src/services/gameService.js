@@ -63,6 +63,16 @@ export const rematchGame = async (gameId) => {
 };
 
 /**
+ * Give a rematch up: the invited player says it does not want to play again (the new game has a seat less)
+ * @param {string} gameId - The id of the new game (the one the invitation is for)
+ * @returns {Promise} { success, partita } where `partita` is "attende", "pieno" (it starts) or "chiusa" (nobody is left)
+ */
+export const declineRematch = async (gameId) => {
+  const response = await api.post(`/games/${gameId}/rematch/decline`);
+  return response.data;
+};
+
+/**
  * The invitations to a rematch that the player has now
  * @returns {Promise} [{ gameId, daGameId, creatore, giocatori, maxPlayers, requiredCredits, scadenzaIn }]
  */

@@ -93,13 +93,26 @@ describe('InvitiRigioca: the invitations to play again, in the hall', () => {
     expect(screen.getByRole('region')).toHaveTextContent('Servono 150 crediti');
   });
 
-  test('"Ignora" takes the invitation away', () => {
+  test('"Ignora" takes the invitation away and tells the server (a seat less in the new game)', async () => {
+    gameService.declineRematch.mockResolvedValue({ success: true });
     const { store } = renderWithProviders(<InvitiRigioca />, { preloadedState: stato([invito()]) });
 
     fireEvent.click(screen.getByRole('button', { name: 'Ignora' }));
 
     expect(store.getState().rigioca.inviti).toEqual([]);
     expect(screen.queryByRole('region')).not.toBeInTheDocument();
+    await waitFor(() => expect(gameService.declineRematch).toHaveBeenCalledWith('g2'));
+  });
+
+  test('if the server cannot be told (offline, the invitation is over) the invitation goes away all the same, with no error', async () => {
+    gameService.declineRematch.mockRejectedValue(new Error('offline'));
+    const { store } = renderWithProviders(<InvitiRigioca />, { preloadedState: stato([invito()]) });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ignora' }));
+
+    await waitFor(() => expect(gameService.declineRematch).toHaveBeenCalled());
+    expect(store.getState().rigioca.inviti).toEqual([]);
+    expect(store.getState().ui?.toasts ?? []).toHaveLength(0);
   });
 
   test('more invitations are listed, each with its buttons', () => {

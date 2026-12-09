@@ -16,8 +16,13 @@ describe('statoInvitati: how the invitations of a rematch stand, for the lobby',
     expect(statoInvitati(partita({ invitati: undefined }), ora)).toBeNull();
   });
 
+  test('says how many gave the rematch up (the server takes them out of the invited: they are not waited for)', () => {
+    expect(statoInvitati(partita({ rinunce: 2 }), ora)).toMatchObject({ mancano: 2, rinunce: 2 });
+    expect(statoInvitati(partita({ rinunce: undefined }), ora).rinunce).toBe(0);
+  });
+
   test('counts the invited who are not in yet, and the minutes left (rounded up)', () => {
-    expect(statoInvitati(partita(), ora)).toEqual({ mancano: 2, entrati: 1, scaduto: false, minuti: 10 });
+    expect(statoInvitati(partita(), ora)).toEqual({ mancano: 2, entrati: 1, rinunce: 0, scaduto: false, minuti: 10 });
   });
 
   test('everybody in: nobody is missing', () => {

@@ -25,6 +25,21 @@ export const fetchInviti = createAsyncThunk("rigioca/fetchInviti", async (_, { r
   }
 });
 
+/**
+ * "Ignora": the invitation goes away at once and the server is told, so that the new game has a seat less and does not wait for who
+ * does not come. If the server cannot be told (offline, the invitation is already over) the invitation is away all the same: the
+ * time of the invitation does the rest.
+ * @param {string} gameId - The id of the new game
+ */
+export const ignoraInvito = (gameId) => async (dispatch) => {
+  dispatch(removeInvito(gameId));
+  try {
+    await gameService.declineRematch(gameId);
+  } catch {
+    // Nothing to say to a player who chose to ignore it
+  }
+};
+
 const rigiocaSlice = createSlice({
   name: "rigioca",
   initialState: { inviti: [] },
@@ -80,7 +95,7 @@ export const invitoScaduto = (payload) => (dispatch, getState) => {
   if (getState().game.currentGameId === gameId) {
     dispatch(clearGame());
     dispatch(setScreen("hall"));
-    dispatch(addToast({ message: "Nessuno è entrato: l'invito a rigiocare è scaduto", type: "info" }));
+    dispatch(addToast({ message: motivo === "rifiutata" ? "Nessuno ha accettato di rigiocare" : "Nessuno è entrato: l'invito a rigiocare è scaduto", type: "info" }));
     return;
   }
   if (noto) {

@@ -32,6 +32,8 @@ const initialState = {
   announcement: null,
   // { active: true, message, endsAt } or null when the maintenance is off
   maintenance: null,
+  // The reports of a problem are on: the server has an address for them (it is not an event: it is taken at every read)
+  segnalazioni: false,
   // idle | loading | ready | error
   status: "idle",
   // How many events (avviso, manutenzione) have been received: an event is newer than a read in flight
@@ -63,6 +65,7 @@ const noticeSlice = createSlice({
           state.announcement = action.payload.announcement ?? null;
           state.maintenance = action.payload.maintenance ?? null;
         }
+        state.segnalazioni = action.payload.segnalazioni === true;
         state.status = "ready";
       })
       .addCase(fetchStatus.rejected, (state) => {

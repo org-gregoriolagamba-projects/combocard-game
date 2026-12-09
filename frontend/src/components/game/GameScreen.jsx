@@ -48,6 +48,7 @@ import StoricoCarte from "./StoricoCarte";
 import PulsanteSuoni from "./PulsanteSuoni";
 import Coriandoli from "./Coriandoli";
 import BarraAzione from "./BarraAzione";
+import SegnalazioneRitardo from "./SegnalazioneRitardo";
 import RigiocaPulsante from "./RigiocaPulsante";
 import RiepilogoFine from "./RiepilogoFine";
 import { puoRigiocare } from "../../utils/finePartita.utils";
@@ -529,6 +530,9 @@ function GameScreen({ demo = false }) {
       </header>
 
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-3 p-2 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-4 lg:p-6">
+        {/* The app found by itself that the events are late: "Segnala" sends the details to the support (not in the lesson of the tutorial) */}
+        {!demo && <SegnalazioneRitardo />}
+
         {/* The creator has paused the game: everybody reads it, and what stands still */}
         {pausaCreatore && !isGameFinished && (
           <div

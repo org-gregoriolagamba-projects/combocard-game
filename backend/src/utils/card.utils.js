@@ -79,6 +79,116 @@ function generaCartellaCasuale() {
   return cartella;
 }
 
+// How many sheets are tried for each player when the sheets are made different (more is better and slower: 30 is about 15 ms a sheet)
+const CANDIDATE_CARTELLE = 30;
+const chiaveCarta = (carta) => `${carta.valore}|${carta.seme}`;
+// The card of a value (1 to 10) and a suit, as the deck makes it
+const cartaDi = (valoreNum, seme) => ({ valore: VALORI.find((v) => VALORI_NUM[v] === valoreNum), seme });
+// The first values of the four that can start a run that holds a value (a run of four values in a row, from 1 to 10)
+const inizi = (valoreNum) => [0, 1, 2, 3].map((i) => valoreNum - i).filter((inizio) => inizio >= 1 && inizio + 3 <= VALORI.length);
+
+/**
+ * How much each card of a sheet matters: in how many structures of the collections it takes part. A tris and a napola need cards
+ * of the same value (+1 when the sheet has three or more of that value, +0.5 for a pair, the half of a napola), a scopa five of the
+ * same suit (+1 when the sheet has five or more of that suit), a sequenza four values in a row (+1 for each card whose value is in
+ * a run of four that the sheet has) and a Combocard Reale four in a row of one suit (+1 for a card in such a run).
+ * @param {Array} cartella - 5x5 grid of cards
+ * @returns {Map<string, number>} The weight of each card, by "value|suit"
+ */
+export function importanzaCarte(cartella) {
+  const carte = cartella.flat();
+  const perValore = {};
+  const perSeme = {};
+  for (const carta of carte) {
+    perValore[carta.valoreNum] = (perValore[carta.valoreNum] ?? 0) + 1;
+    perSeme[carta.seme] = (perSeme[carta.seme] ?? 0) + 1;
+  }
+  const presenti = new Set(carte.map(chiaveCarta));
+  const valoriPresenti = new Set(carte.map((carta) => carta.valoreNum));
+  const inSequenza = (valoreNum) => inizi(valoreNum).some((inizio) => [0, 1, 2, 3].every((k) => valoriPresenti.has(inizio + k)));
+  const inReale = (carta) =>
+    inizi(carta.valoreNum).some((inizio) => [0, 1, 2, 3].every((k) => presenti.has(chiaveCarta(cartaDi(inizio + k, carta.seme)))));
+
+  return new Map(
+    carte.map((carta) => {
+      const stessiValori = perValore[carta.valoreNum];
+      const peso =
+        (stessiValori >= 3 ? 1 : stessiValori === 2 ? 0.5 : 0) +
+        (perSeme[carta.seme] >= 5 ? 1 : 0) +
+        (inSequenza(carta.valoreNum) ? 1 : 0) +
+        (inReale(carta) ? 1 : 0);
+      return [chiaveCarta(carta), peso];
+    }),
+  );
+}
+
+/**
+ * What two sheets share that matters: for each card that both have, the smaller of its weights in the two sheets. A shared card that
+ * is of no use to one of them adds nothing. It is the same in both directions.
+ * @param {Array} a - 5x5 grid of cards
+ * @param {Array} b - 5x5 grid of cards
+ * @param {Object} [pesi] - The weights of the two sheets if they are already known: { pesiA, pesiB }
+ * @returns {number}
+ */
+export function somiglianzaCartelle(a, b, { pesiA = importanzaCarte(a), pesiB = importanzaCarte(b) } = {}) {
+  let somma = 0;
+  for (const [chiave, pesoA] of pesiA) {
+    if (pesiB.has(chiave)) {
+      somma += Math.min(pesoA, pesiB.get(chiave));
+    }
+  }
+  return somma;
+}
+
+/**
+ * Give the players of a game sheets that are different where it matters. Players who hold the same cards complete the same
+ * collection on the same draw and split the prize. The players are taken in a random order (so nobody is always the one who gets
+ * what the others left); the first one has a plain valid sheet, each of the others the least similar to the sheets already given
+ * among a few valid random ones. The odds stay random: every candidate is a valid random sheet.
+ * @param {Array<{cartella: Array}>} giocatori - The players of the game (their sheets are replaced)
+ * @param {Object} [opzioni] - { candidati, genera, mescola, assegna }: for the tests, how many candidates, where a sheet comes from,
+ *   how the order is shuffled, and what is done with the sheet chosen for a player
+ */
+export function diversificaCartelle(
+  giocatori,
+  {
+    candidati = CANDIDATE_CARTELLE,
+    genera = generaCartella,
+    mescola = shuffleArray,
+    assegna = (giocatore, cartella) => {
+      giocatore.cartella = cartella;
+    },
+  } = {},
+) {
+  if (giocatori.length < 2) {
+    return;
+  }
+  const date = [];
+  for (const indice of mescola(giocatori.map((_, i) => i))) {
+    let scelta;
+    if (date.length === 0) {
+      const cartella = genera();
+      scelta = { cartella, pesi: importanzaCarte(cartella) };
+    } else {
+      let minimo = Infinity;
+      for (let i = 0; i < candidati; i++) {
+        const cartella = genera();
+        const pesi = importanzaCarte(cartella);
+        const somiglianza = date.reduce(
+          (totale, altra) => totale + somiglianzaCartelle(cartella, altra.cartella, { pesiA: pesi, pesiB: altra.pesi }),
+          0,
+        );
+        if (somiglianza < minimo) {
+          minimo = somiglianza;
+          scelta = { cartella, pesi };
+        }
+      }
+    }
+    date.push(scelta);
+    assegna(giocatori[indice], scelta.cartella);
+  }
+}
+
 /**
  * Check if a card exists in the player's grid
  * @param {Array} cartella - Player's card grid

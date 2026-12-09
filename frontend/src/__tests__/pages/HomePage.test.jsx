@@ -257,7 +257,7 @@ describe('HomePage', () => {
         email: 'anna@example.com',
         confirmAdult: true,
         acceptTerms: true,
-        termsVersion: '2026-2',
+        termsVersion: '2026-3',
       });
     });
 

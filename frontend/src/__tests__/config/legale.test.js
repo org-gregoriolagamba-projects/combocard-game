@@ -2,7 +2,7 @@ import { LEGALE } from '../../config/legale';
 
 describe('LEGALE', () => {
   test('the version of the texts and the minimum age', () => {
-    expect(LEGALE.versione).toBe('2026-2');
+    expect(LEGALE.versione).toBe('2026-3');
     expect(LEGALE.etaMinima).toBe(18);
   });
 
@@ -61,8 +61,13 @@ describe('LEGALE', () => {
     expect(LEGALE.conservazioneBackup).toMatch(/piano gratuito di Neon/);
   });
 
-  test('the texts come into force on 28 November 2026, as the owner said', () => {
-    expect(LEGALE.vigenteDal).toBe('28 novembre 2026');
+  test('the reports of a problem are kept 90 days in the mailbox of the support', () => {
+    expect(LEGALE.conservazioneSegnalazioni).toBe('90 giorni');
+  });
+
+  test('the version 2026-3 of the texts comes into force on 9 December 2026, with the release 3.9.1 (a new version needs a new date)', () => {
+    expect(LEGALE.versione).toBe('2026-3');
+    expect(LEGALE.vigenteDal).toBe('9 dicembre 2026');
   });
 
   test('nothing is left to be set: no value of the texts is null', () => {

@@ -60,6 +60,32 @@ class SocketService {
     this.stato = { stato: "ok", tentativo: 0 };
     this.ascoltatoriStato = new Set();
     this.timerPersa = null;
+    // For the diagnostics: how many times it tried again, and why it was last closed (not by the app)
+    this.riconnessioni = 0;
+    this.ultimaDisconnessione = null;
+    // The server pings every few seconds: a long wait between two pings is a connection that stalls without saying so
+    this.ultimoPing = null;
+    this.pausaMassimaPing = null;
+  }
+
+  /**
+   * What the player can say when the game is late (see services/diagnostica.js)
+   * @returns {{trasporto: string|null, stato: string, tentativo: number, riconnessioni: number, ultimaDisconnessione: string|null, pausaMassimaPingMs: number|null}|null}
+   *   the transport in use (websocket or polling; null before it is known), the state, the attempts, the last reason of closing, and
+   *   the longest wait between two pings of the server (null before two were seen); null if there is no socket
+   */
+  getDiagnostica() {
+    if (!this.socket) {
+      return null;
+    }
+    return {
+      trasporto: this.socket.io?.engine?.transport?.name ?? null,
+      stato: this.stato.stato,
+      tentativo: this.stato.tentativo,
+      riconnessioni: this.riconnessioni,
+      ultimaDisconnessione: this.ultimaDisconnessione,
+      pausaMassimaPingMs: this.pausaMassimaPing,
+    };
   }
 
   /**
@@ -178,6 +204,9 @@ class SocketService {
       if (reason === "io client disconnect") {
         return;
       }
+      this.ultimaDisconnessione = reason;
+      // The time away is not a wait of the server
+      this.ultimoPing = null;
       this.inizioProblema();
       // The server closed the connection: the socket does not try again by itself, so it is done here
       if (reason === "io server disconnect") {
@@ -195,7 +224,15 @@ class SocketService {
     });
 
     // The attempts of the reconnection are told by the manager of the connection, not by the socket
+    this.socket.io?.on?.("ping", () => {
+      const ora = Date.now();
+      if (this.ultimoPing !== null) {
+        this.pausaMassimaPing = Math.max(this.pausaMassimaPing ?? 0, ora - this.ultimoPing);
+      }
+      this.ultimoPing = ora;
+    });
     this.socket.io?.on?.("reconnect_attempt", (tentativo) => {
+      this.riconnessioni += 1;
       this.inizioProblema();
       this.impostaStato(this.stato.stato === "persa" ? "persa" : "riprovo", tentativo);
     });
@@ -258,6 +295,10 @@ class SocketService {
       this.socket = null;
       this.listeners.clear();
     }
+    this.riconnessioni = 0;
+    this.ultimaDisconnessione = null;
+    this.ultimoPing = null;
+    this.pausaMassimaPing = null;
     // Closed on purpose (logout): there is no problem to wait for
     this.fineProblema();
   }

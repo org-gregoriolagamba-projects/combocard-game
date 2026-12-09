@@ -106,6 +106,33 @@ async function chiudiInvito(gameState, gameId, io, getStore) {
 }
 
 /**
+ * An invited player gives up: out of the invited, a seat less, the ones in the game are told. With nobody left to wait for and
+ * the creator alone, the game goes at once (the creator is told, and the finished game can have another rematch).
+ * @param {Object} options - { gameState, game, player, io, getStore }
+ * @returns {Promise<"chiusa"|"pieno"|"attende">} the game is gone, it is full now (it starts), or it still waits for somebody
+ */
+export async function rifiutaInvito({ gameState, game, player, io, getStore }) {
+  game.invitati = game.invitati.filter((id) => id !== player.id);
+  game.maxPlayers -= 1;
+  game.rinunce = (game.rinunce ?? 0) + 1;
+  await saveGameSafely(getStore(), game);
+  io.to(game.id).emit("rigiocaRifiutata", { gameId: game.id, name: player.name, maxPlayers: game.maxPlayers });
+
+  if (game.invitati.length === 0 && game.players.length === 1) {
+    clearTimeout(timers.get(game.id));
+    timers.delete(game.id);
+    const creatore = game.players[0].id;
+    io.to(playerRoom(creatore)).emit("rigiocaScaduta", { gameId: game.id, motivo: "rifiutata" });
+    gameState.players[creatore].currentGameId = null;
+    delete gameState.games[game.id];
+    await deleteGameSafely(getStore(), game.id);
+    await liberaPartitaFinita(gameState, game, getStore);
+    return "chiusa";
+  }
+  return game.players.length === game.maxPlayers ? "pieno" : "attende";
+}
+
+/**
  * The creator (the last one) leaves the new game before the invitation ended: the game is deleted by the caller, and here the
  * timer stops, the invited are told that it is cancelled (not the one who left, who knows), and the finished game is free
  * to have another rematch.

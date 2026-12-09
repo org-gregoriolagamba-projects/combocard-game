@@ -76,3 +76,18 @@ export function cancellaCodiceInvito() {
     // nothing to forget
   }
 }
+
+/**
+ * The link of the invitation to the app: the home page of the site, with nothing added (no name, no tracking)
+ * @param {string} origine - The address of the site
+ * @returns {string} The link
+ */
+export const linkApp = (origine) => `${origine}/`;
+
+/**
+ * The text of the invitation to download the app (the same for everybody). ComboCard is an installable app: the link opens the
+ * site and the text says how to keep it on the phone. The credits are play money, and that is said.
+ * @returns {string} The text
+ */
+export const testoInvitoApp = () =>
+  "Scarica ComboCard, il gioco di carte napoletane da fare con gli amici: apri il link e aggiungilo alla schermata Home. Si gioca con crediti di gioco, senza valore reale.";

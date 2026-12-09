@@ -13,6 +13,12 @@ vi.mock('../../services/gameService');
 vi.mock('../../services/playerService');
 vi.mock('../../services/settingsService');
 vi.mock('../../services/authService');
+// What the app can do now to be installed (null: nothing, as in a browser that cannot, or the app already open as an app)
+const installabile = vi.hoisted(() => ({ modo: null }));
+vi.mock('../../hooks/useInstallaApp', () => {
+  const useInstallaApp = () => ({ modo: installabile.modo, installa: vi.fn() });
+  return { useInstallaApp, default: useInstallaApp };
+});
 
 const state = (credits = 100, settings = readySettings) => ({
   player: { id: 'p1', name: 'Anna', credits },
@@ -36,6 +42,107 @@ describe('HallScreen', () => {
   beforeEach(() => {
     gameService.getLobby.mockResolvedValue([]);
     serve();
+  });
+
+  describe('"Installa"', () => {
+    afterEach(() => {
+      installabile.modo = null;
+    });
+
+    test.each(['prompt', 'ios'])('where the app can be installed (%s) the hall has a link "Installa" that opens "Info e contatti"', async (modo) => {
+      installabile.modo = modo;
+      renderWithProviders(<HallScreen />, { preloadedState: state() });
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Installa' }));
+
+      expect(await screen.findByRole('dialog', { name: 'Info e contatti' })).toBeInTheDocument();
+    });
+
+    test('where it cannot (or it is already installed) there is no link: nothing to offer', async () => {
+      renderWithProviders(<HallScreen />, { preloadedState: state() });
+      await screen.findByRole('button', { name: /Invita gli amici/ });
+
+      expect(screen.queryByRole('button', { name: 'Installa' })).not.toBeInTheDocument();
+    });
+
+    test('the dialog can be closed', async () => {
+      installabile.modo = 'ios';
+      renderWithProviders(<HallScreen />, { preloadedState: state() });
+      fireEvent.click(await screen.findByRole('button', { name: 'Installa' }));
+      const dialogo = await screen.findByRole('dialog', { name: 'Info e contatti' });
+
+      fireEvent.click(within(dialogo).getByRole('button', { name: /chiudi/i }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Info e contatti' })).not.toBeInTheDocument());
+    });
+  });
+
+  describe('"Invita gli amici"', () => {
+    afterEach(() => {
+      delete navigator.share;
+      delete navigator.clipboard;
+    });
+
+    test('is an icon in the header of the hall, beside the exit, with its name for the readers of the screen and a tip; easy to tap', async () => {
+      renderWithProviders(<HallScreen />, { preloadedState: state() });
+
+      const pulsante = await screen.findByRole('button', { name: "Invita gli amici a scaricare l'app" });
+      expect(pulsante).toHaveAttribute('title', "Invita gli amici a scaricare l'app");
+      expect(pulsante.className).toMatch(/h-11 w-11/);
+      expect(pulsante.textContent).toBe('');
+      expect(pulsante.parentElement).toContainElement(screen.getByRole('button', { name: "Esci dall'account" }));
+    });
+
+    test('hands the phone the text and the link of the app, with nothing of the player', async () => {
+      const share = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+      renderWithProviders(<HallScreen />, { preloadedState: state() });
+
+      fireEvent.click(await screen.findByRole('button', { name: /Invita gli amici/ }));
+
+      await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
+      const dato = share.mock.calls[0][0];
+      expect(dato.title).toBe('ComboCard');
+      expect(dato.url).toBe(`${window.location.origin}/`);
+      expect(dato.text).toMatch(/^Scarica ComboCard/);
+      expect(dato.text).toMatch(/crediti di gioco/);
+      expect(JSON.stringify(dato)).not.toMatch(/Anna|p1/);
+    });
+
+    test('a player who closes the sheet gets no message', async () => {
+      Object.defineProperty(navigator, 'share', {
+        value: vi.fn().mockRejectedValue(Object.assign(new Error('closed'), { name: 'AbortError' })),
+        configurable: true,
+      });
+      const { store } = renderWithProviders(<HallScreen />, { preloadedState: state() });
+
+      fireEvent.click(await screen.findByRole('button', { name: /Invita gli amici/ }));
+
+      await waitFor(() => expect(navigator.share).toHaveBeenCalled());
+      expect(store.getState().ui.toasts).toHaveLength(0);
+    });
+
+    test('where the phone cannot share it copies the text and the link and says so', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+      const { store } = renderWithProviders(<HallScreen />, { preloadedState: state() });
+
+      fireEvent.click(await screen.findByRole('button', { name: /Invita gli amici/ }));
+
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining(`${window.location.origin}/`)));
+      await waitFor(() => expect(store.getState().ui.toasts.at(-1).message).toMatch(/invito copiato/i));
+    });
+
+    test('if it cannot copy either it says how to do it by hand', async () => {
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockRejectedValue(new Error('no')) }, configurable: true });
+      document.execCommand = vi.fn().mockReturnValue(false);
+      const { store } = renderWithProviders(<HallScreen />, { preloadedState: state() });
+
+      fireEvent.click(await screen.findByRole('button', { name: /Invita gli amici/ }));
+
+      await waitFor(() => expect(store.getState().ui.toasts.at(-1)).toMatchObject({ type: 'error' }));
+      delete document.execCommand;
+    });
   });
 
   describe('the invitations to play again', () => {
@@ -569,18 +676,60 @@ describe('HallScreen', () => {
         expect(screen.getByLabelText('Codice Partita')).toHaveValue('AB-999-ZZ');
       });
 
-      test('the code is shown in its format while it is typed, in capitals, with the hyphens', () => {
+      test('while it is typed the field is NOT rewritten: what the keyboard gives stays as it is (a keyboard that is composing loses characters if the page changes the text under it)', () => {
         renderWithProviders(<HallScreen />, { preloadedState: state() });
         openJoin();
         const field = screen.getByLabelText('Codice Partita');
 
-        fireEvent.change(field, { target: { value: 'ab1' } });
-        expect(field).toHaveValue('AB-1');
-        fireEvent.change(field, { target: { value: 'AB 123 cd' } });
-        expect(field).toHaveValue('AB-123-CD');
+        // The characters one by one, as a phone keyboard gives them: no hyphen is put in, no capital, nothing is cut
+        for (const scritto of ['a', 'ab', 'ab1', 'ab12', 'ab123', 'ab123c', 'ab123cd']) {
+          fireEvent.change(field, { target: { value: scritto } });
+          expect(field).toHaveValue(scritto);
+        }
+      });
+
+      test('the capitals are only to the eye (a style), and the field is set for a code: no correction, no suggestions, no capital by itself', () => {
+        renderWithProviders(<HallScreen />, { preloadedState: state() });
+        openJoin();
+        const field = screen.getByLabelText('Codice Partita');
+
+        expect(field.className).toContain('uppercase');
         expect(field).toHaveAttribute('placeholder', 'AB-123-CD');
         expect(field).toHaveAttribute('autocapitalize', 'characters');
         expect(field).toHaveAttribute('autocomplete', 'off');
+        expect(field).toHaveAttribute('autocorrect', 'off');
+        expect(field).toHaveAttribute('spellcheck', 'false');
+        expect(field).toHaveAttribute('enterkeyhint', 'go');
+        // The code of a game is 7 characters (9 with the hyphens), the id of before 36: no tighter limit than that
+        expect(field).toHaveAttribute('maxlength', '36');
+      });
+
+      test('when the player leaves the field the code takes its format: capitals and hyphens', () => {
+        renderWithProviders(<HallScreen />, { preloadedState: state() });
+        openJoin();
+        const field = screen.getByLabelText('Codice Partita');
+        fireEvent.change(field, { target: { value: 'ab 123 cd' } });
+
+        fireEvent.blur(field);
+
+        expect(field).toHaveValue('AB-123-CD');
+      });
+
+      test('a pasted code takes its format at once (a paste is not typing: no keyboard is composing)', () => {
+        renderWithProviders(<HallScreen />, { preloadedState: state() });
+        openJoin();
+        const field = screen.getByLabelText('Codice Partita');
+
+        fireEvent.paste(field, { clipboardData: { getData: () => ' ab123cd ' } });
+
+        expect(field).toHaveValue('AB-123-CD');
+      });
+
+      test('the code of an invitation link is shown in its format when the dialog opens', async () => {
+        window.sessionStorage.setItem('combocard.codice-invito', 'ab123cd');
+        renderWithProviders(<HallScreen />, { preloadedState: state() });
+
+        expect(await screen.findByLabelText('Codice Partita')).toHaveValue('AB-123-CD');
       });
 
       test('with the right code the player gets in and goes to the lobby of the game the answer names', async () => {

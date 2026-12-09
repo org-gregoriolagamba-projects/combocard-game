@@ -26,7 +26,11 @@ import { setAccessToken } from "../services/api";
 import { fetchStatus, setAnnouncement, setMaintenance } from "../store/slices/noticeSlice";
 import { fetchInviti, invitoRicevuto, invitoScaduto } from "../store/slices/rigiocaSlice";
 import { suona, setPartitaConSuoni } from "../services/soundService";
+import { misuraDisegno, controllaRitardo } from "../services/diagnostica";
 import { useRitornoInPrimoPiano } from "./useRitornoInPrimoPiano";
+
+// While a game is in progress it is read again at this pace, in case the socket is dead without saying so
+const RILETTURA_PARTITA_MS = 10_000;
 
 // A lapse shorter than this is not shown (the banner waits as long), and its return is not told
 export const RITARDO_BANDA_MS = 2000;
@@ -53,8 +57,10 @@ export function useSocket() {
           dispatch(setCurrentPlayer(currentPlayer));
         }
       }
+      return gameData;
     } catch (error) {
       console.error("Error refreshing game state:", error);
+      return null;
     }
   }, [currentGameId, playerId, dispatch]);
 
@@ -122,6 +128,32 @@ export function useSocket() {
   useEffect(() => {
     refreshRef.current = refreshGameState;
   }, [refreshGameState]);
+
+  // A connection can be dead without saying so (a phone whose Wi-Fi sleeps, a battery saver): the events do not arrive and the player
+  // sees the cards late, until the socket finds out. While the game is in progress and the page is in front, the game is read again
+  // every few seconds, so that what is seen is never more than that old, whatever the socket does.
+  const gameStatus = game?.status;
+  const gameRef = useRef(game);
+  useEffect(() => {
+    gameRef.current = game;
+  }, [game]);
+  useEffect(() => {
+    if (gameStatus !== "playing" || !currentGameId) {
+      return undefined;
+    }
+    const timer = setInterval(async () => {
+      if (document.hidden) {
+        return;
+      }
+      // The cards the screen knows, before the re-read: if the server has more and no event comes, the events are late (diagnostics)
+      const locali = gameRef.current.carteEstratte?.length ?? 0;
+      const dati = await refreshRef.current();
+      if (dati) {
+        controllaRitardo({ locali, server: (dati.carteEstratte ?? []).length });
+      }
+    }, RILETTURA_PARTITA_MS);
+    return () => clearInterval(timer);
+  }, [gameStatus, currentGameId]);
   useEffect(() => {
     if (!playerId || mustChangePassword) return undefined;
 
@@ -205,6 +237,8 @@ export function useSocket() {
     // Card drawn
     const handleCardDrawn = ({ carta }) => {
       if (!carta) return;
+      // How long the screen takes to show it on this device (for "Problemi di collegamento?" in "Info e contatti")
+      misuraDisegno("cardDrawn");
       dispatch(setUltimaCartaEstratta(carta));
       suona("estratta", { seme: carta.seme });
       // The card is in the own sheet: a second chime, just after the tone of the draw
@@ -217,11 +251,13 @@ export function useSocket() {
 
     // Card covered: the server notifies only the owner of the grid
     const handleCardCovered = ({ row, col }) => {
+      misuraDisegno("cardCovered");
       dispatch(updatePlayerCards({ row, col, covered: true }));
     };
 
     // Collection won
     const handleCollezioneVinta = ({ tipo, vincitore, vincitori, ammontare, divided }) => {
+      misuraDisegno("collezioneVinta");
       const nome = tipo.toUpperCase().replace("_", " ");
       const winnerNames = vincitori.map((v) => v.name).join(", ");
       const iHaveWon = vincitori.some((v) => v.id === playerId);
@@ -285,6 +321,8 @@ export function useSocket() {
     // The creator paused the game, or the game goes on: the screen says so to everybody
     const handlePartitaInPausa = ({ di, nome }) => {
       dispatch(setPausa({ da: Date.now(), di }));
+      // Everybody hears it, the creator who paused too (it confirms the click); the service decides if the game has sounds and if the player muted
+      suona("pausa");
       if (di !== playerId) {
         dispatch(addToast({ message: `${nome} ha messo in pausa la partita` }));
       }
@@ -292,6 +330,7 @@ export function useSocket() {
 
     const handlePartitaRiprende = ({ motivo }) => {
       dispatch(setPausa(null));
+      suona("ripresa");
       const messaggi = {
         uscito: "Il creatore è uscito dalla partita: la partita riprende",
         assente: "Il creatore non è più collegato: la partita riprende",
@@ -391,7 +430,17 @@ export function useSocket() {
     };
 
     // Register event listeners
+    // Rigioca: an invited player gave up. The game has a seat less and one invited less: it is read again
+    const handleRigiocaRifiutata = (payload) => {
+      if (!payload?.name) {
+        return;
+      }
+      dispatch(addToast({ message: `${payload.name} ha rinunciato a rigiocare`, type: "info" }));
+      refreshGameState();
+    };
+
     socket.on("playerJoined", handlePlayerJoined);
+    socket.on("rigiocaRifiutata", handleRigiocaRifiutata);
     socket.on("playerLeft", handlePlayerLeft);
     socket.on("gameStarted", handleGameStarted);
     socket.on("cardDrawn", handleCardDrawn);
@@ -413,6 +462,7 @@ export function useSocket() {
     // Cleanup
     return () => {
       socket.off("playerJoined", handlePlayerJoined);
+      socket.off("rigiocaRifiutata", handleRigiocaRifiutata);
       socket.off("playerLeft", handlePlayerLeft);
       socket.off("gameStarted", handleGameStarted);
       socket.off("cardDrawn", handleCardDrawn);

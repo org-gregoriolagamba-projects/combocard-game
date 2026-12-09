@@ -1,5 +1,5 @@
 import { configureStore } from '@reduxjs/toolkit';
-import rigiocaReducer, { addInvito, removeInvito, clearInviti, fetchInviti, invitoScaduto } from '../../store/slices/rigiocaSlice';
+import rigiocaReducer, { addInvito, removeInvito, clearInviti, fetchInviti, invitoScaduto, ignoraInvito } from '../../store/slices/rigiocaSlice';
 import gameReducer from '../../store/slices/gameSlice';
 import uiReducer from '../../store/slices/uiSlice';
 import * as gameService from '../../services/gameService';
@@ -96,6 +96,28 @@ describe('rigiocaSlice: the invitations to a rematch', () => {
   });
 });
 
+describe('rigiocaSlice: giving an invitation up (Ignora)', () => {
+  test('the invitation goes away at once, and the server is told', async () => {
+    gameService.declineRematch.mockResolvedValue({ success: true });
+    const s = configureStore({ reducer: { rigioca: rigiocaReducer }, preloadedState: { rigioca: { inviti: [{ gameId: 'g2' }, { gameId: 'g3' }] } } });
+
+    const fatto = s.dispatch(ignoraInvito('g2'));
+
+    expect(s.getState().rigioca.inviti).toEqual([{ gameId: 'g3' }]);
+    await fatto;
+    expect(gameService.declineRematch).toHaveBeenCalledWith('g2');
+  });
+
+  test('a server that cannot be told changes nothing: the invitation stays away and nothing throws', async () => {
+    gameService.declineRematch.mockRejectedValue(new Error('offline'));
+    const s = configureStore({ reducer: { rigioca: rigiocaReducer }, preloadedState: { rigioca: { inviti: [{ gameId: 'g2' }] } } });
+
+    await expect(s.dispatch(ignoraInvito('g2'))).resolves.toBeUndefined();
+
+    expect(s.getState().rigioca.inviti).toEqual([]);
+  });
+});
+
 describe('rigiocaSlice: when an invitation ends (the event rigiocaScaduta)', () => {
   const completo = (game = {}, ui = {}) =>
     configureStore({
@@ -134,6 +156,16 @@ describe('rigiocaSlice: when an invitation ends (the event rigiocaScaduta)', () 
     expect(s.getState().game.game).toBeNull();
     expect(s.getState().ui.currentScreen).toBe('hall');
     expect(messaggi(s)).toEqual(["Nessuno è entrato: l'invito a rigiocare è scaduto"]);
+  });
+
+  test('the creator whose invited all gave up goes back to the Hall, told that nobody accepted (not that the time is over)', () => {
+    const s = completo({ currentGameId: 'g2', game: { id: 'g2', status: 'waiting' } }, { currentScreen: 'lobby' });
+
+    s.dispatch(invitoScaduto({ gameId: 'g2', motivo: 'rifiutata' }));
+
+    expect(s.getState().game.currentGameId).toBeNull();
+    expect(s.getState().ui.currentScreen).toBe('hall');
+    expect(messaggi(s)).toEqual(['Nessuno ha accettato di rigiocare']);
   });
 
   test('somebody in the lobby of another game is not moved', () => {

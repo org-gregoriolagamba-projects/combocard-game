@@ -15,6 +15,7 @@ import morgan from "morgan";
 import compression from "compression";
 import cookieParser from "cookie-parser";
 import { Server as SocketIO } from "socket.io";
+import { SOCKET_SERVER_OPTIONS } from "./config/socket.js";
 
 import config, { assertAuthConfig } from "./config/index.js";
 import mailConfig, { assertMailConfig } from "./config/mail.js";
@@ -24,7 +25,7 @@ import { requestLogger } from "./middleware/requestLogger.js";
 import { apiLimiter } from "./middleware/rateLimiter.middleware.js";
 
 // Import routes
-import { adminRoutes, authRoutes, playerRoutes, gameRoutes, healthRoutes, meRoutes, settingsRoutes, statusRoutes } from "./routes/index.js";
+import { adminRoutes, authRoutes, playerRoutes, gameRoutes, healthRoutes, meRoutes, settingsRoutes, statusRoutes, supportRoutes } from "./routes/index.js";
 import { mountTestRoutes } from "./routes/test.routes.js";
 
 // Import socket handlers
@@ -61,6 +62,8 @@ const corsOriginHandler = buildCorsOriginHandler(config.corsOrigin);
 
 // Create Socket.IO server
 const io = new SocketIO(server, {
+  // A connection that is dead without saying so is found out sooner than with the defaults (see config/socket.js)
+  ...SOCKET_SERVER_OPTIONS,
   cors: {
     origin: corsOriginHandler,
     methods: ["GET", "POST"],
@@ -126,6 +129,7 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/me", meRoutes);
 app.use("/api/settings", settingsRoutes);
 app.use("/api/status", statusRoutes);
+app.use("/api/support", supportRoutes);
 app.use("/api/players", playerRoutes);
 app.use("/api/games", gameRoutes);
 // The outbox of the end-to-end tests: only with MAIL_PROVIDER=memory
