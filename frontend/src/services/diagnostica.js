@@ -17,6 +17,9 @@ const MAX_CAMPIONI = 30;
 
 let campioni = [];
 let nascosti = 0;
+// The cards that arrived with an event (`cardDrawn`), by game and card: a card is announced once, whenever its event comes
+const viste = new Set();
+const chiaveEstrazione = (gameId, carta) => `${gameId}|${carta.valore}|${carta.seme}`;
 // When the cards drawn arrived (ms on the clock of the page): a stall of the connection shows as a wait, then a burst
 let arrivi = [];
 // The delays that the app found by itself: the server had cards that the screen did not, and no event came
@@ -39,6 +42,7 @@ export function _reset() {
   arrivi = [];
   ritardi = [];
   totaleRitardi = 0;
+  viste.clear();
   rinviataA = null;
   ascoltatori.clear();
 }
@@ -121,22 +125,33 @@ export function proposteSospese() {
 }
 
 /**
- * The game was read again: if the server has more cards drawn than the screen knew, the events are late, unless they were only on
- * their way: it waits a moment, and if a card drawn arrives meanwhile there is no delay. Otherwise the delay is counted (the text of
- * the diagnostics says how many were found and with how many cards missing the last time).
- * @param {{locali: number, server: number}} carte - The cards drawn that the screen knew, and that the server says
+ * A card drawn has been announced by its event: from now on it is not a card that the events missed
+ * @param {string} gameId - The game
+ * @param {{valore: string, seme: string}} carta - The card of the event
+ */
+export function segnaEstrazione(gameId, carta) {
+  viste.add(chiaveEstrazione(gameId, carta));
+}
+
+/**
+ * The game was read again: the cards that the server has and the screen did not know (`nuove`) should have been announced by an event
+ * by now. It waits a moment (an event is only on its way), then a card that no event ever announced is a card that is late. It
+ * looks at the cards, not at the moment of the events: an event that came while the game was being read again, or just before, has
+ * announced its card all the same. The delay is counted (the text of the diagnostics says how many were found and with how many
+ * cards missing the last time).
+ * @param {{gameId: string, nuove: Array<{valore: string, seme: string}>}} dati - The game, and the cards the server has that the screen
+ *   did not know
  * @returns {Promise<boolean>} True if a delay was found
  */
-export async function controllaRitardo({ locali, server }) {
-  if (server <= locali) {
+export async function controllaRitardo({ gameId, nuove }) {
+  if (nuove.length === 0) {
     return false;
   }
-  const inizio = performance.now();
   await new Promise((resolve) => setTimeout(resolve, ATTESA_EVENTO_MS));
-  if (arrivi.some((t) => t >= inizio)) {
+  const mancanti = nuove.filter((carta) => !viste.has(chiaveEstrazione(gameId, carta))).length;
+  if (mancanti === 0) {
     return false;
   }
-  const mancanti = server - locali;
   totaleRitardi += 1;
   ritardi = [...ritardi, { mancanti }].slice(-MAX_CAMPIONI);
   ascoltatori.forEach((funzione) => funzione({ mancanti, numero: totaleRitardi }));
