@@ -26,7 +26,7 @@ import { setAccessToken } from "../services/api";
 import { fetchStatus, setAnnouncement, setMaintenance } from "../store/slices/noticeSlice";
 import { fetchInviti, invitoRicevuto, invitoScaduto } from "../store/slices/rigiocaSlice";
 import { suona, setPartitaConSuoni } from "../services/soundService";
-import { misuraDisegno, controllaRitardo } from "../services/diagnostica";
+import { misuraDisegno, controllaRitardo, segnaEstrazione } from "../services/diagnostica";
 import { useRitornoInPrimoPiano } from "./useRitornoInPrimoPiano";
 
 // While a game is in progress it is read again at this pace, in case the socket is dead without saying so
@@ -145,11 +145,12 @@ export function useSocket() {
       if (document.hidden) {
         return;
       }
-      // The cards the screen knows, before the re-read: if the server has more and no event comes, the events are late (diagnostics)
+      // The cards the screen knows, before the re-read: the ones the server has beyond them should have come with an event; if one did
+      // not, in a moment, the events are late (diagnostics)
       const locali = gameRef.current.carteEstratte?.length ?? 0;
       const dati = await refreshRef.current();
       if (dati) {
-        controllaRitardo({ locali, server: (dati.carteEstratte ?? []).length });
+        controllaRitardo({ gameId: currentGameId, nuove: (dati.carteEstratte ?? []).slice(locali) });
       }
     }, RILETTURA_PARTITA_MS);
     return () => clearInterval(timer);
@@ -239,6 +240,8 @@ export function useSocket() {
       if (!carta) return;
       // How long the screen takes to show it on this device (for "Problemi di collegamento?" in "Info e contatti")
       misuraDisegno("cardDrawn");
+      // The card is announced by its event: a re-read of the game that finds it must not take it for a card that was missed
+      segnaEstrazione(currentGameId, carta);
       dispatch(setUltimaCartaEstratta(carta));
       suona("estratta", { seme: carta.seme });
       // The card is in the own sheet: a second chime, just after the tone of the draw

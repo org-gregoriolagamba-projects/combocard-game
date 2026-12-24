@@ -7,7 +7,7 @@ import * as statusService from '../../services/statusService';
 import { renderWithProviders, mockGameState } from '../test-utils';
 import * as gameService from '../../services/gameService';
 import { setGame } from '../../store/slices/gameSlice';
-import { misuraDisegno, controllaRitardo } from '../../services/diagnostica';
+import { misuraDisegno, controllaRitardo, segnaEstrazione } from '../../services/diagnostica';
 
 vi.mock('../../services/gameService');
 vi.mock('../../services/soundService');
@@ -324,7 +324,7 @@ describe('the game is read again while it is in progress (a socket can be dead w
     expect(gameService.getGame).toHaveBeenCalledTimes(2);
   });
 
-  test('the cards the screen knew before the re-read and the ones the server says go to the check of the delay', async () => {
+  test('the cards that the server has beyond the ones the screen knew go to the check of the delay, with the game', async () => {
     const { store } = arrange('player-123');
     const carte = (n) => Array.from({ length: n }, (_, i) => ({ valore: 'Asso', seme: 'Coppe', i }));
     act(() => {
@@ -338,10 +338,11 @@ describe('the game is read again while it is in progress (a socket can be dead w
       await vi.advanceTimersByTimeAsync(10_500);
     });
 
-    expect(controllaRitardo).toHaveBeenCalledWith({ locali: 10, server: 12 });
+    // The two cards beyond the ten that the screen knew, of the game the player is in
+    expect(controllaRitardo).toHaveBeenCalledWith({ gameId: mockGameState.currentGameId, nuove: carte(12).slice(10) });
   });
 
-  test('a game with no list of cards drawn counts as none, on the screen and on the server', async () => {
+  test('a game with no list of cards drawn counts as none, on the screen and on the server: no card to check', async () => {
     conStato('playing');
     vi.mocked(controllaRitardo).mockClear();
 
@@ -349,7 +350,7 @@ describe('the game is read again while it is in progress (a socket can be dead w
       await vi.advanceTimersByTimeAsync(10_500);
     });
 
-    expect(controllaRitardo).toHaveBeenCalledWith({ locali: 0, server: 0 });
+    expect(controllaRitardo).toHaveBeenCalledWith({ gameId: mockGameState.currentGameId, nuove: [] });
   });
 
   test('when the re-read fails nothing is checked', async () => {
@@ -409,6 +410,27 @@ describe('the diagnostics of the events that change the sheet', () => {
 
     expect(misuraDisegno).toHaveBeenCalledTimes(1);
     expect(misuraDisegno).toHaveBeenCalledWith(evento);
+  });
+
+  test('a card drawn is announced by its event, with the game: a later re-read that finds it does not take it for a card that was missed', () => {
+    vi.mocked(segnaEstrazione).mockClear();
+    const { emit } = arrange('carlo');
+    const carta = { valore: 'Asso', seme: 'Coppe', valoreNum: 1 };
+
+    emit('cardDrawn', { carta });
+
+    expect(segnaEstrazione).toHaveBeenCalledTimes(1);
+    expect(segnaEstrazione).toHaveBeenCalledWith(mockGameState.currentGameId, carta);
+  });
+
+  test('the other events announce no card', () => {
+    vi.mocked(segnaEstrazione).mockClear();
+    const { emit } = arrange('carlo');
+
+    emit('cardCovered', { row: 0, col: 0 });
+    emit('cardDrawn', {});
+
+    expect(segnaEstrazione).not.toHaveBeenCalled();
   });
 });
 
