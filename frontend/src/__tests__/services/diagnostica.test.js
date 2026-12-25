@@ -7,7 +7,7 @@ import {
   _reset,
 } from '../../services/diagnostica';
 import * as statusService from '../../services/statusService';
-import { riepilogoArrivi, controllaRitardo, raccogliDiagnostica, ascoltaRitardo, proposteSospese, rinviaSegnalazione, RINVIO_SEGNALAZIONE_MS } from '../../services/diagnostica';
+import { riepilogoArrivi, controllaRitardo, segnaEstrazione, raccogliDiagnostica, ascoltaRitardo, proposteSospese, rinviaSegnalazione, RINVIO_SEGNALAZIONE_MS } from '../../services/diagnostica';
 import socketService from '../../services/socketService';
 
 vi.mock('../../services/statusService');
@@ -371,9 +371,12 @@ describe('diagnostica: the app notices by itself that the events are late', () =
     adesso += ms;
     await vi.advanceTimersByTimeAsync(ms);
   };
+  const asso = { valore: 'Asso', seme: 'Coppe' };
+  const due = { valore: 'Due', seme: 'Spade' };
+  const tre = { valore: 'Tre', seme: 'Denari' };
 
-  test('the server has more cards than the screen and no event came in two and a half seconds: the events are late, and it is said', async () => {
-    const esito = controllaRitardo({ locali: 10, server: 12 });
+  test('the server has a card that no event announced in two and a half seconds: the event is late, and it is said', async () => {
+    const esito = controllaRitardo({ gameId: 'g1', nuove: [asso, due] });
     await attendi(2600);
 
     await expect(esito).resolves.toBe(true);
@@ -381,25 +384,64 @@ describe('diagnostica: the app notices by itself that the events are late', () =
   });
 
   test('an event that comes within the wait was only on its way: nothing is late', async () => {
-    const esito = controllaRitardo({ locali: 10, server: 11 });
+    const esito = controllaRitardo({ gameId: 'g1', nuove: [asso] });
     await attendi(500);
-    misuraDisegno('cardDrawn');
+    segnaEstrazione('g1', asso);
     await attendi(2100);
 
     await expect(esito).resolves.toBe(false);
     expect(testoDiagnostica({ rtt: null })).toMatch(/Ritardi rilevati dall'app: nessuno/);
   });
 
-  test('the screen knows as many cards as the server (or more): nothing to check, and nothing is waited for', async () => {
-    expect(await controllaRitardo({ locali: 12, server: 12 })).toBe(false);
-    expect(await controllaRitardo({ locali: 13, server: 12 })).toBe(false);
+  test('an event that came BEFORE the check began (while the game was being read again) is not a delay: the card is known by its event, whenever it came', async () => {
+    // The draw happens while the request of the re-read is on its way: the event arrives, then the answer with the new card
+    segnaEstrazione('g1', asso);
+    await attendi(100);
+
+    const esito = controllaRitardo({ gameId: 'g1', nuove: [asso] });
+    await attendi(2600);
+
+    await expect(esito).resolves.toBe(false);
+    expect(testoDiagnostica({ rtt: null })).toMatch(/Ritardi rilevati dall'app: nessuno/);
+  });
+
+  test('of two cards the server has, one was announced and one was not: one card is missing, not two', async () => {
+    segnaEstrazione('g1', asso);
+
+    const esito = controllaRitardo({ gameId: 'g1', nuove: [asso, due] });
+    await attendi(2600);
+
+    await expect(esito).resolves.toBe(true);
+    expect(testoDiagnostica({ rtt: null })).toMatch(/Ritardi rilevati dall'app: 1, l'ultimo con 1 carta mancante/);
+  });
+
+  test('a card announced in another game does not count: the same card comes out again in the next game', async () => {
+    segnaEstrazione('g0', asso);
+
+    const esito = controllaRitardo({ gameId: 'g1', nuove: [asso] });
+    await attendi(2600);
+
+    await expect(esito).resolves.toBe(true);
+  });
+
+  test('another card announced does not cover a card that was not: only the same card does', async () => {
+    segnaEstrazione('g1', tre);
+
+    const esito = controllaRitardo({ gameId: 'g1', nuove: [asso] });
+    await attendi(2600);
+
+    await expect(esito).resolves.toBe(true);
+  });
+
+  test('the server has no card that the screen did not know: nothing to check, and nothing is waited for', async () => {
+    expect(await controllaRitardo({ gameId: 'g1', nuove: [] })).toBe(false);
   });
 
   test('who listens is told when a delay is found: the cards the screen did not know and how many delays so far', async () => {
     const sentiti = vi.fn();
     ascoltaRitardo(sentiti);
 
-    const esito = controllaRitardo({ locali: 10, server: 12 });
+    const esito = controllaRitardo({ gameId: 'g1', nuove: [asso, due] });
     await attendi(2600);
     await esito;
 
@@ -410,13 +452,13 @@ describe('diagnostica: the app notices by itself that the events are late', () =
     const sentiti = vi.fn();
     const smetti = ascoltaRitardo(sentiti);
 
-    const inTransito = controllaRitardo({ locali: 10, server: 11 });
+    const inTransito = controllaRitardo({ gameId: 'g1', nuove: [asso] });
     await attendi(500);
-    misuraDisegno('cardDrawn');
+    segnaEstrazione('g1', asso);
     await attendi(2100);
     await inTransito;
     smetti();
-    const dopo = controllaRitardo({ locali: 0, server: 1 });
+    const dopo = controllaRitardo({ gameId: 'g1', nuove: [due] });
     await attendi(2600);
     await dopo;
 
@@ -435,8 +477,8 @@ describe('diagnostica: the app notices by itself that the events are late', () =
   });
 
   test('the delays found are counted, and the text says how many and with how many cards missing the last time', async () => {
-    for (const [locali, server] of [[0, 1], [5, 8]]) {
-      const esito = controllaRitardo({ locali, server });
+    for (const nuove of [[asso], [asso, due, tre]]) {
+      const esito = controllaRitardo({ gameId: `g${nuove.length}`, nuove });
       await attendi(2600);
       await esito;
     }
@@ -446,7 +488,7 @@ describe('diagnostica: the app notices by itself that the events are late', () =
 
   test('one delay with one card missing is in the singular; none is "nessuno"', async () => {
     expect(testoDiagnostica({ rtt: null })).toMatch(/Ritardi rilevati dall'app: nessuno/);
-    const esito = controllaRitardo({ locali: 0, server: 1 });
+    const esito = controllaRitardo({ gameId: 'g1', nuove: [asso] });
     await attendi(2600);
     await esito;
 
